@@ -5,15 +5,31 @@ heruntergeladen, startet macOS sie unter Umständen nicht: Das Icon hüpft im
 Dock, aber es erscheint kein Fenster. „Dennoch öffnen“ und das Entfernen des
 Quarantäne-Flags helfen dann nicht.
 
-Empfohlen: Download im Terminal per curl (ohne Browser-Markierung):
+Empfohlen: Download im Terminal per curl (ohne Browser-Markierung).
 
-  mkdir -p ~/pytlock && cd ~/pytlock
-  curl -sSLO https://github.com/effzett/pytlock/releases/latest/download/pytlock-macos-arm64.zip
-  ditto -x -k pytlock-macos-arm64.zip . && ditto -x -k pytlock.app.zip .
-  open pytlock.app
+1. Herunterladen und entpacken:
 
-Die App kann anschließend nach /Programme verschoben werden (im Finder
-ziehen oder `mv pytlock.app /Applications/`).
+     mkdir -p ~/pt-dl && cd ~/pt-dl
+     curl -LO https://github.com/effzett/pytlock/releases/latest/download/pytlock-macos-arm64.zip
+     ditto -x -k pytlock-macos-arm64.zip . && ditto -x -k pytlock.app.zip .
+
+2. Einmal am Downloadort starten und wieder beenden (⌘Q):
+
+     open pytlock.app
+
+   Beim ersten Start prüft macOS die App. Danach gilt sie als bekannt.
+
+3. Im Finder nach „Programme“ ziehen:
+
+     open ~/pt-dl
+
+   pytlock.app in den Ordner „Programme“ ziehen. Eine ältere Version dort
+   vorher in den Papierkorb legen.
+
+   Hinweis: Ein Verschieben per Terminal (mv nach /Applications) kann mit
+   „Permission denied“ scheitern, wenn das Terminal unter
+   Systemeinstellungen → Datenschutz & Sicherheit → App-Verwaltung nicht
+   freigegeben ist. Der Finder darf das immer.
 
 Prüfsummen stehen in SHA256SUMS.txt im Release:
   shasum -a 256 pytlock-macos-arm64.zip
