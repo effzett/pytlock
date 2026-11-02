@@ -1,0 +1,344 @@
+% pytlock – Dokumentation
+% Übersetzen mit: pdflatex pytlock-doku.tex  (zweimal, wegen Verweisen)
+\documentclass[11pt,a4paper,parskip=half]{scrartcl}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[ngerman]{babel}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage[a4paper,top=25mm,bottom=28mm,left=27mm,right=27mm]{geometry}
+\usepackage{xcolor}
+\usepackage{booktabs,tabularx}
+\usepackage{enumitem}
+\usepackage[most]{tcolorbox}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,fit,calc}
+\usepackage{csquotes}
+\usepackage[hidelinks]{hyperref}
+\usepackage{scrlayer-scrpage}
+
+\definecolor{akzent}{HTML}{1F4E79}
+\definecolor{hell}{HTML}{EAF1F8}
+\definecolor{warn}{HTML}{9C2A00}
+\definecolor{warnhell}{HTML}{FBEDE7}
+
+\addtokomafont{disposition}{\color{akzent}}
+\addtokomafont{title}{\color{akzent}}
+\setlist{itemsep=2pt,topsep=3pt}
+
+\pagestyle{scrheadings}
+\clearpairofpagestyles
+\ihead{\small\sffamily pytlock -- Zeitschloss für Dateien}
+\ohead{\small\sffamily\color{gray}fz@zenmeister.de}
+\cfoot{\small\sffamily\pagemark}
+
+\newtcolorbox{kernidee}[1][]{colback=hell,colframe=akzent,boxrule=0.6pt,
+  arc=2pt,left=8pt,right=8pt,top=6pt,bottom=6pt,fonttitle=\sffamily\bfseries,#1}
+\newtcolorbox{achtung}[1][]{colback=warnhell,colframe=warn,boxrule=0.6pt,
+  arc=2pt,left=8pt,right=8pt,top=6pt,bottom=6pt,fonttitle=\sffamily\bfseries,#1}
+
+\title{pytlock}
+\subtitle{Dateien verschlüsseln, die sich erst zu einem festen Zeitpunkt öffnen lassen}
+\author{fz@zenmeister.de}
+\date{Version 0.1.3 -- November 2026}
+
+\begin{document}
+\maketitle
+\thispagestyle{scrheadings}
+
+\begin{abstract}
+\noindent
+Manche Informationen sollen schon heute verteilt, aber erst später lesbar werden.
+Dieses Dokument beschreibt, warum sich das mit Uhrzeiten, Programmprüfungen oder
+Vertrauenspersonen nicht zuverlässig lösen lässt, und wie \emph{Timelock-Encryption}
+das Problem kryptografisch löst: Der Schlüssel zum Öffnen existiert vor dem
+Zielzeitpunkt schlicht nicht. Am Ende steht eine kurze Beschreibung des Programms
+\emph{pytlock}, das dieses Verfahren mit einem signierten Einlieferungsstempel
+verbindet.
+\end{abstract}
+
+% ---------------------------------------------------------------------------
+\section{Das Problem: Information mit Sperrfrist}
+
+\subsection*{Anwendungsfall 1: Lösungen zu Übungsaufgaben}
+In der Ausbildung bekommen Lernende Aufgaben, die Lösungen sollen aber erst nach
+der Bearbeitungszeit sichtbar werden. Heute gibt es dafür zwei Wege, und beide
+haben Schwächen:
+\begin{itemize}
+  \item Die Lehrkraft verteilt die Lösung \emph{später}. Das kostet einen
+        zusätzlichen Schritt und hängt davon ab, dass sie zum richtigen Zeitpunkt
+        daran denkt und erreichbar ist.
+  \item Eine Lernplattform gibt die Lösung zeitgesteuert frei. Dann muss man der
+        Plattform und ihren Administratoren vertrauen, die den Inhalt jederzeit
+        vorher sehen können.
+\end{itemize}
+Wünschenswert wäre: Aufgaben \emph{und} verschlüsselte Lösungen liegen von
+Anfang an gemeinsam im Repository. Ab dem Stichtag kann jede und jeder die
+Lösung selbst öffnen, vorher niemand, auch nicht die Lehrkraft.
+
+\subsection*{Anwendungsfall 2: Versiegelte Gebote und Vorhersagen}
+Bei Ausschreibungen, Wettbewerben oder Prognosen sollen alle Beteiligten ihre
+Angaben \emph{gleichzeitig} offenlegen. Wer zuerst sieht, was die anderen
+abgegeben haben, ist im Vorteil. Ein zeitgesperrtes Dokument kann vorab
+eingereicht werden, bleibt bis zum Stichtag unlesbar und öffnet sich dann für
+alle zugleich. Der Einlieferungsstempel belegt zusätzlich, dass der Inhalt
+schon vor dem Stichtag feststand.
+
+\subsection*{Anwendungsfall 3: Zeitkapsel und Selbstbindung}
+Ein Brief an das eigene künftige Ich, ein Dokument für die Familie in fünf Jahren
+oder ein Zugangsschlüssel, den man sich selbst für eine Weile entziehen möchte:
+In allen Fällen soll gerade der \emph{Besitzer} der Datei sie vorher nicht öffnen
+können, auch nicht in einem schwachen Moment.
+
+\begin{kernidee}[title=Gemeinsamer Kern]
+Eine Datei wird heute verschlüsselt und weitergegeben. Sie soll sich frühestens
+zu einem gewählten Zeitpunkt öffnen lassen, ohne dass dafür eine vertrauenswürdige
+Person zum richtigen Zeitpunkt aktiv werden muss.
+\end{kernidee}
+
+% ---------------------------------------------------------------------------
+\section{Warum Uhrzeiten keine Sicherheit bieten}
+
+Die naheliegende Idee lautet: Ein Programm prüft die aktuelle Zeit und gibt den
+Inhalt erst ab dem Stichtag frei. Das scheitert aus mehreren Gründen.
+
+\subsection{Die lokale Uhr gehört dem Benutzer}
+Die Systemzeit eines Rechners lässt sich in den Einstellungen in wenigen Sekunden
+vorstellen. Ohne Administratorrechte gelingt das in einer virtuellen Maschine,
+mit einem Live-System oder schlicht auf einem anderen Gerät. Für ein Programm
+ist die Systemzeit nur eine Zahl, die das Betriebssystem liefert. Ob sie stimmt,
+kann es nicht prüfen.
+
+\subsection{Zeitabfragen über das Netz lassen sich fälschen}
+Fragt das Programm stattdessen einen Zeitserver, verschiebt sich das Problem nur.
+Das klassische NTP-Protokoll ist in der Regel nicht authentifiziert. Wer den
+Netzverkehr kontrolliert, etwa über einen eigenen Router, einen Proxy oder einen
+manipulierten DNS-Eintrag, kann eine beliebige Zeit zurückliefern. Auch eine
+signierte Zeitangabe hilft nur, wenn das Programm die Prüfung tatsächlich
+durchführt, und genau das lässt sich ändern.
+
+\subsection{Programme lassen sich verändern}
+Jede Prüfung, die im Programm stattfindet, kann man entfernen. Python-Programme
+lassen sich dekompilieren, auch wenn sie mit PyInstaller verpackt wurden. Eine
+Abfrage der Art \mbox{\texttt{if jetzt < stichtag}} ist schnell gefunden und
+überbrückt. Liegt der Entschlüsselungsschlüssel irgendwo im Programm oder in der
+Datei, ob verschleiert oder nicht, kann ihn ein entschlossener Angreifer
+herausholen. Das ist eine Frage von Minuten bis Stunden, nicht von Wochen.
+
+\subsection{Weitere Fallstricke}
+\begin{itemize}
+  \item \textbf{Dateizeitstempel} (Erstellt, Geändert) sind frei setzbar, unter
+        Unix etwa mit \texttt{touch}. Als Beweis taugen sie nicht.
+  \item \textbf{Zeitangaben in Dokumenten} wie E-Mail-Kopfzeilen oder
+        Office-Metadaten schreibt das erzeugende Programm, also letztlich der
+        Benutzer.
+  \item \textbf{Zeitzonen und Sommerzeit} führen schnell zu Fehlern von einer
+        oder zwei Stunden, wenn Zeitpunkte nicht durchgängig in UTC gerechnet
+        werden.
+  \item \textbf{Vertrauenspersonen und Server} können ausfallen, ihr Passwort
+        vergessen oder den Inhalt vorzeitig einsehen.
+\end{itemize}
+
+\begin{achtung}[title=Folgerung]
+Solange der Schlüssel vor dem Stichtag \emph{irgendwo existiert}, im Programm,
+in der Datei oder bei einer Person, ist der Schutz nur so stark wie das Versteck.
+Eine echte Lösung muss dafür sorgen, dass der Schlüssel vor dem Stichtag gar
+nicht vorhanden ist.
+\end{achtung}
+
+% ---------------------------------------------------------------------------
+\section{Die Lösung: Timelock-Encryption mit drand}
+
+\subsection{Ein öffentlicher Zufallstakt}
+Das Netzwerk \emph{drand} wird von der \emph{League of Entropy} betrieben, einem
+Zusammenschluss unabhängiger Organisationen aus Wirtschaft und Forschung. Es
+erzeugt in festen Abständen einen öffentlichen Zufallswert, eine sogenannte
+\emph{Runde}. Im hier verwendeten Netz \emph{quicknet} entsteht alle drei Sekunden
+eine neue Runde. Jede Runde trägt eine fortlaufende Nummer, und jede Rundennummer
+gehört zu genau einem Zeitpunkt.
+
+Der Zufallswert einer Runde ist eine \emph{BLS-Threshold-Signatur} über die
+Rundennummer. Jeder Knoten hält nur einen Teil des Signaturschlüssels. Erst wenn
+genügend Knoten zur jeweiligen Runde ihre Teilsignaturen beitragen, lässt sich die
+Gesamtsignatur berechnen. Kein einzelner Knoten kann das allein, auch nicht vorab.
+
+\subsection{Die Rundensignatur als Schlüssel}
+Die Idee hinter \emph{tlock} (Gailly, Melissaris, Romailler 2023) verbindet diesen
+Takt mit \emph{identitätsbasierter Verschlüsselung} nach Boneh und Franklin:
+\begin{itemize}
+  \item Als \enquote{Identität} dient die Nummer der Zielrunde.
+  \item Zum Verschlüsseln braucht man nur öffentliche Daten: die Rundennummer und
+        den öffentlichen Gruppenschlüssel des Netzes.
+  \item Den passenden privaten Schlüssel bildet die Signatur des Netzes über genau
+        diese Rundennummer. Sie entsteht erst, wenn die Runde erreicht ist.
+\end{itemize}
+
+\begin{kernidee}[title=Kernaussage]
+Vor dem Zielzeitpunkt gibt es den Schlüssel nirgendwo: nicht im Programm, nicht in
+der Datei, nicht bei der Lehrkraft und nicht bei drand. Es gibt nichts, was man
+stehlen, auslesen oder herauspatchen könnte. Die lokale Uhr spielt keine Rolle.
+\end{kernidee}
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[
+  node distance=8mm and 11mm,
+  box/.style={draw=akzent,fill=hell,rounded corners=2pt,align=center,
+              font=\sffamily\small,minimum height=11mm,text width=28mm},
+  key/.style={draw=warn,fill=warnhell,rounded corners=2pt,align=center,
+              font=\sffamily\small,minimum height=11mm,text width=28mm},
+  lbl/.style={font=\sffamily\footnotesize,align=center},
+  arr/.style={-{Stealth[length=2.2mm]},thick,color=akzent}]
+  \node[box] (datei) {Datei\\(Klartext)};
+  \node[box,right=of datei] (age) {age-Format\\{\footnotesize ChaCha20-Poly1305}};
+  \node[box,right=of age] (cont) {Container\\\texttt{.pytlock}};
+  \node[key,right=of cont] (sig) {Signatur der\\Runde $N$};
+  \node[key,below=of age] (fk) {zufälliger\\Dateischlüssel};
+  \node[box,below=of fk] (ibe) {IBE für Runde $N$\\(Boneh--Franklin)};
+  \node[box,left=of ibe] (pub) {öffentlich: $N$ und\\Netz-Schlüssel};
+  \draw[arr] (datei) -- (age);
+  \draw[arr] (age) -- (cont);
+  \draw[arr] (fk) -- (age);
+  \draw[arr] (fk) -- (ibe);
+  \draw[arr] (pub) -- (ibe);
+  \draw[arr] (ibe.east) -| node[lbl,pos=0.3,above]{verschlüsselter\\Dateischlüssel} (cont.south);
+  \draw[arr,dashed,color=warn] (sig) -- node[lbl,above,color=warn]{öffnet} (cont);
+  \node[lbl,below=1mm of sig,color=warn] {entsteht erst\\zum Zielzeitpunkt};
+\end{tikzpicture}
+\caption{Prinzip: Die Datei wird mit einem zufälligen Schlüssel verschlüsselt,
+dieser wiederum für die Zielrunde~$N$. Öffnen lässt er sich nur mit der
+Signatur, die das drand-Netz erst zum Zielzeitpunkt erzeugt.}
+\end{figure}
+
+\subsection{Die verwendeten Verfahren}
+\begin{center}
+\small
+\begin{tabularx}{\linewidth}{@{}lX@{}}
+\toprule
+\textbf{Aufgabe} & \textbf{Verfahren} \\
+\midrule
+Inhalt verschlüsseln & age-Format, ChaCha20-Poly1305 in 64-KiB-Blöcken
+  (authentifiziert: Manipulationen fallen auf) \\
+Dateischlüssel zeitsperren & Boneh--Franklin-IBE auf der Kurve BLS12-381,
+  Identität = drand-Runde \\
+Zeittakt & drand \emph{quicknet}, BLS-Threshold-Signatur, 3~s pro Runde \\
+Einlieferung belegen & RFC-3161-Zeitstempel (z.\,B.\ FreeTSA) über SHA-256 \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\subsection{Einlieferung beweisen: RFC-3161-Zeitstempel}
+Das Zeitschloss beantwortet die Frage \enquote{ab wann darf man öffnen}. Für viele
+Anwendungen ist auch die umgekehrte Frage wichtig: \enquote{Seit wann existiert der
+Inhalt?} Dafür sendet pytlock den SHA-256-Hash an einen Zeitstempeldienst (Time
+Stamp Authority, TSA). Die TSA signiert den Hash zusammen mit der aktuellen Zeit.
+Der Inhalt selbst verlässt den Rechner dabei nicht.
+
+Gestempelt werden zwei Werte: der Hash des Chiffrats und ein gesalzener Hash des
+Klartexts. Das Salz liegt mit im Zeitschloss. So lässt sich nach dem Öffnen
+belegen, dass genau dieser Klartext schon zur Stempelzeit feststand. Vorher
+verrät der Stempel nichts über den Inhalt. Die Stempel lassen sich auch ohne
+pytlock mit \texttt{openssl ts -verify} prüfen.
+
+\subsection{Grenzen und Annahmen}
+Ehrlich betrachtet gilt der Schutz unter folgenden Bedingungen:
+\begin{itemize}
+  \item \textbf{Vertrauen in drand:} Würden sich so viele Knoten der League of
+        Entropy absprechen, wie der Schwellwert verlangt, könnten sie Rundensignaturen
+        vorzeitig berechnen.
+  \item \textbf{Der Klartext bleibt liegen:} Das Original muss man selbst
+        entfernen. Auf SSDs, in Snapshots und Backups gelingt das nicht zuverlässig.
+  \item \textbf{Nach dem Stichtag} ist die Rundensignatur öffentlich und bleibt
+        es. Ab dann ist die Datei nur so vertraulich wie ihr Speicherort.
+  \item \textbf{Metadaten} wie Dateigröße und Zielzeitpunkt sind sichtbar.
+  \item \textbf{Langfristig:} Die Zeitschloss-Schicht beruht auf elliptischen
+        Kurven und ist nicht quantensicher. Für Fristen von Tagen bis Jahren ist das
+        praktisch ohne Bedeutung.
+  \item \textbf{Zeitstempel} belegen, \emph{wann} Daten existierten, nicht
+        \emph{wer} sie eingereicht hat.
+\end{itemize}
+
+% ---------------------------------------------------------------------------
+\section{Das Programm pytlock}
+
+\subsection{Überblick}
+pytlock ist ein Desktop-Programm mit grafischer Oberfläche (Python~3.12, Qt\,6
+über PySide6) für macOS (Apple Silicon) und Windows~10/11. Die eigentliche
+Zeitschloss-Verschlüsselung übernimmt die Referenzimplementierung \texttt{tle} aus
+dem Projekt drand/tlock, die im Programm mitgeliefert wird. Dadurch bleiben
+pytlock-Dateien auch ohne pytlock entschlüsselbar. Der Quelltext steht unter der
+MIT-Lizenz auf GitHub (\texttt{effzett/pytlock}).
+
+\subsection{Verschlüsseln}
+\begin{enumerate}
+  \item Datei in das Fenster ziehen oder auswählen.
+  \item Zeitpunkt wählen, ab dem sie lesbar sein soll. Das Programm zeigt den
+        Zeitpunkt zusätzlich in UTC an und rechnet ihn in die passende drand-Runde um.
+  \item \enquote{Zeitgesperrt verschlüsseln}: pytlock verschlüsselt die Datei,
+        holt die Zeitstempel und schreibt alles in eine einzige \texttt{.pytlock}-Datei.
+\end{enumerate}
+Das Original bleibt unverändert liegen. Wer es vor dem Stichtag nicht mehr lesen
+können soll, muss es selbst entfernen.
+
+\subsection{Entschlüsseln}
+\begin{enumerate}
+  \item \texttt{.pytlock}-Datei in den Reiter \enquote{Entschlüsseln} ziehen.
+        pytlock prüft sofort den Container und die Zeitstempel und zeigt
+        Einlieferungszeit und Freigabezeitpunkt an.
+  \item \enquote{Entschlüsseln}: Ist die Zielrunde laut drand-Netz noch nicht
+        erreicht, erscheint eine klare Meldung mit der Restzeit. Danach wird die
+        Originaldatei mit ihrem ursprünglichen Namen wiederhergestellt und gegen
+        die gespeicherten Hashes geprüft.
+\end{enumerate}
+Beide Schritte brauchen eine Internetverbindung. Ohne Netz meldet das Programm
+das verständlich.
+
+\subsection{Aufbau einer pytlock-Datei}
+Eine \texttt{.pytlock}-Datei ist ein gewöhnliches ZIP-Archiv:
+\begin{center}
+\small
+\begin{tabularx}{\linewidth}{@{}lX@{}}
+\toprule
+\textbf{Eintrag} & \textbf{Inhalt} \\
+\midrule
+\texttt{payload.age}    & zeitgesperrtes Chiffrat (tlock/age-Format) \\
+\texttt{secret.age}     & zeitgesperrt: Originalname, Salz, Klartext-Hash \\
+\texttt{payload.tsr}    & RFC-3161-Zeitstempel über das Chiffrat \\
+\texttt{commitment.tsr} & RFC-3161-Zeitstempel über den gesalzenen Klartext-Hash \\
+\texttt{pytlock.json}   & Metadaten: Formatversion, Zielzeit, drand-Runde, Hashes \\
+\texttt{LIESMICH.txt}   & Anleitung zur Prüfung ohne pytlock \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\subsection{Einsatz in der Ausbildung}
+Für Übungsaufgaben bietet sich folgender Ablauf an:
+\begin{enumerate}
+  \item Lösungen mit pytlock auf den Besprechungstermin verschlüsseln.
+  \item Nur die \texttt{.pytlock}-Dateien zusammen mit den Aufgaben ins Repository
+        stellen. Die Klartext-Lösungen per \texttt{.gitignore} ausschließen.
+  \item Ab dem Termin öffnen die Lernenden die Lösungen selbst.
+\end{enumerate}
+
+\begin{achtung}[title=Wichtig]
+Eine Klartext-Lösung, die auch nur einmal committet wurde, bleibt in der
+Git-Historie erhalten. Dann ist das Zeitschloss wirkungslos.
+\end{achtung}
+
+\subsection{Hinweise zur Installation}
+Die Programme sind derzeit nicht signiert. Unter Windows warnt SmartScreen beim
+ersten Start (\enquote{Weitere Informationen} $\rightarrow$
+\enquote{Trotzdem ausführen}). Das ZIP muss vor dem Start vollständig entpackt
+werden. Unter macOS startet eine per Browser geladene, nicht notarisierte App unter
+Umständen nicht. Abhilfe schafft der Download im Terminal per \texttt{curl}, wie in
+der beiliegenden Datei \texttt{LIESMICH-macOS.txt} beschrieben.
+
+\vfill
+\begin{center}\small\color{gray}
+Quellen: N.\,Gailly, K.\,Melissaris, Y.\,Romailler: \emph{tlock: Practical Timelock
+Encryption from Threshold BLS}, IACR ePrint 2023/189 \textperiodcentered{}
+drand.love \textperiodcentered{} RFC 3161 \textperiodcentered{} age-encryption.org
+\end{center}
+
+\end{document}
