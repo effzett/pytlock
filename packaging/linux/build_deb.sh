@@ -22,6 +22,12 @@ install -d "$ROOT/DEBIAN" "$ROOT/opt" "$ROOT/usr/bin" \
 cp -a "$SRC" "$ROOT/opt/pytlock"
 ln -s /opt/pytlock/pytlock "$ROOT/usr/bin/pytlock"
 install -m 644 packaging/linux/pytlock.desktop "$ROOT/usr/share/applications/"
+for png in packaging/icons/hicolor/*.png; do
+  n="$(basename "$png" .png)"
+  install -D -m 644 "$png" "$ROOT/usr/share/icons/hicolor/$n/apps/pytlock.png"
+done
+install -D -m 644 packaging/icons/pytlock-tight.svg \
+  "$ROOT/usr/share/icons/hicolor/scalable/apps/pytlock.svg"
 install -m 644 packaging/LIESMICH-Linux.txt "$ROOT/usr/share/doc/pytlock/LIESMICH"
 {
   echo "Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/"

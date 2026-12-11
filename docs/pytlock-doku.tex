@@ -9,7 +9,7 @@
 \usepackage{microtype}
 \usepackage[a4paper,top=25mm,bottom=28mm,left=27mm,right=27mm]{geometry}
 \usepackage{xcolor}
-\usepackage{booktabs,tabularx}
+\usepackage{booktabs,tabularx,array}
 \usepackage{enumitem}
 \usepackage[most]{tcolorbox}
 \usepackage{tikz}
@@ -17,6 +17,7 @@
 \usepackage{csquotes}
 \usepackage[hidelinks]{hyperref}
 \usepackage{scrlayer-scrpage}
+\usepackage{graphicx}
 
 \definecolor{akzent}{HTML}{1F4E79}
 \definecolor{hell}{HTML}{EAF1F8}
@@ -38,10 +39,11 @@
 \newtcolorbox{achtung}[1][]{colback=warnhell,colframe=warn,boxrule=0.6pt,
   arc=2pt,left=8pt,right=8pt,top=6pt,bottom=6pt,fonttitle=\sffamily\bfseries,#1}
 
+\titlehead{\centering\includegraphics[width=24mm]{pytlock-icon.pdf}}
 \title{pytlock}
 \subtitle{Dateien verschlüsseln, die sich erst zu einem festen Zeitpunkt öffnen lassen}
 \author{fz@zenmeister.de}
-\date{Version 0.1.3 -- November 2026}
+\date{Version 0.1.5 -- Dezember 2026}
 
 \begin{document}
 \maketitle
@@ -264,7 +266,8 @@ Ehrlich betrachtet gilt der Schutz unter folgenden Bedingungen:
 
 \subsection{Überblick}
 pytlock ist ein Desktop-Programm mit grafischer Oberfläche (Python~3.12, Qt\,6
-über PySide6) für macOS (Apple Silicon) und Windows~10/11. Die eigentliche
+über PySide6) für macOS (Apple Silicon), Windows~10/11 und Linux (Debian/Ubuntu,
+x86\_64). Die eigentliche
 Zeitschloss-Verschlüsselung übernimmt die Referenzimplementierung \texttt{tle} aus
 dem Projekt drand/tlock, die im Programm mitgeliefert wird. Dadurch bleiben
 pytlock-Dateien auch ohne pytlock entschlüsselbar. Der Quelltext steht unter der
@@ -326,13 +329,90 @@ Eine Klartext-Lösung, die auch nur einmal committet wurde, bleibt in der
 Git-Historie erhalten. Dann ist das Zeitschloss wirkungslos.
 \end{achtung}
 
-\subsection{Hinweise zur Installation}
-Die Programme sind derzeit nicht signiert. Unter Windows warnt SmartScreen beim
-ersten Start (\enquote{Weitere Informationen} $\rightarrow$
-\enquote{Trotzdem ausführen}). Das ZIP muss vor dem Start vollständig entpackt
-werden. Unter macOS startet eine per Browser geladene, nicht notarisierte App unter
-Umständen nicht. Abhilfe schafft der Download im Terminal per \texttt{curl}, wie in
-der beiliegenden Datei \texttt{LIESMICH-macOS.txt} beschrieben.
+\subsection{Installation}
+Alle Pakete stehen unter \emph{Releases} im GitHub-Repository
+\texttt{effzett/pytlock}. Die Prüfsummen enthält \texttt{SHA256SUMS.txt}.
+
+\begin{center}
+\small
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{62mm}X@{}}
+\toprule
+\textbf{Datei} & \textbf{System und Installation} \\
+\midrule
+\texttt{pytlock-windows-x64-setup.exe} &
+  \textbf{Windows 10/11.} Installer; ohne Adminrechte \enquote{nur für mich},
+  mit Adminrechten auch für alle Benutzer. Startmenü-Eintrag, Deinstallation
+  über \enquote{Apps}. \\
+\texttt{pytlock-windows-x64-portable.zip} &
+  \textbf{Windows 10/11} ohne Installation: vollständig entpacken,
+  \texttt{pytlock.exe} starten. \\
+\texttt{pytlock-macos-arm64.dmg} &
+  \textbf{macOS (Apple Silicon).} Disk-Image öffnen, \texttt{pytlock.app}
+  nach \enquote{Programme} ziehen. \\
+\texttt{pytlock\_<version>\_amd64.deb} &
+  \textbf{Debian 12/13, Ubuntu 22.04/24.04.}
+  \texttt{sudo apt install ./pytlock\_<version>\_amd64.deb}; apt holt die
+  nötigen Qt-Bibliotheken selbst. Start über das Anwendungsmenü oder mit
+  \texttt{pytlock}. \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\begin{achtung}[title=Nicht signierte Programme]
+Unter Windows warnt SmartScreen beim ersten Start (\enquote{Weitere
+Informationen} $\rightarrow$ \enquote{Trotzdem ausführen}). Unter macOS startet
+eine per Browser geladene, nicht notarisierte App unter Umständen nicht. Abhilfe
+schafft der Download im Terminal per \texttt{curl}, wie in
+\texttt{LIESMICH-macOS.txt} beschrieben.
+\end{achtung}
+
+% ---------------------------------------------------------------------------
+\section{Versionsgeschichte}
+\newcommand{\version}[2]{\par\medskip\noindent{\sffamily\bfseries\color{akzent}Version #1}\hfill{\sffamily\small\color{gray}#2}\par\nobreak}
+
+\version{0.1.5}{11.\,12.\,2026}
+  \begin{itemize}[topsep=1pt,itemsep=1pt]
+    \item Eigenes Programm-Icon (Vorhängeschloss mit Uhr) für alle Plattformen:
+          Windows-Programm und Installer, macOS-App, Linux-Menüeintrag sowie
+          Fenster-Icon.
+    \item Build: GitHub Actions auf die Node-24-Versionen umgestellt.
+    \item Dokumentation: Abschnitte \enquote{Installation} und
+          \enquote{Versionsgeschichte}.
+  \end{itemize}
+\version{0.1.4}{11.\,12.\,2026}
+  \begin{itemize}[topsep=1pt,itemsep=1pt]
+    \item Neue Pakete: Windows-Installer (Inno Setup, ohne Adminrechte
+          installierbar) und portables ZIP, macOS-Disk-Image (DMG),
+          Debian-Paket für Linux x86\_64.
+    \item Build: Versionsprüfung Tag gegen Programmversion,
+          Installations- und Starttest des Debian-Pakets, OpenSSL~3 für die
+          externe Zeitstempelprüfung auf macOS.
+    \item Download-Anleitung für macOS ausführlicher; diese Dokumentation.
+  \end{itemize}
+\version{0.1.3}{01.\,11.\,2026}
+  \begin{itemize}[topsep=1pt,itemsep=1pt]
+    \item Kontaktadresse im Fenstertitel.
+  \end{itemize}
+\version{0.1.2}{01.\,11.\,2026}
+  \begin{itemize}[topsep=1pt,itemsep=1pt]
+    \item Vertrauensanker: Versteckte und unlesbare Zertifikatsdateien (z.\,B.
+          macOS-\enquote{\texttt{.\_}}-Dateien auf exFAT-Datenträgern) werden
+          übersprungen, statt die Prüfung abzubrechen.
+  \end{itemize}
+\version{0.1.1}{01.\,11.\,2026}
+  \begin{itemize}[topsep=1pt,itemsep=1pt]
+    \item Bei unerwarteten Fehlern zeigt die Oberfläche den vollständigen
+          Fehlerbericht.
+    \item Hinweis zum Download unter macOS.
+  \end{itemize}
+\version{0.1.0}{01.\,11.\,2026}
+  \begin{itemize}[topsep=1pt,itemsep=1pt]
+    \item Erste Version: Zeitschloss über drand/tlock (Netz quicknet) mit der
+          mitgelieferten Referenzimplementierung \texttt{tle},
+          RFC-3161-Einlieferungsstempel (FreeTSA, Ausweich-TSA DigiCert),
+          Containerformat \texttt{.pytlock}, Qt-Oberfläche.
+    \item Pakete für macOS (Apple Silicon) und Windows~10/11 als ZIP.
+  \end{itemize}
 
 \vfill
 \begin{center}\small\color{gray}

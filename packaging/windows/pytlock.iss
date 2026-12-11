@@ -32,6 +32,7 @@ MinVersion=10.0
 LicenseFile=..\..\LICENSE
 OutputDir=..\..\dist-installer
 OutputBaseFilename=pytlock-windows-x64-setup
+SetupIconFile=..\icons\pytlock.ico
 UninstallDisplayIcon={app}\pytlock.exe
 Compression=lzma2/max
 SolidCompression=yes

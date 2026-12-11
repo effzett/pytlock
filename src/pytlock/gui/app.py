@@ -5,10 +5,12 @@ import sys
 import threading
 import traceback
 from datetime import datetime, timezone
+from importlib import resources
 from pathlib import Path
 from typing import Callable
 
 from PySide6.QtCore import QDateTime, QObject, Qt, QThread, QTimer, Signal
+from PySide6.QtGui import QIcon, QPixmap
 from PySide6.QtWidgets import (
     QApplication, QDateTimeEdit, QFileDialog, QFormLayout, QHBoxLayout, QLabel,
     QLineEdit, QMainWindow, QPlainTextEdit, QProgressBar, QPushButton,
@@ -353,9 +355,21 @@ class MainWindow(QMainWindow):
         self.resize(720, 520)
 
 
+def _app_icon() -> QIcon:
+    """Fenster-Icon aus den Paketdaten; fehlt es, bleibt das Standard-Icon."""
+    try:
+        data = (resources.files("pytlock") / "data" / "icon" / "pytlock.png").read_bytes()
+    except (FileNotFoundError, OSError):
+        return QIcon()
+    pix = QPixmap()
+    pix.loadFromData(data, "PNG")
+    return QIcon(pix)
+
+
 def main() -> int:
     app = QApplication.instance() or QApplication(sys.argv)
     app.setApplicationName("pytlock")
+    app.setWindowIcon(_app_icon())
     w = MainWindow()
     w.show()
     return app.exec()

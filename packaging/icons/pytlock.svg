@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#22385F"/>
+      <stop offset="1" stop-color="#0F1C36"/>
+    </linearGradient>
+    <linearGradient id="body" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#F6B94A"/>
+      <stop offset="1" stop-color="#DC8A1C"/>
+    </linearGradient>
+    <linearGradient id="shackle" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#AEBBCB"/>
+      <stop offset="0.5" stop-color="#EEF2F7"/>
+      <stop offset="1" stop-color="#AEBBCB"/>
+    </linearGradient>
+    <clipPath id="bodyclip"><rect x="262" y="452" width="500" height="390" rx="72"/></clipPath>
+  </defs>
+  <!-- Hintergrund (macOS-Raster: 824 px Inhalt mit 100 px Rand) -->
+  <rect x="100" y="100" width="824" height="824" rx="185" fill="url(#bg)"/>
+  <!-- Bügel -->
+  <path d="M367 500 V372 A145 145 0 0 1 657 372 V500" fill="none"
+        stroke="url(#shackle)" stroke-width="72"/>
+  <!-- Schlosskörper -->
+  <rect x="262" y="452" width="500" height="390" rx="72" fill="url(#body)"/>
+  <rect x="262" y="452" width="500" height="64" fill="#FFFFFF" opacity="0.14" clip-path="url(#bodyclip)"/>
+  <!-- Zifferblatt -->
+  <circle cx="512" cy="652" r="138" fill="#FFF8EC" stroke="#14254A" stroke-width="14"/>
+  <g stroke="#14254A" stroke-width="14" stroke-linecap="round">
+    <line x1="512" y1="532" x2="512" y2="556"/>
+    <line x1="632" y1="652" x2="608" y2="652"/>
+    <line x1="512" y1="772" x2="512" y2="748"/>
+    <line x1="392" y1="652" x2="416" y2="652"/>
+  </g>
+  <!-- Zeiger auf 10:10 -->
+  <g stroke="#14254A" stroke-linecap="round">
+    <line x1="512" y1="652" x2="458" y2="621" stroke-width="20"/>
+    <line x1="512" y1="652" x2="599" y2="602" stroke-width="15"/>
+  </g>
+  <circle cx="512" cy="652" r="16" fill="#C0392B"/>
+</svg>
