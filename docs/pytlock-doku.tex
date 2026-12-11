@@ -1,11 +1,22 @@
 % pytlock – Dokumentation
-% Übersetzen mit: pdflatex pytlock-doku.tex  (zweimal, wegen Verweisen)
+% Übersetzen mit: docs/build-doku.sh  (ruft latexmk/pdflatex auf)
 \documentclass[11pt,a4paper,parskip=half]{scrartcl}
 
 \usepackage[T1]{fontenc}
 \usepackage[utf8]{inputenc}
 \usepackage[ngerman]{babel}
+
+% Schrift wie in der SVLFG-Vorlage: Frutiger (skaliert 0,90), falls für
+% pdflatex installiert (frutiger.sty), sonst Latin Modern. Latin Modern wird
+% immer geladen und liefert Schreibmaschinenschrift und Formeln.
 \usepackage{lmodern}
+\newcommand{\frutigerschale}{0.90}
+\IfFileExists{frutiger.sty}{%
+  \usepackage[scaled=\frutigerschale]{frutiger}%
+}{}
+\renewcommand\familydefault{\sfdefault}
+% Serifenlose Schrift läuft breiter: etwas Spielraum gegen überlange Zeilen
+\setlength{\emergencystretch}{1.5em}
 \usepackage{microtype}
 \usepackage[a4paper,top=25mm,bottom=28mm,left=27mm,right=27mm]{geometry}
 \usepackage{xcolor}
@@ -18,6 +29,7 @@
 \usepackage[hidelinks]{hyperref}
 \usepackage{scrlayer-scrpage}
 \usepackage{graphicx}
+\usepackage{needspace}
 
 \definecolor{akzent}{HTML}{1F4E79}
 \definecolor{hell}{HTML}{EAF1F8}
@@ -123,7 +135,7 @@ durchführt, und genau das lässt sich ändern.
 \subsection{Programme lassen sich verändern}
 Jede Prüfung, die im Programm stattfindet, kann man entfernen. Python-Programme
 lassen sich dekompilieren, auch wenn sie mit PyInstaller verpackt wurden. Eine
-Abfrage der Art \mbox{\texttt{if jetzt < stichtag}} ist schnell gefunden und
+Abfrage der Art \texttt{if jetzt < stichtag} ist schnell gefunden und
 überbrückt. Liegt der Entschlüsselungsschlüssel irgendwo im Programm oder in der
 Datei, ob verschleiert oder nicht, kann ihn ein entschlossener Angreifer
 herausholen. Das ist eine Frage von Minuten bis Stunden, nicht von Wochen.
@@ -316,7 +328,7 @@ beliebigen aktuellen Browser -- unter Windows, macOS, Linux oder auf dem Tablet.
         eingebettet; geladen wird aus dem Netz nur die öffentliche
         Rundensignatur.
   \item Der vollständige pytlock-Container steckt unverändert in der Datei.
-        pytlock öffnet \texttt{.tlock.html}-Dateien direkt; die Seite kann den
+        pytlock öffnet Dateien mit der Endung \texttt{.tlock.html} direkt; die Seite kann den
         Container auch einzeln speichern. So bleiben die Zeitstempel mit
         pytlock oder \texttt{openssl} prüfbar.
 \end{itemize}
@@ -413,8 +425,9 @@ schafft der Download im Terminal per \texttt{curl}, wie in
 \end{achtung}
 
 % ---------------------------------------------------------------------------
+\Needspace{12\baselineskip}
 \section{Versionsgeschichte}
-\newcommand{\version}[2]{\par\medskip\noindent{\sffamily\bfseries\color{akzent}Version #1}\hfill{\sffamily\small\color{gray}#2}\par\nobreak}
+\newcommand{\version}[2]{\par\Needspace{6\baselineskip}\medskip\noindent{\sffamily\bfseries\color{akzent}Version #1}\hfill{\sffamily\small\color{gray}#2}\par\nobreak}
 
 \version{0.2.0}{11.\,12.\,2026}
   \begin{itemize}[topsep=1pt,itemsep=1pt]
