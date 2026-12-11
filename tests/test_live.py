@@ -63,7 +63,9 @@ def test_roundtrip_against_past_round(tmp_path, st):
         v = subprocess.run(["openssl", "ts", "-verify", "-in", str(tmp_path / "x" / core.PAYLOAD_TSR),
                             "-data", str(tmp_path / "x" / core.PAYLOAD), "-CAfile", str(cafile)],
                            capture_output=True, text=True)
-        assert "Verification: OK" in v.stdout, v.stdout + v.stderr
+        ver = subprocess.run(["openssl", "version"], capture_output=True, text=True).stdout.strip()
+        tsas = ", ".join(f"{s.info.tsa_subject} -> {s.info.anchor_subject}" for s in res.stamps)
+        assert "Verification: OK" in v.stdout, f"{ver} | {tsas}\n{v.stdout}{v.stderr}"
 
 
 def test_future_round_is_locked(tmp_path, st):

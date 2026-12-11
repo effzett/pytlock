@@ -55,6 +55,14 @@ jobs:
           ls -l vendor/tle
           echo "PYTLOCK_TLE=$PWD/vendor/tle/$( [ "$RUNNER_OS" = Windows ] && echo tle.exe || echo tle )" >> "$GITHUB_ENV"
 
+      # Auf dem macOS-Runner liegt sonst das veraltete OpenSSL 1.1 aus Homebrew
+      # vorn im PATH; der Live-Test prüft die Zeitstempel mit openssl ts.
+      - name: OpenSSL 3 bevorzugen (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          brew list openssl@3 >/dev/null 2>&1 || brew install openssl@3
+          echo "$(brew --prefix openssl@3)/bin" >> "$GITHUB_PATH"
+
       - name: Qt-Laufzeitbibliotheken (Linux)
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y libegl1 libgl1 libxkbcommon0 libfontconfig1 libdbus-1-3
@@ -117,7 +125,9 @@ jobs:
         run: |
           sudo apt-get install -y "./out/pytlock_${VERSION}_amd64.deb"
           set +e
-          QT_QPA_PLATFORM=offscreen timeout 8 pytlock
+          # Absoluter Pfad: Im PATH liegt vorn das pip-Konsolenskript (CLI) aus
+          # „pip install -e .“, nicht das installierte Paket.
+          QT_QPA_PLATFORM=offscreen timeout 8 /usr/bin/pytlock
           rc=$?
           set -e
           # 124 = von timeout beendet, d. h. die GUI lief bis dahin
