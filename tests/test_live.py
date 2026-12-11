@@ -105,7 +105,7 @@ def test_self_decrypting_html_against_real_drand(tmp_path, st):
                       allow_past=True, self_decrypting=True)
     runner = Path(__file__).parent / "js" / "run_sfx.cjs"
     p = subprocess.run(["node", str(runner), str(dst), str(tmp_path / "out")],
-                       capture_output=True, text=True, timeout=180)
+                       capture_output=True, text=True, encoding="utf-8", timeout=180)
     res = json.loads(p.stdout.strip().splitlines()[-1])
     assert res["ok"] and res["ready"], res
     assert res["filename"] == "loesung.txt"

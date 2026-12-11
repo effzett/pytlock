@@ -1,0 +1,5 @@
+# Eingebettete Webdateien bytegenau ausliefern: keine Zeilenende-Umwandlung
+# unter Windows (Prüfsumme von tlock-bundle.js, identische HTML-Dateien).
+src/pytlock/data/sfx/** -text
+# Shell-Skripte immer mit LF
+*.sh text eol=lf

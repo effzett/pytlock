@@ -120,7 +120,7 @@ def _make_html(tmp_path, server, tsa, data: bytes, round_no: int, pins=None) -> 
 
 def _run_node(html: Path, out: Path) -> dict:
     p = subprocess.run(["node", str(HERE / "js" / "run_sfx.cjs"), str(html), str(out)],
-                       capture_output=True, text=True, timeout=120)
+                       capture_output=True, text=True, encoding="utf-8", timeout=120)
     assert p.returncode == 0, p.stderr
     return json.loads(p.stdout.strip().splitlines()[-1])
 
