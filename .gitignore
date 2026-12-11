@@ -16,3 +16,4 @@ diag/
 .idea/
 dist-installer/
 out/
+node_modules/

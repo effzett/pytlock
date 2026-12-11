@@ -12,6 +12,10 @@ wird über RFC-3161-Zeitstempel belegt.
   `openssl ts -verify` prüfen ([docs/FORMAT.md](docs/FORMAT.md)).
 - **Einlieferungsnachweis:** FreeTSA, ersatzweise DigiCert. Gestempelt werden
   das Chiffrat und ein gesalzenes Klartext-Commitment.
+- **Selbstentschlüsselnd (optional):** Mit dem Schalter „Selbstentschlüsselnd“
+  (CLI: `--html`) entsteht statt der `.pytlock`-Datei eine `.tlock.html`-Datei.
+  Der Empfänger öffnet sie in einem beliebigen Browser und entschlüsselt sie ab
+  dem Zielzeitpunkt ohne pytlock. Bis 50 MB.
 
 Hintergrund, Entscheidungen und Bedrohungsmodell: [docs/DESIGN.md](docs/DESIGN.md).
 

@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="generator" content="pytlock-sfx">
+<meta name="pytlock-version" content="@@VERSION@@">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; connect-src @@CONNECT@@; base-uri 'none'; form-action 'none'">
+<title>Zeitgesperrte Datei – pytlock</title>
+<style>
+  :root {
+    --navy: #14254A; --navy2: #22385F; --amber: #E8A23A; --amber-d: #B9741A;
+    --ok: #2E7D4F; --err: #A3301F; --ink: #1E2430; --muted: #5E6878;
+    --bg: #EEF1F5; --card: #FFFFFF; --line: #DDE2E9;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    font: 16px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    color: var(--ink); background: var(--bg);
+    min-height: 100vh; display: flex; align-items: flex-start; justify-content: center;
+    padding: 40px 16px;
+  }
+  .card {
+    width: 100%; max-width: 620px; background: var(--card); border-radius: 16px;
+    box-shadow: 0 1px 2px rgba(20,37,74,.06), 0 8px 28px rgba(20,37,74,.10); overflow: hidden;
+  }
+  header {
+    display: flex; gap: 18px; align-items: center; padding: 26px 28px;
+    background: linear-gradient(180deg, var(--navy2), var(--navy)); color: #fff;
+  }
+  header svg { width: 64px; height: 64px; flex: none; }
+  header h1 { margin: 0; font-size: 22px; font-weight: 650; letter-spacing: .1px; }
+  header p { margin: 2px 0 0; opacity: .75; font-size: 14px; }
+  main { padding: 22px 28px 26px; }
+  dl { display: grid; grid-template-columns: max-content 1fr; gap: 8px 18px; margin: 0 0 20px; }
+  dt { color: var(--muted); }
+  dd { margin: 0; font-variant-numeric: tabular-nums; }
+  .status {
+    border: 1px solid var(--line); border-radius: 12px; padding: 18px 20px; margin-bottom: 18px;
+  }
+  .status h2 { margin: 0 0 6px; font-size: 18px; }
+  .status p { margin: 0; color: var(--muted); }
+  .status.locked { background: #FBF5EA; border-color: #EBD5AE; }
+  .status.ready { background: #EEF7F1; border-color: #BFDDC9; }
+  .status.error { background: #FBEDEA; border-color: #EBC0B8; }
+  .status.error h2 { color: var(--err); }
+  .countdown { font-size: 30px; font-weight: 650; color: var(--navy); margin: 4px 0 6px; font-variant-numeric: tabular-nums; }
+  .actions { display: flex; gap: 10px; flex-wrap: wrap; }
+  button {
+    font: inherit; border: 0; border-radius: 10px; padding: 11px 18px; cursor: pointer;
+  }
+  button.primary { background: var(--navy); color: #fff; font-weight: 600; }
+  button.primary:hover { background: var(--navy2); }
+  button.secondary { background: #E6EAF0; color: var(--ink); }
+  button.secondary:hover { background: #DCE1E8; }
+  button[disabled] { opacity: .5; cursor: default; }
+  .ok { color: var(--ok); }
+  .bad { color: var(--err); }
+  details { margin-top: 20px; color: var(--muted); font-size: 14px; }
+  details summary { cursor: pointer; color: var(--ink); }
+  details p { margin: 8px 0 0; }
+  footer { padding: 12px 28px 18px; color: var(--muted); font-size: 12.5px; border-top: 1px solid var(--line); }
+  .spinner {
+    display: inline-block; width: 14px; height: 14px; border: 2px solid var(--line);
+    border-top-color: var(--navy); border-radius: 50%; animation: spin .8s linear infinite;
+    vertical-align: -2px; margin-right: 8px;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  noscript { display: block; padding: 16px 28px; color: var(--err); }
+</style>
+</head>
+<body>
+<div class="card">
+  <header>
+    @@ICON@@
+    <div>
+      <h1>Zeitgesperrte Datei</h1>
+      <p>Lässt sich erst ab dem unten genannten Zeitpunkt öffnen.</p>
+    </div>
+  </header>
+  <noscript>Diese Datei braucht JavaScript. Bitte in einem aktuellen Browser öffnen.</noscript>
+  <main>
+    <dl>
+      <dt>Freigabe ab</dt><dd id="f-unlock">…</dd>
+      <dt>Eingeliefert</dt><dd id="f-submitted">…</dd>
+      <dt>Größe</dt><dd id="f-size">…</dd>
+      <dt>Container</dt><dd id="f-integrity">…</dd>
+    </dl>
+
+    <div id="status" class="status">
+      <h2 id="s-title"><span class="spinner"></span>Frage das drand-Netz …</h2>
+      <p id="s-text">Der Zeitpunkt wird beim drand-Netz geprüft, nicht an der Uhr dieses Rechners.</p>
+    </div>
+
+    <div class="actions">
+      <button id="b-decrypt" class="primary" hidden>Entschlüsseln und speichern</button>
+      <button id="b-save" class="primary" hidden>Erneut speichern</button>
+      <button id="b-retry" class="secondary" hidden>Erneut prüfen</button>
+      <button id="b-container" class="secondary">Container (.pytlock) speichern</button>
+    </div>
+
+    <details>
+      <summary>Wie funktioniert das?</summary>
+      <p>Die Datei ist mit <em>Timelock-Encryption</em> über das drand-Netz
+      (League of Entropy, Netz „quicknet“) verschlüsselt. Den Schlüssel bildet
+      die Signatur einer bestimmten drand-Runde. Diese Signatur entsteht erst
+      zum Freigabezeitpunkt; vorher existiert der Schlüssel nirgends. Eine
+      verstellte Uhr hilft deshalb nicht.</p>
+      <p>Die Entschlüsselung läuft vollständig in diesem Browser. Abgefragt
+      werden nur die öffentlichen Runden-Signaturen bei drand; die Datei
+      selbst verlässt den Rechner nicht.</p>
+      <p>Der Container enthält zusätzlich RFC-3161-Zeitstempel, die die
+      Einlieferungszeit belegen. Vollständig prüfen lassen sie sich mit
+      pytlock oder <code>openssl ts -verify</code>; dazu den Container
+      speichern.</p>
+    </details>
+  </main>
+  <footer id="footer">Erstellt mit pytlock @@VERSION@@ · drand quicknet · tlock-js</footer>
+</div>
+
+<script type="application/json" id="pytlock-pins">@@PINS@@</script>
+<script type="application/octet-stream" id="pytlock-container">
+@@CONTAINER@@
+</script>
+<script>/*@@TLOCKJS@@*/</script>
+<script>/*@@CORE@@*/</script>
+<script>
+(function () {
+  'use strict';
+  var S = window.pytlockSfx;
+  var pins = JSON.parse(document.getElementById('pytlock-pins').textContent);
+  var $ = function (id) { return document.getElementById(id); };
+  var opened = null, client = null, result = null, timer = null, remaining = 0;
+
+  function fmtDate(iso) {
+    var d = new Date(iso);
+    return d.toLocaleString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit',
+      year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit', timeZoneName: 'short' });
+  }
+  function fmtSize(n) {
+    if (n < 1024) return n + ' Bytes';
+    var u = ['KB', 'MB', 'GB'], i = -1;
+    do { n /= 1024; i++; } while (n >= 1024 && i < u.length - 1);
+    return n.toFixed(n < 10 ? 1 : 0).replace('.', ',') + ' ' + u[i];
+  }
+  function fmtDuration(s) {
+    s = Math.max(0, Math.round(s));
+    var d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600),
+        m = Math.floor(s % 3600 / 60), sec = s % 60;
+    var pad = function (x) { return (x < 10 ? '0' : '') + x; };
+    var t = pad(h) + ':' + pad(m) + ':' + pad(sec);
+    return d > 0 ? d + (d === 1 ? ' Tag, ' : ' Tage, ') + t : t;
+  }
+  function setStatus(kind, title, text, spinner) {
+    var box = $('status');
+    box.className = 'status' + (kind ? ' ' + kind : '');
+    $('s-title').innerHTML = '';
+    if (spinner) { var sp = document.createElement('span'); sp.className = 'spinner'; $('s-title').appendChild(sp); }
+    $('s-title').appendChild(document.createTextNode(title));
+    $('s-text').textContent = text || '';
+  }
+  function show(id, on) { $(id).hidden = !on; }
+  function msg(e) { return e && e.message ? e.message : String(e); }
+
+  function saveBytes(bytes, name, type) {
+    var blob = new Blob([bytes], { type: type || 'application/octet-stream' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url; a.download = name; document.body.appendChild(a); a.click();
+    setTimeout(function () { URL.revokeObjectURL(url); a.remove(); }, 4000);
+  }
+
+  function containerBytes() {
+    return S.b64ToBytes(document.getElementById('pytlock-container').textContent);
+  }
+
+  function showMeta() {
+    var m = opened.meta;
+    $('f-unlock').textContent = fmtDate(m.drand.round_time_utc) + ' (drand-Runde ' + m.drand.round + ')';
+    var times = (m.timestamps || []).map(function (t) { return t.gen_time_utc; }).filter(Boolean).sort();
+    $('f-submitted').textContent = times.length
+      ? fmtDate(times[0]) + ' (RFC-3161-Zeitstempel, ' + (m.timestamps[0].tsa_name || 'TSA') + ')'
+      : 'unbekannt';
+    $('f-size').textContent = fmtSize(m.payload.size) + ' (verschlüsselt)';
+    $('f-integrity').innerHTML = opened.payloadOk
+      ? '<span class="ok">✓ unverändert</span> (SHA-256 stimmt mit den Metadaten überein)'
+      : '<span class="bad">✗ beschädigt oder verändert</span>';
+  }
+
+  function tick() {
+    remaining = Math.max(0, remaining - 1);
+    $('s-cd').textContent = fmtDuration(remaining);
+    if (remaining <= 0) { clearInterval(timer); timer = null; check(); }
+  }
+
+  function check() {
+    show('b-retry', false);
+    setStatus('', 'Frage das drand-Netz …',
+      'Der Zeitpunkt wird beim drand-Netz geprüft, nicht an der Uhr dieses Rechners.', true);
+    var p = client ? Promise.resolve(client) : S.connect(pins).then(function (c) { client = c; return c; });
+    return p.then(function (c) { return S.status(c, opened.meta); }).then(function (st) {
+      if (st.ready) {
+        setStatus('ready', 'Freigegeben', 'Die Zielrunde ist erreicht. Die Datei kann jetzt entschlüsselt werden.');
+        show('b-decrypt', true);
+      } else {
+        remaining = st.remaining;
+        var box = $('status');
+        box.className = 'status locked';
+        $('s-title').textContent = 'Noch gesperrt';
+        $('s-text').innerHTML = '';
+        var cd = document.createElement('div'); cd.className = 'countdown'; cd.id = 's-cd';
+        cd.textContent = fmtDuration(remaining);
+        var p2 = document.createElement('p');
+        p2.textContent = 'Restzeit laut drand-Netz (aktuelle Runde ' + st.latest + ', Zielrunde ' + st.target
+          + '). Die Seite kann offen bleiben; sie prüft beim Ablauf erneut.';
+        $('s-text').appendChild(cd); $('s-text').appendChild(p2);
+        show('b-retry', true);
+        if (timer) clearInterval(timer);
+        timer = setInterval(tick, 1000);
+      }
+    }).catch(function (e) {
+      setStatus('error', 'Keine Verbindung zum drand-Netz',
+        'Zum Prüfen und Entschlüsseln wird eine Internetverbindung gebraucht. Details: ' + msg(e));
+      show('b-retry', true);
+    });
+  }
+
+  function decrypt() {
+    show('b-decrypt', false);
+    var phases = { secret: 'Lade Runden-Signatur …', payload: 'Entschlüssele …', verify: 'Prüfe Ergebnis …' };
+    S.decrypt(client, opened, function (ph) { setStatus('', phases[ph] || '…', '', true); })
+      .then(function (r) {
+        result = r;
+        saveBytes(r.bytes, r.filename);
+        setStatus('ready', 'Entschlüsselt: ' + r.filename,
+          fmtSize(r.bytes.length) + ' · SHA-256 und Commitment geprüft. Die Datei wurde zum Speichern angeboten.');
+        show('b-save', true);
+      })
+      .catch(function (e) {
+        if (S.isTooEarly(e)) { check(); return; }
+        setStatus('error', 'Entschlüsseln fehlgeschlagen', msg(e));
+        show('b-retry', true);
+      });
+  }
+
+  $('b-decrypt').addEventListener('click', decrypt);
+  $('b-save').addEventListener('click', function () { if (result) saveBytes(result.bytes, result.filename); });
+  $('b-retry').addEventListener('click', check);
+  $('b-container').addEventListener('click', function () {
+    var base = 'zeitschloss';
+    try { base = 'pytlock-' + opened.meta.drand.round_time_utc.replace(/[-:]/g, '').replace('T', '-').slice(0, 13) + 'Z'; } catch (e) {}
+    saveBytes(containerBytes(), base + '.pytlock');
+  });
+
+  try {
+    opened = S.openContainer(containerBytes(), pins);
+    showMeta();
+    check();
+  } catch (e) {
+    setStatus('error', 'Datei beschädigt', msg(e));
+    show('b-decrypt', false);
+  }
+})();
+</script>
+</body>
+</html>

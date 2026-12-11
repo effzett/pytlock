@@ -90,6 +90,30 @@ openssl ts -verify -in commitment.tsr -data commit.bin -CAfile <TSA-Wurzel.pem>
 TSA-Wurzeln: FreeTSA `https://freetsa.org/files/cacert.pem`, DigiCert
 „DigiCert Trusted Root G4“ (im System- bzw. Mozilla-Zertifikatsspeicher).
 
+## Selbstentschlüsselnde HTML-Datei (`.tlock.html`)
+
+Eine HTML-Datei, die den Container unverändert enthält. Erkennungsmerkmal in
+den ersten 4 KB: `<meta name="generator" content="pytlock-sfx">`.
+
+| Bestandteil | Inhalt |
+|---|---|
+| `<script type="application/octet-stream" id="pytlock-container">` | der komplette `.pytlock`-Container, Base64 mit Zeilenumbrüchen |
+| `<script type="application/json" id="pytlock-pins">` | `chainHash`, `publicKey`, `relays` des drand-Netzes |
+| erstes Inline-Skript | tlock-js (gebündelt, SHA-256 in `src/pytlock/data/sfx/BUNDLE.txt`) |
+| zweites Inline-Skript | `sfx-core.js`: ZIP-Leser, drand-Abfrage, Entschlüsselung, Prüfungen |
+| drittes Inline-Skript | Oberfläche |
+
+Die Seite akzeptiert nur Container, deren `drand.chain_hash` den Pins
+entspricht. drand-client prüft Netzinformationen und Runden-Signaturen gegen
+den gepinnten Schlüssel. Nach dem Entschlüsseln prüft die Seite wie pytlock
+SHA-256 des Chiffrats, SHA-256 des Klartexts, das Commitment und die Größe.
+Die RFC-3161-Zeitstempel zeigt sie nur an; vollständig geprüft werden sie mit
+pytlock oder `openssl` (Container über die Seite speichern oder
+`pytlock info datei.tlock.html`).
+
+Den Container ohne Browser herausholen: Inhalt zwischen
+`id="pytlock-container">` und dem folgenden `</script>` Base64-dekodieren.
+
 ## Versionierung
 
 Leser lehnen unbekannte `version`-Werte ab. Neue Felder ohne geänderte Semantik

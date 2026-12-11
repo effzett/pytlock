@@ -75,6 +75,32 @@ dem Zielzeitpunkt. Folgende Annahmen und Grenzen gelten:
 - **TSA:** Die Zeitstempel belegen, dass genau diese Daten spätestens zur
   genTime existierten. Sie belegen nicht, wer sie eingeliefert hat.
 
+## Selbstentschlüsselnde HTML-Datei
+
+Anforderung: Empfänger sollen ohne pytlock entschlüsseln können.
+
+- **Verworfen: ausführbares SFX-Archiv.** Pro Betriebssystem ein eigenes
+  Programm; auf macOS (Apple Silicon) zerstört angehängte Nutzlast die
+  Pflicht-Signatur; unsignierte .exe werden von Mailservern und SmartScreen
+  blockiert; mit Python/Qt 60–200 MB pro Datei.
+- **Gewählt: HTML mit tlock-js.** tlock-js ist die JavaScript-Implementierung
+  von drand und entschlüsselt tle-Chiffrate. Die Datei enthält kein Programm im
+  Sinne des Betriebssystems, läuft in jedem aktuellen Browser und braucht keine
+  Signatur. tlock-js 0.9.0 wird nicht mehr aktiv gepflegt (letzter Commit
+  03/2024); deshalb ist eine geprüfte Fassung fest eingebettet (gepinnte
+  Versionen, reproduzierbarer Bau, Prüfsumme im Test).
+- **Kompatibilität** wird ohne Internet geprüft: Ein lokales Test-drand mit
+  eigenem BLS-Schlüssel (`tests/fixtures/fakenet.json`) bedient `tle` und den
+  Seitencode; `tle` verschlüsselt, der ausgelieferte Seitencode entschlüsselt
+  unter Node (`tests/test_sfx_interop.py`). Ein Live-Test macht dasselbe gegen
+  das echte quicknet.
+- **Grenzen:** Der Browser hält alles im Speicher, daher höchstens 50 MB
+  Quelldatei (50 MB brauchen unter Node rund 12 s). Die RFC-3161-Prüfung mit
+  Zertifikatskette bleibt pytlock/openssl vorbehalten. Content-Security-Policy:
+  keine externen Skripte, Netzzugriff nur per HTTPS.
+- **Sicherheit unverändert:** Die Seite kann nichts, was ein Angreifer nicht
+  auch mit `tle` könnte; der Schlüssel existiert vor der Zielrunde nicht.
+
 ## Packaging
 
 PyInstaller, onedir, mit `tle` unter `bin/`. Daraus entstehen:

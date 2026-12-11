@@ -16,6 +16,7 @@ if not tle_path.is_file():
 ICONS = ROOT / "packaging" / "icons"
 datas = [(str(ROOT / "src" / "pytlock" / "data" / "tsa"), "pytlock/data/tsa"),
          (str(ROOT / "src" / "pytlock" / "data" / "icon"), "pytlock/data/icon"),
+         (str(ROOT / "src" / "pytlock" / "data" / "sfx"), "pytlock/data/sfx"),
          (str(ROOT / "LICENSE"), "."),
          (str(ROOT / "packaging" / "THIRD_PARTY.txt"), ".")]
 binaries = [(str(tle_path), "bin")]

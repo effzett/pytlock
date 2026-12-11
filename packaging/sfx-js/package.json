@@ -1,0 +1,16 @@
+{
+  "name": "pytlock-sfx-bundle",
+  "private": true,
+  "description": "Baut tlock-js für die selbstentschlüsselnde HTML-Datei von pytlock",
+  "license": "MIT",
+  "dependencies": {
+    "tlock-js": "0.9.0",
+    "drand-client": "1.2.5",
+    "@noble/curves": "1.9.7",
+    "@noble/hashes": "1.8.2",
+    "buffer": "6.0.3"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}

@@ -1,0 +1,26 @@
+{
+ "comment": "Testnetz fuer pytlock-Tests: eigener BLS-Schluessel, NICHT drand. Erzeugt mit noble-curves 1.9.7 (bls-unchained-g1-rfc9380).",
+ "chain_hash": "abd93ada66ca5565ad2ef1a424ff75f88385eb8604080b8d7255e6a0b386c01b",
+ "public_key": "98ed0fc4637eab3be6151e266f21981c8313ec2de551d7cbdb2056910f072d16e450a67b10a5b432874069f7cd1f817914b6638cce3f4b1f71a0464f5bee792e3f76ad2f50623d5b9a1b941dae5afe58f7a469e93e39dd71310f42f2397a662a",
+ "period": 3,
+ "genesis_time": 1692803367,
+ "scheme": "bls-unchained-g1-rfc9380",
+ "beacon_id": "quicknet",
+ "rounds": {
+  "999": {
+   "round": 999,
+   "signature": "b764ab1df54cb46a64279969feda4f0d208049b2672d3325b56f9eab78ef7c167e90a5bd947ec0115ca3d916d3e8da6b",
+   "randomness": "434864333d7c0e4fd800da5d9a4b2323f7f8c99a1f2522773034b6bea4fc475d"
+  },
+  "1000": {
+   "round": 1000,
+   "signature": "971e5358c195faaeff51188a64b93b46d2203d4042c4702a120e08384444d9724ebccc02ddcd858b1030d221abd37290",
+   "randomness": "3ec7e53a1aee8690a190a8927ac7a5a484742be03d29c008d86c700b92119a6a"
+  },
+  "1001": {
+   "round": 1001,
+   "signature": "89a751659f47e4ae42f0e8dbd4f92f7b3479336a290d449d2c8312fcd79b757815755e8fcb26d51192f1c78945c17ded",
+   "randomness": "4f4c4fc5c401c9fe043d9360dcd9dcdfb7e8bf932087f4fe767055a84fa4079d"
+  }
+ }
+}

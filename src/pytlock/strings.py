@@ -29,6 +29,20 @@ MSG_DONE_ENCRYPT = (
     "Fertig.\n\nDatei: {output}\nEntschlüsselbar ab: {unlock} (drand-Runde {round})\n"
     "Einlieferung bestätigt: {submitted} ({tsa})"
 )
+CHK_SFX = "Selbstentschlüsselnd (HTML-Datei, öffnet sich im Browser)"
+TIP_SFX = (
+    "Erzeugt statt einer .pytlock-Datei eine einzelne HTML-Datei. Der Empfänger öffnet sie\n"
+    "in einem beliebigen Browser und kann sie ab dem Zielzeitpunkt ohne pytlock\n"
+    "entschlüsseln. Der pytlock-Container steckt unverändert darin.\n"
+    "Höchstens {max_mb} MB, weil der Browser die Datei im Speicher hält."
+)
+MSG_DONE_SFX = (
+    "\n\nDie Datei lässt sich ab dem Zielzeitpunkt in jedem Browser öffnen und "
+    "entschlüsseln – auch ohne pytlock."
+)
+FILTER_PYTLOCK = "pytlock (*.pytlock)"
+FILTER_SFX = "Selbstentschlüsselnd (*.tlock.html)"
+FILTER_OPEN = "pytlock (*.pytlock *.tlock.html);;Alle Dateien (*)"
 MSG_DONE_DECRYPT = "Entschlüsselt nach:\n{output}\n\nGröße: {size} Bytes"
 MSG_NOT_YET = (
     "Noch gesperrt.\n\nEntschlüsselbar ab {unlock}.\n"

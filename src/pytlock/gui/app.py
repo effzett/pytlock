@@ -12,12 +12,12 @@ from typing import Callable
 from PySide6.QtCore import QDateTime, QObject, Qt, QThread, QTimer, Signal
 from PySide6.QtGui import QIcon, QPixmap
 from PySide6.QtWidgets import (
-    QApplication, QDateTimeEdit, QFileDialog, QFormLayout, QHBoxLayout, QLabel,
+    QApplication, QCheckBox, QDateTimeEdit, QFileDialog, QFormLayout, QHBoxLayout, QLabel,
     QLineEdit, QMainWindow, QPlainTextEdit, QProgressBar, QPushButton,
     QTabWidget, QVBoxLayout, QWidget,
 )
 
-from .. import __version__, core, strings as S
+from .. import __version__, core, sfx, strings as S
 from ..cli import _local, format_info
 from ..config import Settings
 from ..drand import DrandError
@@ -162,6 +162,10 @@ class EncryptTab(OpPanel):
         out_btn = QPushButton(S.BTN_CHOOSE)
         out_btn.clicked.connect(self._choose_out)
 
+        self.sfx = QCheckBox(S.CHK_SFX)
+        self.sfx.setToolTip(S.TIP_SFX.format(max_mb=sfx.MAX_SOURCE_SIZE // 1048576))
+        self.sfx.toggled.connect(self._sfx_toggled)
+
         self.go = QPushButton(S.BTN_ENCRYPT)
         self.go.clicked.connect(self._run)
         hint = QLabel(S.MSG_SOURCE_WARNING)
@@ -175,6 +179,7 @@ class EncryptTab(OpPanel):
         form.addRow(S.LBL_TARGET, r2)
         r3 = QHBoxLayout(); r3.addWidget(self.out, 1); r3.addWidget(out_btn)
         form.addRow(S.LBL_OUTPUT, r3)
+        form.addRow("", self.sfx)
 
         lay = QVBoxLayout(self)
         lay.addLayout(form)
@@ -202,13 +207,23 @@ class EncryptTab(OpPanel):
         src = self.src.text().strip()
         if not src:
             return
-        if force or not self.out.text() or self.out.text().endswith(".pytlock"):
-            name = core.default_output_name(self.target())
+        cur = self.out.text()
+        if force or not cur or cur.endswith((".pytlock", sfx.SUFFIX)):
+            name = core.default_output_name(self.target(), self.sfx.isChecked())
             self.out.setText(str(Path(src).with_name(name)))
 
+    def _sfx_toggled(self, on: bool):
+        cur = self.out.text().strip()
+        if not cur:
+            return
+        if on and cur.endswith(".pytlock"):
+            self.out.setText(cur[: -len(".pytlock")] + sfx.SUFFIX)
+        elif not on and cur.endswith(sfx.SUFFIX):
+            self.out.setText(cur[: -len(sfx.SUFFIX)] + ".pytlock")
+
     def _choose_out(self):
-        fn, _ = QFileDialog.getSaveFileName(self, S.LBL_OUTPUT, self.out.text(),
-                                            "pytlock (*.pytlock)")
+        flt = S.FILTER_SFX if self.sfx.isChecked() else S.FILTER_PYTLOCK
+        fn, _ = QFileDialog.getSaveFileName(self, S.LBL_OUTPUT, self.out.text(), flt)
         if fn:
             self.out.setText(fn)
 
@@ -220,19 +235,24 @@ class EncryptTab(OpPanel):
             return
         target = self.target()
         st = self.settings
+        self_decrypting = self.sfx.isChecked()
 
         def job(cancel, progress):
             return core.encrypt_file(src, out, target, drand=st.drand(), tle=st.tle(),
                                      tsas=st.tsas, post=st.post, anchors=st.anchors,
-                                     progress=progress, cancel=cancel)
+                                     progress=progress, cancel=cancel,
+                                     self_decrypting=self_decrypting)
 
         self.start(job, self._done, [self.go])
 
     def _done(self, res: core.EncryptResult):
         first = min(res.stamps, key=lambda s: s.info.gen_time)
-        self.result.setPlainText(S.MSG_DONE_ENCRYPT.format(
+        text = S.MSG_DONE_ENCRYPT.format(
             output=res.output, unlock=_local(res.unlock_time), round=res.round,
-            submitted=_local(first.info.gen_time), tsa=first.tsa_name))
+            submitted=_local(first.info.gen_time), tsa=first.tsa_name)
+        if str(res.output).endswith(sfx.SUFFIX):
+            text += S.MSG_DONE_SFX
+        self.result.setPlainText(text)
 
 
 class DecryptTab(OpPanel):
@@ -273,8 +293,7 @@ class DecryptTab(OpPanel):
         lay.addWidget(self.result, 1)
 
     def _choose_src(self):
-        fn, _ = QFileDialog.getOpenFileName(self, S.LBL_CONTAINER, "",
-                                            "pytlock (*.pytlock);;Alle Dateien (*)")
+        fn, _ = QFileDialog.getOpenFileName(self, S.LBL_CONTAINER, "", S.FILTER_OPEN)
         if fn:
             self.src.setText(fn)
             self._inspect()

@@ -1,0 +1,133 @@
+"""Selbstentschlüsselnde HTML-Datei (pytlock-SFX).
+
+Aus einem pytlock-Container wird eine einzelne HTML-Datei, die in jedem
+aktuellen Browser geöffnet werden kann. Sie enthält:
+
+- den unveränderten Container (Base64) – mit pytlock und `tle` weiter prüfbar,
+- die gebündelte JavaScript-Bibliothek tlock-js (drand, Referenz für Browser),
+- eine kleine Oberfläche (data/sfx/template.html, Logik in sfx-core.js).
+
+Chain-Hash und öffentlicher Schlüssel des drand-Netzes werden fest
+eingetragen (pins). Die Seite akzeptiert nur Container dieses Netzes und
+prüft jede Runden-Signatur dagegen.
+
+Grenze: Der Browser hält die Datei vollständig im Speicher. Deshalb ist die
+Größe der Quelldatei begrenzt (MAX_SOURCE_SIZE).
+"""
+from __future__ import annotations
+
+import base64
+import json
+import re
+from importlib import resources
+from pathlib import Path
+from typing import BinaryIO
+
+from . import __version__
+from .drand import DEFAULT_RELAYS, QUICKNET
+
+SUFFIX = ".tlock.html"
+MAX_SOURCE_SIZE = 50 * 1024 * 1024
+GENERATOR = b'<meta name="generator" content="pytlock-sfx">'
+_START = b'<script type="application/octet-stream" id="pytlock-container">'
+_END = b"</script>"
+_CHUNK = 57 * 1024  # Vielfaches von 3 -> Base64 ohne Füllzeichen in der Mitte
+
+
+class SfxError(Exception):
+    pass
+
+
+def default_pins(relays: list[str] | tuple[str, ...] | None = None) -> dict:
+    return {
+        "chainHash": QUICKNET.chain_hash,
+        "publicKey": QUICKNET.public_key,
+        "relays": list(relays or DEFAULT_RELAYS),
+    }
+
+
+def _asset(name: str) -> str:
+    return (resources.files("pytlock") / "data" / "sfx" / name).read_text(encoding="utf-8")
+
+
+def _icon_svg() -> str:
+    svg = _asset("icon.svg")
+    return svg[svg.index("<svg"):]
+
+
+def check_size(src_size: int) -> None:
+    if src_size > MAX_SOURCE_SIZE:
+        raise SfxError(
+            f"Die Datei ist zu groß für eine selbstentschlüsselnde HTML-Datei "
+            f"({src_size / 1048576:.0f} MB, höchstens {MAX_SOURCE_SIZE // 1048576} MB). "
+            "Der Browser müsste sie vollständig im Speicher halten. "
+            "Bitte ohne den Schalter „Selbstentschlüsselnd“ verschlüsseln.")
+
+
+def build_parts(pins: dict | None = None, connect: str = "https:") -> tuple[bytes, bytes]:
+    """Liefert (Kopf, Ende) der HTML-Datei; dazwischen gehört der Base64-Container."""
+    tpl = _asset("template.html")
+    pins_json = json.dumps(pins or default_pins(), separators=(",", ":"))
+    # Kleine Platzhalter zuerst, große Bibliotheken zuletzt (deren Inhalt wird
+    # nicht mehr nach Platzhaltern durchsucht).
+    tpl = (tpl.replace("@@VERSION@@", __version__)
+              .replace("@@CONNECT@@", connect)
+              .replace("@@PINS@@", pins_json.replace("</", "<\\/"))
+              .replace("@@ICON@@", _icon_svg()))
+    for marker, name in (("/*@@TLOCKJS@@*/", "tlock-bundle.js"), ("/*@@CORE@@*/", "sfx-core.js")):
+        code = _asset(name)
+        if "</script" in code.lower():
+            raise SfxError(f"{name} enthält '</script' und kann nicht eingebettet werden")
+        head, sep, tail = tpl.partition(marker)
+        if not sep:
+            raise SfxError(f"Vorlage ohne Platzhalter {marker}")
+        tpl = head + code + tail
+    head, sep, tail = tpl.partition("@@CONTAINER@@")
+    if not sep:
+        raise SfxError("Vorlage ohne Platzhalter @@CONTAINER@@")
+    return head.encode("utf-8"), tail.encode("utf-8")
+
+
+def write_html(container: BinaryIO, out: BinaryIO, *, pins: dict | None = None,
+               connect: str = "https:") -> None:
+    head, tail = build_parts(pins, connect)
+    out.write(head)
+    while block := container.read(_CHUNK):
+        out.write(base64.encodebytes(block))  # Zeilen à 76 Zeichen
+    out.write(tail)
+
+
+def wrap(container_path: Path, out_path: Path, *, pins: dict | None = None,
+         connect: str = "https:") -> Path:
+    with open(container_path, "rb") as fin, open(out_path, "wb") as fout:
+        write_html(fin, fout, pins=pins, connect=connect)
+    return out_path
+
+
+def is_sfx(path: Path) -> bool:
+    try:
+        with open(path, "rb") as fh:
+            return GENERATOR in fh.read(4096)
+    except OSError:
+        return False
+
+
+def extract(path: Path, dst: BinaryIO) -> int:
+    """Schreibt den eingebetteten Container nach dst; liefert die Anzahl Bytes."""
+    data = Path(path).read_bytes()
+    if GENERATOR not in data[:4096]:
+        raise SfxError("Keine selbstentschlüsselnde pytlock-Datei")
+    start = data.find(_START)
+    if start < 0:
+        raise SfxError("Kein eingebetteter Container gefunden")
+    start += len(_START)
+    end = data.find(_END, start)
+    if end < 0:
+        raise SfxError("Eingebetteter Container unvollständig")
+    b64 = re.sub(rb"\s+", b"", data[start:end])
+    try:
+        raw = base64.b64decode(b64, validate=True)
+    except ValueError as exc:
+        raise SfxError(f"Eingebetteter Container defekt: {exc}") from exc
+    dst.write(raw)
+    return len(raw)

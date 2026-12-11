@@ -65,3 +65,33 @@ def test_encrypt_then_decrypt_via_gui(qtbot, tmp_path, fake_tle, tsa):
     w.dec.go.click()
     qtbot.waitUntil(lambda: "Entschlüsselt" in w.dec.result.toPlainText(), timeout=20000)
     assert (tmp_path / "o" / "notiz.txt").read_text() == "Inhalt"
+
+
+def test_self_decrypting_switch(qtbot, tmp_path, fake_tle, tsa):
+    st = TestSettings(fake_tle, tsa, LATEST)
+    w = MainWindow(st)
+    qtbot.addWidget(w)
+    src = tmp_path / "loesung.txt"
+    src.write_text("42")
+    target = QUICKNET.round_time(LATEST + 50) - timedelta(seconds=1)
+    w.enc.src.setText(str(src))
+    w.enc.when.setDateTime(QDateTime.fromSecsSinceEpoch(int(target.timestamp())))
+    w.enc._suggest_output(force=True)
+    assert w.enc.out.text().endswith(".pytlock")
+    w.enc.sfx.setChecked(True)
+    assert w.enc.out.text().endswith(".tlock.html")
+    w.enc.sfx.setChecked(False)
+    assert w.enc.out.text().endswith(".pytlock")
+    w.enc.sfx.setChecked(True)
+    w.enc.go.click()
+    qtbot.waitUntil(lambda: w.enc.worker is None and bool(w.enc.result.toPlainText()), timeout=20000)
+    text = w.enc.result.toPlainText()
+    assert "Browser" in text, text
+    from pytlock import sfx
+    assert sfx.is_sfx(w.enc.out.text())
+
+    # Die HTML-Datei lässt sich im Entschlüsseln-Reiter öffnen
+    w.dec.src.setText(w.enc.out.text())
+    w.dec._inspect()
+    qtbot.waitUntil(lambda: w.dec.worker is None and w.dec.go.isEnabled(), timeout=20000)
+    assert "drand-Runde" in w.dec.details.text()

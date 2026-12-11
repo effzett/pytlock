@@ -1,0 +1,8 @@
+tlock-bundle.js – gebündelte JavaScript-Bibliothek für die selbstentschlüsselnde HTML-Datei
+
+Inhalt: tlock-js 0.9.0 (drand), drand-client 1.2.5, @noble/curves 1.9.7,
+@noble/hashes 1.8.2, @stablelib/chacha20poly1305, buffer 6.0.3
+Gebaut mit: esbuild 0.28.2, packaging/sfx-js/build.sh (Versionen gepinnt in package-lock.json)
+Lizenzen: tlock-js und drand-client Apache-2.0 OR MIT; übrige MIT (siehe THIRD_PARTY.txt)
+
+SHA-256: b927f7afb8d3cdd88a0e53821ea8d257c3c9ceaa2a7607106c86c1a603d9066e

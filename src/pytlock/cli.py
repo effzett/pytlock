@@ -38,14 +38,18 @@ def _progress(phase: str, done: int, total: int) -> None:
 def cmd_encrypt(a, st: Settings) -> int:
     target = parse_when(a.at)
     src = Path(a.file)
-    out = Path(a.output) if a.output else src.with_name(core.default_output_name(target))
+    out = (Path(a.output) if a.output
+           else src.with_name(core.default_output_name(target, a.html)))
     res = core.encrypt_file(src, out, target, drand=st.drand(), tle=st.tle(), tsas=st.tsas,
-                            post=st.post, anchors=st.anchors, progress=_progress)
+                            post=st.post, anchors=st.anchors, progress=_progress,
+                            self_decrypting=a.html)
     print(file=sys.stderr)
     first = min(res.stamps, key=lambda s: s.info.gen_time)
     print(S.MSG_DONE_ENCRYPT.format(output=res.output, unlock=_local(res.unlock_time),
                                     round=res.round, submitted=_local(first.info.gen_time),
                                     tsa=first.tsa_name))
+    if a.html:
+        print(S.MSG_DONE_SFX.strip())
     print("\n" + S.MSG_SOURCE_WARNING)
     return 0
 
@@ -92,7 +96,9 @@ def main(argv: list[str] | None = None) -> int:
     e.add_argument("--at", required=True,
                    help="Zielzeit: ISO-8601 (z. B. 2027-01-01T12:00) oder Dauer (30m, 12h, 7d)")
     e.add_argument("-o", "--output")
-    d = sub.add_parser("decrypt", help="pytlock-Datei entschlüsseln")
+    e.add_argument("--html", action="store_true",
+                   help="selbstentschlüsselnde HTML-Datei erzeugen (im Browser zu öffnen)")
+    d = sub.add_parser("decrypt", help="pytlock-Datei (.pytlock oder .tlock.html) entschlüsseln")
     d.add_argument("file")
     d.add_argument("-d", "--dir", help="Zielordner (Standard: neben der Eingabe)")
     i = sub.add_parser("info", help="Metadaten und Zeitstempel anzeigen")

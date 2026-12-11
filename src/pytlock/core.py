@@ -23,6 +23,7 @@ import json
 import os
 import re
 import secrets
+import tempfile
 import threading
 import zipfile
 from dataclasses import dataclass, field
@@ -33,6 +34,7 @@ from typing import BinaryIO, Callable
 from . import __version__
 from .drand import ChainInfo, DrandClient, QUICKNET
 from .tle import TLE_VERSION, Cancelled, Tle, TooEarly
+from . import sfx as sfxmod
 from . import tsa as tsamod
 
 FORMAT_NAME = "pytlock"
@@ -81,9 +83,10 @@ def _parse_iso(s: str) -> datetime:
     return datetime.fromisoformat(s.replace("Z", "+00:00"))
 
 
-def default_output_name(target: datetime) -> str:
+def default_output_name(target: datetime, self_decrypting: bool = False) -> str:
     # bewusst neutral: der Originaldateiname liegt verschlüsselt im Container
-    return f"pytlock-{target.astimezone(timezone.utc):%Y%m%d-%H%M}Z.pytlock"
+    suffix = sfxmod.SUFFIX if self_decrypting else ".pytlock"
+    return f"pytlock-{target.astimezone(timezone.utc):%Y%m%d-%H%M}Z{suffix}"
 
 
 def safe_filename(name: str) -> str:
@@ -174,9 +177,33 @@ def encrypt_file(src: Path, dst: Path, target: datetime, *,
                  anchors=None,
                  progress: Progress | None = None,
                  cancel: threading.Event | None = None,
-                 allow_past: bool = False) -> EncryptResult:
+                 allow_past: bool = False,
+                 self_decrypting: bool = False) -> EncryptResult:
+    """Verschlüsselt src nach dst. Mit self_decrypting=True wird dst eine
+    selbstentschlüsselnde HTML-Datei, die den Container enthält."""
     src = Path(src)
     dst = Path(dst)
+    if self_decrypting:
+        try:
+            sfxmod.check_size(src.stat().st_size)
+        except sfxmod.SfxError as exc:
+            raise PytlockError(str(exc)) from exc
+        tmp_container = dst.with_name(dst.name + ".container.part")
+        try:
+            res = encrypt_file(src, tmp_container, target, drand=drand, tle=tle, tsas=tsas,
+                               post=post, anchors=anchors, progress=progress, cancel=cancel,
+                               allow_past=allow_past)
+            part = dst.with_name(dst.name + ".part")
+            try:
+                sfxmod.wrap(tmp_container, part)
+                os.replace(part, dst)
+            except BaseException:
+                part.unlink(missing_ok=True)
+                raise
+        finally:
+            tmp_container.unlink(missing_ok=True)
+        res.output = dst
+        return res
     if target.tzinfo is None:
         raise ValueError("Zielzeitpunkt muss zeitzonenbehaftet sein")
     chain: ChainInfo = drand.verify_chain()
@@ -305,9 +332,35 @@ Einlieferungszeit = genTime des Zeitstempels:
 # Prüfen
 # --------------------------------------------------------------------------
 
+class _OwnedZip(zipfile.ZipFile):
+    """ZipFile über einer temporären Datei, die beim Schließen mit verschwindet."""
+
+    def __init__(self, fh: BinaryIO):
+        super().__init__(fh, "r")
+        self._owned = fh
+
+    def close(self) -> None:
+        try:
+            super().close()
+        finally:
+            self._owned.close()
+
+
 def _open(path: Path) -> zipfile.ZipFile:
     try:
-        zf = zipfile.ZipFile(path, "r")
+        if sfxmod.is_sfx(path):
+            tmp = tempfile.TemporaryFile()
+            try:
+                sfxmod.extract(path, tmp)
+                tmp.seek(0)
+                zf = _OwnedZip(tmp)
+            except BaseException:
+                tmp.close()
+                raise
+        else:
+            zf = zipfile.ZipFile(path, "r")
+    except sfxmod.SfxError as exc:
+        raise FormatError(str(exc)) from exc
     except (zipfile.BadZipFile, OSError) as exc:
         raise FormatError(f"Keine pytlock-Datei: {exc}") from exc
     names = set(zf.namelist())
