@@ -9,7 +9,7 @@ description = "Zeitgesperrte Dateiverschlüsselung über drand/tlock mit RFC-316
 readme = "README.md"
 license = { text = "MIT" }
 requires-python = ">=3.12,<3.13"
-authors = [{ name = "Frank (effzett)" }]
+authors = [{ name = "Frank Zimmermann", email = "fz@zenmeister.de" }]
 dependencies = [
     "PySide6>=6.7",
     "asn1crypto>=1.5.1",
