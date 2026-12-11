@@ -1,0 +1,15 @@
+pytlock für Debian/Ubuntu (x86_64)
+
+Getestet für Debian 12/13 und Ubuntu 22.04/24.04. Installation:
+
+  sudo apt install ./pytlock_<version>_amd64.deb
+
+apt löst dabei die Qt-Laufzeitbibliotheken (xcb/wayland) automatisch auf.
+Start über das Anwendungsmenü („pytlock“) oder im Terminal mit `pytlock`.
+Das Programm liegt unter /opt/pytlock. Entfernen:
+
+  sudo apt remove pytlock
+
+Verschlüsseln und Entschlüsseln brauchen eine Internetverbindung.
+Prüfsummen stehen in SHA256SUMS.txt im Release:
+  sha256sum pytlock_<version>_amd64.deb

@@ -19,12 +19,17 @@ Hintergrund, Entscheidungen und Bedrohungsmodell: [docs/DESIGN.md](docs/DESIGN.m
 
 Unter [Releases](../../releases):
 
-- `pytlock-macos-arm64.zip` – macOS mit Apple Silicon
-- `pytlock-windows-x64.zip` – Windows 10/11
+- `pytlock-windows-x64-setup.exe` – Windows 10/11, Installer (ohne Adminrechte
+  installierbar, Startmenü-Eintrag, Deinstallation über „Apps“)
+- `pytlock-windows-x64-portable.zip` – Windows 10/11, ohne Installation
+- `pytlock-macos-arm64.dmg` – macOS mit Apple Silicon
+- `pytlock_<version>_amd64.deb` – Debian 12/13, Ubuntu 22.04/24.04 (x86_64):
+  `sudo apt install ./pytlock_<version>_amd64.deb`
 
 Die Programme sind **nicht signiert**.
-- macOS: Gatekeeper blockiert den ersten Start. Abhilfe: Rechtsklick → Öffnen,
-  oder `xattr -dr com.apple.quarantine /Applications/pytlock.app`.
+- macOS: Per Browser geladene, nicht notarisierte Apps startet macOS 27 nicht
+  (Herkunftsmarkierung `com.apple.provenance`). Download daher per curl, siehe
+  [packaging/LIESMICH-macOS.txt](packaging/LIESMICH-macOS.txt).
 - Windows: SmartScreen zeigt eine Warnung. Weiter über „Weitere Informationen“
   → „Trotzdem ausführen“.
 
@@ -90,8 +95,10 @@ git tag v0.1.0 && git push origin v0.1.0
 ```
 
 GitHub Actions baut `tle` aus den Quellen, führt Unit- und Live-Tests aus,
-paketiert mit PyInstaller für macOS arm64 und Windows x64 und veröffentlicht
-ein Release mit `SHA256SUMS.txt`.
+paketiert mit PyInstaller für macOS arm64 (DMG), Windows x64 (Inno-Setup-Installer
+und portables ZIP) und Linux x86_64 (.deb, gebaut auf Ubuntu 22.04) und
+veröffentlicht ein Release mit `SHA256SUMS.txt`. Der Tag muss zu `__version__`
+in `src/pytlock/__init__.py` passen, sonst bricht der Build ab.
 
 ## Einstellungen
 

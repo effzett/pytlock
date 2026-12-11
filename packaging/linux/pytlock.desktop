@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=pytlock
+GenericName=Zeitgesperrte Verschlüsselung
+GenericName[en]=Time-locked encryption
+Comment=Dateien bis zu einem Zeitpunkt verschlüsseln (drand/tlock)
+Comment[en]=Encrypt files until a point in time (drand/tlock)
+Exec=pytlock
+Icon=dialog-password
+Terminal=false
+Categories=Utility;Security;

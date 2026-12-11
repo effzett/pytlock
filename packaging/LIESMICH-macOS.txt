@@ -7,29 +7,30 @@ Quarantäne-Flags helfen dann nicht.
 
 Empfohlen: Download im Terminal per curl (ohne Browser-Markierung).
 
-1. Herunterladen und entpacken:
+1. Herunterladen und das Disk-Image öffnen:
 
      mkdir -p ~/pt-dl && cd ~/pt-dl
-     curl -LO https://github.com/effzett/pytlock/releases/latest/download/pytlock-macos-arm64.zip
-     ditto -x -k pytlock-macos-arm64.zip . && ditto -x -k pytlock.app.zip .
+     curl -LO https://github.com/effzett/pytlock/releases/latest/download/pytlock-macos-arm64.dmg
+     open pytlock-macos-arm64.dmg
 
-2. Einmal am Downloadort starten und wieder beenden (⌘Q):
+2. Im geöffneten Fenster pytlock.app auf „Programme“ ziehen. Eine ältere
+   Version dort vorher in den Papierkorb legen.
 
-     open pytlock.app
+   Ohne Schreibrecht auf /Programme stattdessen nach ~/Applications:
+
+     mkdir -p ~/Applications
+     ditto "/Volumes/pytlock "*/pytlock.app ~/Applications/pytlock.app
+
+3. Disk-Image auswerfen und pytlock einmal starten:
+
+     open -a pytlock
 
    Beim ersten Start prüft macOS die App. Danach gilt sie als bekannt.
 
-3. Im Finder nach „Programme“ ziehen:
-
-     open ~/pt-dl
-
-   pytlock.app in den Ordner „Programme“ ziehen. Eine ältere Version dort
-   vorher in den Papierkorb legen.
-
-   Hinweis: Ein Verschieben per Terminal (mv nach /Applications) kann mit
+   Hinweis: Ein Kopieren per Terminal nach /Applications kann mit
    „Permission denied“ scheitern, wenn das Terminal unter
    Systemeinstellungen → Datenschutz & Sicherheit → App-Verwaltung nicht
    freigegeben ist. Der Finder darf das immer.
 
 Prüfsummen stehen in SHA256SUMS.txt im Release:
-  shasum -a 256 pytlock-macos-arm64.zip
+  shasum -a 256 pytlock-macos-arm64.dmg

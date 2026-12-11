@@ -16,15 +16,25 @@ jobs:
       matrix:
         include:
           - os: macos-15          # Apple Silicon (arm64)
-            asset: pytlock-macos-arm64.zip
           - os: windows-latest    # x64
-            asset: pytlock-windows-x64.zip
+          # Bewusst 22.04 (glibc 2.35): Das Paket läuft damit auch auf
+          # Debian 12 (glibc 2.36). Ein Build auf 24.04 liefe dort nicht.
+          - os: ubuntu-22.04      # x86_64, .deb
     runs-on: ${{ matrix.os }}
     defaults:
       run:
         shell: bash
     steps:
       - uses: actions/checkout@v4
+
+      - name: Version aus Tag
+        run: |
+          V="${GITHUB_REF_NAME#v}"
+          PKG=$(sed -n 's/^__version__ = "\(.*\)"/\1/p' src/pytlock/__init__.py)
+          if [ "$V" != "$PKG" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME passt nicht zu __version__ = $PKG"; exit 1
+          fi
+          echo "VERSION=$V" >> "$GITHUB_ENV"
 
       - uses: actions/setup-python@v5
         with:
@@ -45,6 +55,10 @@ jobs:
           ls -l vendor/tle
           echo "PYTLOCK_TLE=$PWD/vendor/tle/$( [ "$RUNNER_OS" = Windows ] && echo tle.exe || echo tle )" >> "$GITHUB_ENV"
 
+      - name: Qt-Laufzeitbibliotheken (Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libegl1 libgl1 libxkbcommon0 libfontconfig1 libdbus-1-3
+
       - name: Abhängigkeiten
         run: pip install -e ".[dev]"
 
@@ -59,24 +73,60 @@ jobs:
       - name: PyInstaller
         run: pyinstaller packaging/pytlock.spec --noconfirm
 
-      - name: Paketieren (macOS)
+      - name: Paketieren (macOS, DMG)
         if: runner.os == 'macOS'
         run: |
-          cp packaging/LIESMICH-macOS.txt dist/
-          cd dist && ditto -c -k --keepParent pytlock.app pytlock.app.zip
-          zip -j ../${{ matrix.asset }} pytlock.app.zip LIESMICH-macOS.txt
+          mkdir -p out
+          packaging/macos/build_dmg.sh "$VERSION" out/pytlock-macos-arm64.dmg
 
-      - name: Paketieren (Windows)
+      - name: Inno Setup bereitstellen (Windows)
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
+          function Find-Iscc {
+            $c = Get-Command iscc.exe -ErrorAction SilentlyContinue
+            if ($c) { return $c.Source }
+            Get-ChildItem "${env:ProgramFiles(x86)}\Inno Setup*\ISCC.exe", "$env:ProgramFiles\Inno Setup*\ISCC.exe" `
+              -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty FullName
+          }
+          $iscc = Find-Iscc
+          if (-not $iscc) { choco install innosetup -y --no-progress; $iscc = Find-Iscc }
+          if (-not $iscc) { throw "ISCC.exe nicht gefunden" }
+          Write-Host "ISCC: $iscc"
+          "ISCC=$iscc" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: Paketieren (Windows, Setup + portables ZIP)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          & $env:ISCC "/DAppVersion=$env:VERSION" packaging\windows\pytlock.iss
+          if ($LASTEXITCODE -ne 0) { throw "ISCC fehlgeschlagen" }
+          New-Item -ItemType Directory -Force out | Out-Null
+          Move-Item dist-installer\pytlock-windows-x64-setup.exe out\
           Copy-Item packaging/LIESMICH-Windows.txt dist/pytlock/
-          Compress-Archive -Path dist/pytlock -DestinationPath ${{ matrix.asset }}
+          Compress-Archive -Path dist/pytlock -DestinationPath out\pytlock-windows-x64-portable.zip
+
+      - name: Paketieren (Linux, .deb)
+        if: runner.os == 'Linux'
+        run: |
+          mkdir -p out
+          packaging/linux/build_deb.sh "$VERSION" "out/pytlock_${VERSION}_amd64.deb"
+
+      - name: Smoke-Test .deb (Installation + Start)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get install -y "./out/pytlock_${VERSION}_amd64.deb"
+          set +e
+          QT_QPA_PLATFORM=offscreen timeout 8 pytlock
+          rc=$?
+          set -e
+          # 124 = von timeout beendet, d. h. die GUI lief bis dahin
+          [ "$rc" = 124 ] || { echo "::error::pytlock beendete sich mit $rc"; exit 1; }
 
       - uses: actions/upload-artifact@v4
         with:
-          name: ${{ matrix.asset }}
-          path: ${{ matrix.asset }}
+          name: pytlock-${{ runner.os }}
+          path: out/*
 
   release:
     needs: build
@@ -87,10 +137,8 @@ jobs:
           path: dist
           merge-multiple: true
       - name: Prüfsummen
-        run: cd dist && sha256sum *.zip > SHA256SUMS.txt && cat SHA256SUMS.txt
+        run: cd dist && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt
       - uses: softprops/action-gh-release@v2
         with:
-          files: |
-            dist/*.zip
-            dist/SHA256SUMS.txt
+          files: dist/*
           generate_release_notes: true

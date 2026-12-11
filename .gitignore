@@ -14,3 +14,5 @@ vendor/tle/
 .idea/shelf/
 diag/
 .idea/
+dist-installer/
+out/

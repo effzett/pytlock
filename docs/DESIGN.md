@@ -77,6 +77,19 @@ dem Zielzeitpunkt. Folgende Annahmen und Grenzen gelten:
 
 ## Packaging
 
-PyInstaller, onedir, mit `tle` unter `bin/`. macOS: `.app` für arm64.
-Windows: Ordner mit `pytlock.exe`. Vorerst ohne Signatur. Signierung und
-Notarisierung lassen sich später über GitHub Secrets nachrüsten.
+PyInstaller, onedir, mit `tle` unter `bin/`. Daraus entstehen:
+
+- macOS: `.app` für arm64 in einem DMG (`hdiutil`, mit Verknüpfung auf
+  /Applications), Skript `packaging/macos/build_dmg.sh`.
+- Windows: Inno-Setup-Installer (`packaging/windows/pytlock.iss`). Standard ist
+  die Installation „nur für mich“ ohne Adminrechte; „für alle Benutzer“ ist im
+  Dialog wählbar. Zusätzlich ein portables ZIP.
+- Linux: `.deb` für amd64 (`packaging/linux/build_deb.sh`), Programm unter
+  /opt/pytlock, Symlink /usr/bin/pytlock, Desktop-Eintrag. Gebaut auf Ubuntu
+  22.04 wegen glibc 2.35, damit es auch auf Debian 12 läuft. Die
+  Qt-Plattformbibliotheken (xcb, wayland) stehen in `Depends` und werden von
+  apt nachinstalliert.
+
+Vorerst ohne Signatur. Signierung und Notarisierung lassen sich später über
+GitHub Secrets nachrüsten. Ein DMG ändert nichts am Startproblem nicht
+notarisierter Apps nach Browser-Download unter macOS 27.

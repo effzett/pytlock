@@ -1,10 +1,13 @@
 # PyInstaller-Spezifikation. Aufruf im Projektwurzelverzeichnis:
 #   pyinstaller packaging/pytlock.spec --noconfirm
 # Erwartet das tle-Binary unter vendor/tle/ (siehe README).
+import re
 import sys
 from pathlib import Path
 
 ROOT = Path(SPECPATH).parent
+VERSION = re.search(r'__version__\s*=\s*"([^"]+)"',
+                    (ROOT / "src" / "pytlock" / "__init__.py").read_text()).group(1)
 exe_name = "tle.exe" if sys.platform == "win32" else "tle"
 tle_path = ROOT / "vendor" / "tle" / exe_name
 if not tle_path.is_file():
@@ -30,4 +33,5 @@ coll = COLLECT(exe, a.binaries, a.datas, name="pytlock", upx=False)
 if sys.platform == "darwin":
     app = BUNDLE(coll, name="pytlock.app", bundle_identifier="de.zenmeister.pytlock",
                  info_plist={"NSHighResolutionCapable": True,
-                             "CFBundleShortVersionString": "0.1.3"})
+                             "CFBundleShortVersionString": VERSION,
+                             "CFBundleVersion": VERSION})
