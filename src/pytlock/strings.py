@@ -29,22 +29,20 @@ MSG_DONE_ENCRYPT = (
     "Fertig.\n\nDatei: {output}\nEntschlüsselbar ab: {unlock} (drand-Runde {round})\n"
     "Einlieferung bestätigt: {submitted} ({tsa})"
 )
-CHK_SFX = "Selbstentschlüsselnd (HTML-Datei, öffnet sich im Browser)"
-TIP_SFX = (
-    "Erzeugt statt einer .pytlock-Datei eine einzelne HTML-Datei. Der Empfänger öffnet sie\n"
-    "in einem beliebigen Browser und kann sie ab dem Zielzeitpunkt ohne pytlock\n"
-    "entschlüsseln. Der pytlock-Container steckt unverändert darin.\n"
-    "Höchstens {max_mb} MB, weil der Browser die Datei im Speicher hält."
+GRP_FORMAT = "Format"
+RB_PYTLOCK = "pytlock-Datei (.pytlock)"
+DESC_PYTLOCK = (
+    "Für Empfänger mit pytlock. Keine Größengrenze; Zeitstempel vollständig prüfbar."
 )
-LBL_SFX_INFO = (
-    "Höchstens {max_mb} MB: Der Browser des Empfängers hält die Datei beim Entschlüsseln "
-    "vollständig im Speicher und braucht dafür etwa das 40-Fache ihrer Größe. "
-    "Normale .pytlock-Dateien haben keine Größengrenze."
+RB_SFX = "Selbstentschlüsselnde Datei (.tlock.html)"
+DESC_SFX = (
+    "Öffnet sich in jedem Browser – der Empfänger braucht kein pytlock. Höchstens {max_mb} MB, "
+    "weil der Browser die Datei beim Entschlüsseln vollständig im Speicher hält."
 )
 LBL_SFX_TOO_BIG = (
-    "Die Datei ist {size_mb} MB groß – zu groß für eine selbstentschlüsselnde Datei "
-    "(höchstens {max_mb} MB, weil der Browser sie vollständig im Speicher halten müsste). "
-    "Als normale .pytlock-Datei gibt es keine Größengrenze."
+    "Nicht möglich: Die Datei ist {size_mb} MB groß, erlaubt sind höchstens {max_mb} MB "
+    "(der Browser müsste sie vollständig im Speicher halten). Als pytlock-Datei gibt es "
+    "keine Größengrenze."
 )
 MSG_DONE_SFX = (
     "\n\nDie Datei lässt sich ab dem Zielzeitpunkt in jedem Browser öffnen und "

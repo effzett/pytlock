@@ -298,8 +298,10 @@ Beide Schritte brauchen eine Internetverbindung. Ohne Netz meldet das Programm
 das verständlich.
 
 \subsection{Selbstentschlüsselnde Datei}
-Mit dem Schalter \enquote{Selbstentschlüsselnd} erzeugt pytlock statt der
-\texttt{.pytlock}-Datei eine einzelne HTML-Datei (\texttt{.tlock.html}). Der
+Im Reiter \enquote{Verschlüsseln} stehen unter \enquote{Format} zwei
+Alternativen zur Wahl: \enquote{pytlock-Datei (.pytlock)} für Empfänger mit
+pytlock und \enquote{Selbstentschlüsselnde Datei (.tlock.html)}. Mit der zweiten
+erzeugt pytlock statt der \texttt{.pytlock}-Datei eine einzelne HTML-Datei. Der
 Empfänger braucht kein pytlock: Er öffnet die Datei per Doppelklick in einem
 beliebigen aktuellen Browser -- unter Windows, macOS, Linux oder auf dem Tablet.
 
@@ -329,8 +331,8 @@ Tablets und Handys. Bei 20\,MB bleibt es bei etwa 1\,GB.
 
 Für das Programm pytlock selbst gilt diese Grenze nicht. Es reicht die Daten
 in Blöcken an \texttt{tle} weiter; normale \texttt{.pytlock}-Dateien dürfen
-mehrere Gigabyte groß sein. pytlock sperrt den Schalter
-\enquote{Selbstentschlüsselnd} bei zu großen Dateien und erklärt den Grund.
+mehrere Gigabyte groß sein. Bei zu großen Dateien sperrt pytlock die
+Auswahl \enquote{Selbstentschlüsselnde Datei} und nennt den Grund.
 \end{achtung}
 
 Ein selbstentpackendes Programm (\texttt{.exe}) wäre die naheliegende Alternative
@@ -416,8 +418,8 @@ schafft der Download im Terminal per \texttt{curl}, wie in
 
 \version{0.2.0}{11.\,12.\,2026}
   \begin{itemize}[topsep=1pt,itemsep=1pt]
-    \item Neu: selbstentschlüsselnde HTML-Datei (Schalter
-          \enquote{Selbstentschlüsselnd}, Kommandozeile \texttt{--html}). Öffnet
+    \item Neu: selbstentschlüsselnde HTML-Datei (Format
+          \enquote{Selbstentschlüsselnde Datei}, Kommandozeile \texttt{--html}). Öffnet
           sich in jedem Browser und entschlüsselt ab dem Freigabezeitpunkt ohne
           pytlock; bis 20\,MB.
     \item pytlock öffnet und entschlüsselt auch \texttt{.tlock.html}-Dateien; es

@@ -64,8 +64,8 @@ def check_size(src_size: int) -> None:
             f"Die Datei ist zu groß für eine selbstentschlüsselnde HTML-Datei "
             f"({src_size / 1048576:.1f} MB, höchstens {MAX_SOURCE_SIZE // 1048576} MB). "
             "Der Browser müsste sie vollständig im Speicher halten. "
-            "Bitte ohne den Schalter „Selbstentschlüsselnd“ als normale .pytlock-Datei "
-            "verschlüsseln; dafür gibt es keine Größengrenze.")
+            "Bitte das Format „pytlock-Datei (.pytlock)“ wählen; dafür gibt es keine "
+            "Größengrenze.")
 
 
 def build_parts(pins: dict | None = None, connect: str = "https:") -> tuple[bytes, bytes]:

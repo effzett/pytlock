@@ -12,9 +12,9 @@ from typing import Callable
 from PySide6.QtCore import QDateTime, QObject, Qt, QThread, QTimer, Signal
 from PySide6.QtGui import QIcon, QPixmap
 from PySide6.QtWidgets import (
-    QApplication, QCheckBox, QDateTimeEdit, QFileDialog, QFormLayout, QHBoxLayout, QLabel,
+    QApplication, QButtonGroup, QDateTimeEdit, QGridLayout, QGroupBox, QFileDialog, QFormLayout, QHBoxLayout, QLabel,
     QLineEdit, QMainWindow, QPlainTextEdit, QProgressBar, QPushButton,
-    QTabWidget, QVBoxLayout, QWidget,
+    QRadioButton, QTabWidget, QVBoxLayout, QWidget,
 )
 
 from .. import __version__, core, sfx, strings as S
@@ -162,13 +162,27 @@ class EncryptTab(OpPanel):
         out_btn = QPushButton(S.BTN_CHOOSE)
         out_btn.clicked.connect(self._choose_out)
 
-        self.sfx = QCheckBox(S.CHK_SFX)
-        self.sfx.setToolTip(S.TIP_SFX.format(max_mb=sfx.MAX_SOURCE_SIZE // 1048576))
-        self.sfx.toggled.connect(self._sfx_toggled)
+        # Ausgabeformat: zwei klar benannte Alternativen
+        self.fmt_pytlock = QRadioButton(S.RB_PYTLOCK)
+        self.fmt_pytlock.setChecked(True)
+        self.sfx = QRadioButton(S.RB_SFX)
+        self.fmt_group = QButtonGroup(self)
+        self.fmt_group.addButton(self.fmt_pytlock)
+        self.fmt_group.addButton(self.sfx)
+        pytlock_info = QLabel(S.DESC_PYTLOCK)
         self.sfx_info = QLabel()
-        self.sfx_info.setWordWrap(True)
-        self.sfx_info.setStyleSheet("color: palette(mid);")
-        self.sfx_info.hide()
+        for lbl in (pytlock_info, self.sfx_info):
+            lbl.setWordWrap(True)
+            lbl.setStyleSheet("color: palette(mid);")
+        fmt_box = QGroupBox(S.GRP_FORMAT)
+        g = QGridLayout(fmt_box)
+        g.setColumnMinimumWidth(0, 22)
+        g.setColumnStretch(1, 1)
+        g.addWidget(self.fmt_pytlock, 0, 0, 1, 2)
+        g.addWidget(pytlock_info, 1, 1)
+        g.addWidget(self.sfx, 2, 0, 1, 2)
+        g.addWidget(self.sfx_info, 3, 1)
+        self.sfx.toggled.connect(self._sfx_toggled)
         self.src.textChanged.connect(self._update_sfx_state)
 
         self.go = QPushButton(S.BTN_ENCRYPT)
@@ -182,17 +196,17 @@ class EncryptTab(OpPanel):
         form.addRow(S.LBL_SOURCE, r1)
         r2 = QHBoxLayout(); r2.addWidget(self.when); r2.addWidget(self.utc, 1)
         form.addRow(S.LBL_TARGET, r2)
+        form.addRow(fmt_box)
         r3 = QHBoxLayout(); r3.addWidget(self.out, 1); r3.addWidget(out_btn)
         form.addRow(S.LBL_OUTPUT, r3)
-        form.addRow("", self.sfx)
 
         lay = QVBoxLayout(self)
         lay.addLayout(form)
-        lay.addWidget(self.sfx_info)
         lay.addWidget(hint)
         lay.addWidget(self.go)
         lay.addLayout(self.progress_row())
         lay.addWidget(self.result, 1)
+        self._update_sfx_state()
         self._update_utc()
 
     def target(self) -> datetime:
@@ -223,15 +237,13 @@ class EncryptTab(OpPanel):
         p = Path(self.src.text().strip())
         size = p.stat().st_size if p.is_file() else 0
         if size > sfx.MAX_SOURCE_SIZE:
-            self.sfx.setChecked(False)
+            self.fmt_pytlock.setChecked(True)
             self.sfx.setEnabled(False)
             self.sfx_info.setText(S.LBL_SFX_TOO_BIG.format(
                 size_mb=f"{size / 1048576:.1f}".replace(".", ","), max_mb=max_mb))
-            self.sfx_info.show()
             return
         self.sfx.setEnabled(True)
-        self.sfx_info.setText(S.LBL_SFX_INFO.format(max_mb=max_mb))
-        self.sfx_info.setVisible(self.sfx.isChecked())
+        self.sfx_info.setText(S.DESC_SFX.format(max_mb=max_mb))
 
     def _sfx_toggled(self, on: bool):
         self._update_sfx_state()
