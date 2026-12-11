@@ -420,7 +420,8 @@ schafft der Download im Terminal per \texttt{curl}, wie in
           \enquote{Selbstentschlüsselnd}, Kommandozeile \texttt{--html}). Öffnet
           sich in jedem Browser und entschlüsselt ab dem Freigabezeitpunkt ohne
           pytlock; bis 20\,MB.
-    \item pytlock öffnet und entschlüsselt auch \texttt{.tlock.html}-Dateien.
+    \item pytlock öffnet und entschlüsselt auch \texttt{.tlock.html}-Dateien; es
+          liest sie blockweise, der Speicherbedarf hängt nicht von der Größe ab.
     \item Tests: Kompatibilität \texttt{tle} $\leftrightarrow$ tlock-js gegen
           ein lokales Test-drand sowie gegen das echte quicknet.
   \end{itemize}

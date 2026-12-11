@@ -116,22 +116,53 @@ def is_sfx(path: Path) -> bool:
         return False
 
 
-def extract(path: Path, dst: BinaryIO) -> int:
-    """Schreibt den eingebetteten Container nach dst; liefert die Anzahl Bytes."""
-    data = Path(path).read_bytes()
-    if GENERATOR not in data[:4096]:
-        raise SfxError("Keine selbstentschlüsselnde pytlock-Datei")
-    start = data.find(_START)
-    if start < 0:
-        raise SfxError("Kein eingebetteter Container gefunden")
-    start += len(_START)
-    end = data.find(_END, start)
-    if end < 0:
-        raise SfxError("Eingebetteter Container unvollständig")
-    b64 = re.sub(rb"\s+", b"", data[start:end])
-    try:
-        raw = base64.b64decode(b64, validate=True)
-    except ValueError as exc:
-        raise SfxError(f"Eingebetteter Container defekt: {exc}") from exc
-    dst.write(raw)
-    return len(raw)
+def extract(path: Path, dst: BinaryIO, chunk_size: int = 1024 * 1024) -> int:
+    """Schreibt den eingebetteten Container nach dst; liefert die Anzahl Bytes.
+
+    Liest blockweise: Der Speicherbedarf hängt nicht von der Dateigröße ab.
+    """
+    with open(path, "rb") as fh:
+        head = fh.read(4096)
+        if GENERATOR not in head:
+            raise SfxError("Keine selbstentschlüsselnde pytlock-Datei")
+
+        # 1. Anfangsmarke suchen (kann über eine Blockgrenze reichen)
+        buf = head
+        while (start := buf.find(_START)) < 0:
+            block = fh.read(chunk_size)
+            if not block:
+                raise SfxError("Kein eingebetteter Container gefunden")
+            buf = buf[-(len(_START) - 1):] + block
+        buf = buf[start + len(_START):]
+
+        # 2. Base64 bis zur Endmarke blockweise dekodieren
+        total = 0
+        pending = b""          # Base64-Zeichen, die noch kein Vielfaches von 4 sind
+        done = False
+        while True:
+            end = buf.find(_END)
+            if end >= 0:
+                data, done = buf[:end], True
+            else:
+                # Ende der Marke könnte am Blockende angeschnitten sein
+                keep = len(_END) - 1
+                data, buf = buf[:-keep] if len(buf) > keep else b"", buf[-keep:]
+            pending += re.sub(rb"\s+", b"", data)
+            cut = len(pending) - len(pending) % 4 if not done else len(pending)
+            if cut:
+                try:
+                    raw = base64.b64decode(pending[:cut], validate=True)
+                except ValueError as exc:
+                    raise SfxError(f"Eingebetteter Container defekt: {exc}") from exc
+                dst.write(raw)
+                total += len(raw)
+                pending = pending[cut:]
+            if done:
+                break
+            block = fh.read(chunk_size)
+            if not block:
+                raise SfxError("Eingebetteter Container unvollständig")
+            buf += block
+    if total == 0:
+        raise SfxError("Eingebetteter Container ist leer")
+    return total

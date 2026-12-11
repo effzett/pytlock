@@ -102,3 +102,28 @@ def test_bundle_checksum_matches_record():
     actual = hashlib.sha256((d / "tlock-bundle.js").read_bytes()).hexdigest()
     recorded = re.search(r"SHA-256: ([0-9a-f]{64})", (d / "BUNDLE.txt").read_text()).group(1)
     assert actual == recorded
+
+
+@pytest.mark.parametrize("chunk", [1, 3, 7, 64, 4096])
+def test_extract_streaming_with_awkward_block_sizes(tmp_path, fake_tle, tsa, chunk):
+    """Marken und Base64 über Blockgrenzen hinweg; Ergebnis bytegleich."""
+    _, dst, _ = _encrypt_sfx(tmp_path, fake_tle, tsa, data=bytes(range(256)) * 40)
+    import base64
+    import re
+    html = dst.read_bytes()
+    b64 = html.split(b'id="pytlock-container">', 1)[1].split(b"</script>", 1)[0]
+    expected = base64.b64decode(re.sub(rb"\s+", b"", b64))   # unabhängige Referenz
+    got = io.BytesIO()
+    n = sfx.extract(dst, got, chunk_size=chunk)
+    assert got.getvalue() == expected and n == len(expected)
+    with zipfile.ZipFile(got) as zf:
+        assert zf.testzip() is None
+
+
+def test_extract_rejects_truncated_file(tmp_path, fake_tle, tsa):
+    _, dst, _ = _encrypt_sfx(tmp_path, fake_tle, tsa)
+    data = dst.read_bytes()
+    cut = tmp_path / ("cut" + sfx.SUFFIX)
+    cut.write_bytes(data[: data.index(b'id="pytlock-container">') + 200])
+    with pytest.raises(sfx.SfxError):
+        sfx.extract(cut, io.BytesIO())
