@@ -33,7 +33,7 @@ LicenseFile=..\..\LICENSE
 OutputDir=..\..\dist-installer
 OutputBaseFilename=pytlock-windows-x64-setup
 SetupIconFile=..\icons\pytlock.ico
-UninstallDisplayIcon={app}\pytlock.exe
+UninstallDisplayIcon={app}\pytlock.ico
 Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern
@@ -44,19 +44,22 @@ Name: "de"; MessagesFile: "compiler:Languages\German.isl"
 Name: "en"; MessagesFile: "compiler:Default.isl"
 
 [Tasks]
-Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
+Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
 
 [Files]
 Source: "..\..\dist\pytlock\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "..\LIESMICH-Windows.txt"; DestDir: "{app}"; Flags: ignoreversion
+; Icon separat ablegen: Verknüpfungen zeigen es dann unabhängig vom
+; Icon-Cache und davon, ob es in der exe steckt.
+Source: "..\icons\pytlock.ico"; DestDir: "{app}"; Flags: ignoreversion
 
 [InstallDelete]
 ; Reste einer älteren Version entfernen (PyInstaller-Dateinamen ändern sich).
 Type: filesandordirs; Name: "{app}\_internal"
 
 [Icons]
-Name: "{autoprograms}\pytlock"; Filename: "{app}\pytlock.exe"
-Name: "{autodesktop}\pytlock"; Filename: "{app}\pytlock.exe"; Tasks: desktopicon
+Name: "{autoprograms}\pytlock"; Filename: "{app}\pytlock.exe"; IconFilename: "{app}\pytlock.ico"
+Name: "{autodesktop}\pytlock"; Filename: "{app}\pytlock.exe"; IconFilename: "{app}\pytlock.ico"; Tasks: desktopicon
 
 [Run]
 Filename: "{app}\pytlock.exe"; Description: "{cm:LaunchProgram,pytlock}"; Flags: nowait postinstall skipifsilent
