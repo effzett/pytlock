@@ -165,6 +165,11 @@ class EncryptTab(OpPanel):
         self.sfx = QCheckBox(S.CHK_SFX)
         self.sfx.setToolTip(S.TIP_SFX.format(max_mb=sfx.MAX_SOURCE_SIZE // 1048576))
         self.sfx.toggled.connect(self._sfx_toggled)
+        self.sfx_info = QLabel()
+        self.sfx_info.setWordWrap(True)
+        self.sfx_info.setStyleSheet("color: palette(mid);")
+        self.sfx_info.hide()
+        self.src.textChanged.connect(self._update_sfx_state)
 
         self.go = QPushButton(S.BTN_ENCRYPT)
         self.go.clicked.connect(self._run)
@@ -183,6 +188,7 @@ class EncryptTab(OpPanel):
 
         lay = QVBoxLayout(self)
         lay.addLayout(form)
+        lay.addWidget(self.sfx_info)
         lay.addWidget(hint)
         lay.addWidget(self.go)
         lay.addLayout(self.progress_row())
@@ -212,7 +218,23 @@ class EncryptTab(OpPanel):
             name = core.default_output_name(self.target(), self.sfx.isChecked())
             self.out.setText(str(Path(src).with_name(name)))
 
+    def _update_sfx_state(self, *_):
+        max_mb = sfx.MAX_SOURCE_SIZE // 1048576
+        p = Path(self.src.text().strip())
+        size = p.stat().st_size if p.is_file() else 0
+        if size > sfx.MAX_SOURCE_SIZE:
+            self.sfx.setChecked(False)
+            self.sfx.setEnabled(False)
+            self.sfx_info.setText(S.LBL_SFX_TOO_BIG.format(
+                size_mb=f"{size / 1048576:.1f}".replace(".", ","), max_mb=max_mb))
+            self.sfx_info.show()
+            return
+        self.sfx.setEnabled(True)
+        self.sfx_info.setText(S.LBL_SFX_INFO.format(max_mb=max_mb))
+        self.sfx_info.setVisible(self.sfx.isChecked())
+
     def _sfx_toggled(self, on: bool):
+        self._update_sfx_state()
         cur = self.out.text().strip()
         if not cur:
             return

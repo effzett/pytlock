@@ -36,6 +36,16 @@ TIP_SFX = (
     "entschlüsseln. Der pytlock-Container steckt unverändert darin.\n"
     "Höchstens {max_mb} MB, weil der Browser die Datei im Speicher hält."
 )
+LBL_SFX_INFO = (
+    "Höchstens {max_mb} MB: Der Browser des Empfängers hält die Datei beim Entschlüsseln "
+    "vollständig im Speicher und braucht dafür etwa das 40-Fache ihrer Größe. "
+    "Normale .pytlock-Dateien haben keine Größengrenze."
+)
+LBL_SFX_TOO_BIG = (
+    "Die Datei ist {size_mb} MB groß – zu groß für eine selbstentschlüsselnde Datei "
+    "(höchstens {max_mb} MB, weil der Browser sie vollständig im Speicher halten müsste). "
+    "Als normale .pytlock-Datei gibt es keine Größengrenze."
+)
 MSG_DONE_SFX = (
     "\n\nDie Datei lässt sich ab dem Zielzeitpunkt in jedem Browser öffnen und "
     "entschlüsseln – auch ohne pytlock."

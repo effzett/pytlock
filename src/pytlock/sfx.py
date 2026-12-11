@@ -27,7 +27,10 @@ from . import __version__
 from .drand import DEFAULT_RELAYS, QUICKNET
 
 SUFFIX = ".tlock.html"
-MAX_SOURCE_SIZE = 50 * 1024 * 1024
+# Gemessen (Node, gleicher Seitencode): Spitzenbedarf ca. 40-fache Dateigröße
+# (10 MB -> 0,5 GB, 50 MB -> 2,2 GB). 20 MB bleiben bei rund 1 GB und damit
+# auch auf Tablets im Rahmen. Für .pytlock-Dateien gilt keine Grenze.
+MAX_SOURCE_SIZE = 20 * 1024 * 1024
 GENERATOR = b'<meta name="generator" content="pytlock-sfx">'
 _START = b'<script type="application/octet-stream" id="pytlock-container">'
 _END = b"</script>"
@@ -59,9 +62,10 @@ def check_size(src_size: int) -> None:
     if src_size > MAX_SOURCE_SIZE:
         raise SfxError(
             f"Die Datei ist zu groß für eine selbstentschlüsselnde HTML-Datei "
-            f"({src_size / 1048576:.0f} MB, höchstens {MAX_SOURCE_SIZE // 1048576} MB). "
+            f"({src_size / 1048576:.1f} MB, höchstens {MAX_SOURCE_SIZE // 1048576} MB). "
             "Der Browser müsste sie vollständig im Speicher halten. "
-            "Bitte ohne den Schalter „Selbstentschlüsselnd“ verschlüsseln.")
+            "Bitte ohne den Schalter „Selbstentschlüsselnd“ als normale .pytlock-Datei "
+            "verschlüsseln; dafür gibt es keine Größengrenze.")
 
 
 def build_parts(pins: dict | None = None, connect: str = "https:") -> tuple[bytes, bytes]:

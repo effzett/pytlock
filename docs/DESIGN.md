@@ -94,8 +94,12 @@ Anforderung: Empfänger sollen ohne pytlock entschlüsseln können.
   Seitencode; `tle` verschlüsselt, der ausgelieferte Seitencode entschlüsselt
   unter Node (`tests/test_sfx_interop.py`). Ein Live-Test macht dasselbe gegen
   das echte quicknet.
-- **Grenzen:** Der Browser hält alles im Speicher, daher höchstens 50 MB
-  Quelldatei (50 MB brauchen unter Node rund 12 s). Die RFC-3161-Prüfung mit
+- **Grenzen:** Der Browser hält alles im Speicher. Gemessen unter Node mit dem
+  Seitencode: Spitzenbedarf etwa das 40-Fache der Dateigröße (10 MB → 0,5 GB,
+  50 MB → 2,2 GB; 50 MB dauern rund 12 s). Den Großteil verursacht tlock-js,
+  das das Chiffrat als Zeichenkette verarbeitet. Grenze daher 20 MB
+  (≈ 1 GB). Mit eigener blockweiser age-Entschlüsselung wären etwa 200 MB
+  möglich (offen). Für `.pytlock` gilt keine Grenze, dort streamt pytlock. Die RFC-3161-Prüfung mit
   Zertifikatskette bleibt pytlock/openssl vorbehalten. Content-Security-Policy:
   keine externen Skripte, Netzzugriff nur per HTTPS.
 - **Sicherheit unverändert:** Die Seite kann nichts, was ein Angreifer nicht

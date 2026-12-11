@@ -319,10 +319,18 @@ beliebigen aktuellen Browser -- unter Windows, macOS, Linux oder auf dem Tablet.
         pytlock oder \texttt{openssl} prüfbar.
 \end{itemize}
 
-\begin{achtung}[title=Grenze]
-Der Browser hält die Datei vollständig im Speicher. Selbstentschlüsselnde
-Dateien sind deshalb auf 50\,MB begrenzt. Größere Dateien verschlüsselt man
-als normale \texttt{.pytlock}-Datei.
+\begin{achtung}[title=Grenze: 20\,MB]
+Selbstentschlüsselnde Dateien sind auf 20\,MB begrenzt. Ein Browser kann eine
+lokale HTML-Datei nicht stückweise verarbeiten: Er lädt sie ganz und hält die
+Daten beim Entschlüsseln mehrfach im Speicher (als Text, dekodiert, als
+Klartext und als Download). Gemessen braucht das etwa das 40-Fache der
+Dateigröße: 10\,MB belegen rund 0,5\,GB, 50\,MB schon 2,2\,GB -- zu viel für
+Tablets und Handys. Bei 20\,MB bleibt es bei etwa 1\,GB.
+
+Für das Programm pytlock selbst gilt diese Grenze nicht. Es reicht die Daten
+in Blöcken an \texttt{tle} weiter; normale \texttt{.pytlock}-Dateien dürfen
+mehrere Gigabyte groß sein. pytlock sperrt den Schalter
+\enquote{Selbstentschlüsselnd} bei zu großen Dateien und erklärt den Grund.
 \end{achtung}
 
 Ein selbstentpackendes Programm (\texttt{.exe}) wäre die naheliegende Alternative
@@ -411,7 +419,7 @@ schafft der Download im Terminal per \texttt{curl}, wie in
     \item Neu: selbstentschlüsselnde HTML-Datei (Schalter
           \enquote{Selbstentschlüsselnd}, Kommandozeile \texttt{--html}). Öffnet
           sich in jedem Browser und entschlüsselt ab dem Freigabezeitpunkt ohne
-          pytlock; bis 50\,MB.
+          pytlock; bis 20\,MB.
     \item pytlock öffnet und entschlüsselt auch \texttt{.tlock.html}-Dateien.
     \item Tests: Kompatibilität \texttt{tle} $\leftrightarrow$ tlock-js gegen
           ein lokales Test-drand sowie gegen das echte quicknet.

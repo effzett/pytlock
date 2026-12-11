@@ -15,7 +15,8 @@ wird über RFC-3161-Zeitstempel belegt.
 - **Selbstentschlüsselnd (optional):** Mit dem Schalter „Selbstentschlüsselnd“
   (CLI: `--html`) entsteht statt der `.pytlock`-Datei eine `.tlock.html`-Datei.
   Der Empfänger öffnet sie in einem beliebigen Browser und entschlüsselt sie ab
-  dem Zielzeitpunkt ohne pytlock. Bis 50 MB.
+  dem Zielzeitpunkt ohne pytlock. Bis 20 MB, weil der Browser die Datei
+  vollständig im Speicher hält; für `.pytlock`-Dateien gibt es keine Grenze.
 
 Hintergrund, Entscheidungen und Bedrohungsmodell: [docs/DESIGN.md](docs/DESIGN.md).
 

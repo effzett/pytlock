@@ -95,3 +95,24 @@ def test_self_decrypting_switch(qtbot, tmp_path, fake_tle, tsa):
     w.dec._inspect()
     qtbot.waitUntil(lambda: w.dec.worker is None and w.dec.go.isEnabled(), timeout=20000)
     assert "drand-Runde" in w.dec.details.text()
+
+
+def test_self_decrypting_switch_locked_for_large_files(qtbot, tmp_path, fake_tle, tsa, monkeypatch):
+    from pytlock import sfx
+    monkeypatch.setattr(sfx, "MAX_SOURCE_SIZE", 100)
+    w = MainWindow(TestSettings(fake_tle, tsa, LATEST))
+    qtbot.addWidget(w)
+    small = tmp_path / "klein.txt"
+    small.write_bytes(b"x" * 50)
+    big = tmp_path / "gross.bin"
+    big.write_bytes(b"x" * 101)
+    w.enc.src.setText(str(small))
+    assert w.enc.sfx.isEnabled()
+    w.enc.sfx.setChecked(True)
+    assert not w.enc.sfx_info.isHidden()
+    w.enc.src.setText(str(big))
+    assert not w.enc.sfx.isEnabled() and not w.enc.sfx.isChecked()
+    assert "zu groß" in w.enc.sfx_info.text()
+    assert ".pytlock" in w.enc.sfx_info.text()
+    w.enc.src.setText(str(small))
+    assert w.enc.sfx.isEnabled()
