@@ -37,3 +37,14 @@ def fake_tle(monkeypatch):
 @pytest.fixture
 def tsa():
     return TestTSA()
+
+
+@pytest.fixture(autouse=True)
+def _language_reset():
+    """cli.main() stellt die Sprache auf die Systemsprache um; danach muss für
+    die übrigen Tests wieder Deutsch gelten, sonst hängen sie von der
+    Reihenfolge ab."""
+    from pytlock import strings
+    strings.set_language("de")
+    yield
+    strings.set_language("de")
