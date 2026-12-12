@@ -267,7 +267,7 @@ L_EXIT = "tle beendet mit Code {code}: {msg}"
 # --- Serie -----------------------------------------------------------------------
 SER_BAD_FILE = "Keine pytlock-Seriendatei: {detail}"
 SER_VERSION = "Version {version} der Seriendatei wird nicht unterstützt"
-SER_BAD_RULE = "Unbekannte Wiederholung: {repeat} (erlaubt: täglich, werktags, wöchentlich, monatlich)"
+SER_BAD_RULE = "Unbekannte Wiederholung: {repeat} (erlaubt: täglich, werktags, wöchentlich, monatlich, einmalig)"
 SER_BAD_EVERY = "Der Abstand muss mindestens 1 sein: {every}"
 SER_EMPTY = "Die Serie enthält keine Dateien."
 SER_MISSING = "Nr. {n}: Quelle nicht gefunden: {path}"
@@ -293,14 +293,14 @@ SER_PROGRESS = "Nr. {n}: "
 SER_NOT_STARTED = "Nicht gestartet:"
 SER_DEFAULT_NAME = "Serie"
 REPEAT_NAMES = {"daily": "täglich", "workdays": "werktags", "weekly": "wöchentlich",
-                "monthly": "monatlich"}
+                "monthly": "monatlich", "once": "einmalig (alle zum selben Termin)"}
 CLI_SERIES = "mehrere Dateien mit Terminen nach einer Regel verschlüsseln"
 CLI_SERIES_INIT = "neue Seriendatei anlegen"
 CLI_SERIES_SHOW = "Plan einer Serie anzeigen"
 CLI_SERIES_RUN = "Serie verschlüsseln (fertige Dateien werden übersprungen)"
 CLI_SERIES_FILE = "Seriendatei (.pytlock-serie)"
 CLI_SERIES_START = "erster Termin, ISO 8601 in Ortszeit, z. B. 2027-01-12T08:00"
-CLI_SERIES_REPEAT = "Wiederholung: daily, workdays, weekly, monthly (Standard: weekly)"
+CLI_SERIES_REPEAT = "Wiederholung: daily, workdays, weekly, monthly, once = alle zum selben Termin (Standard: weekly)"
 CLI_SERIES_EVERY = "Abstand in Tagen/Werktagen/Wochen/Monaten (Standard: 1)"
 CLI_SERIES_NAME = "Name der Serie (Standard: Name der Seriendatei)"
 CLI_SERIES_OUT = "Ausgabeordner (Standard: Ordner der Seriendatei)"
@@ -328,7 +328,7 @@ SER_LBL_EVERY = "alle"
 SER_LBL_FORMAT = "Ausgabe als:"
 SER_LBL_OUTDIR = "Ausgabeordner:"
 SER_UNITS = {"daily": "Tag(e)", "workdays": "Werktag(e) (Mo–Fr)", "weekly": "Woche(n)",
-             "monthly": "Monat(e)"}
+             "monthly": "Monat(e)", "once": ""}
 SER_LABEL_HINT = "optional, öffentlich, z. B. „Aufgabe {n}“ – {n} wird die Nummer; einzeln in der Tabelle änderbar"
 SER_COLUMNS = ["Nr.", "Termin", "Datei", "Bezeichnung", "Ausgabe", "Status"]
 SER_DROP_HINT = "Dateien oder Ordner in die Liste ziehen"

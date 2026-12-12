@@ -269,7 +269,7 @@ L_EXIT = "tle exited with code {code}: {msg}"
 # --- Series ----------------------------------------------------------------------
 SER_BAD_FILE = "Not a pytlock series file: {detail}"
 SER_VERSION = "Series file version {version} is not supported"
-SER_BAD_RULE = "Unknown repetition: {repeat} (allowed: daily, workdays, weekly, monthly)"
+SER_BAD_RULE = "Unknown repetition: {repeat} (allowed: daily, workdays, weekly, monthly, once)"
 SER_BAD_EVERY = "The interval must be at least 1: {every}"
 SER_EMPTY = "The series contains no files."
 SER_MISSING = "No. {n}: source not found: {path}"
@@ -295,14 +295,14 @@ SER_PROGRESS = "No. {n}: "
 SER_NOT_STARTED = "Not started:"
 SER_DEFAULT_NAME = "Series"
 REPEAT_NAMES = {"daily": "daily", "workdays": "workdays", "weekly": "weekly",
-                "monthly": "monthly"}
+                "monthly": "monthly", "once": "once (all at the same date)"}
 CLI_SERIES = "encrypt several files with dates following a rule"
 CLI_SERIES_INIT = "create a new series file"
 CLI_SERIES_SHOW = "show the plan of a series"
 CLI_SERIES_RUN = "encrypt a series (finished files are skipped)"
 CLI_SERIES_FILE = "series file (.pytlock-serie)"
 CLI_SERIES_START = "first date, ISO 8601 in local time, e.g. 2027-01-12T08:00"
-CLI_SERIES_REPEAT = "repetition: daily, workdays, weekly, monthly (default: weekly)"
+CLI_SERIES_REPEAT = "repetition: daily, workdays, weekly, monthly, once = all at the same date (default: weekly)"
 CLI_SERIES_EVERY = "interval in days/workdays/weeks/months (default: 1)"
 CLI_SERIES_NAME = "name of the series (default: name of the series file)"
 CLI_SERIES_OUT = "output folder (default: folder of the series file)"
@@ -330,7 +330,7 @@ SER_LBL_EVERY = "every"
 SER_LBL_FORMAT = "Output as:"
 SER_LBL_OUTDIR = "Output folder:"
 SER_UNITS = {"daily": "day(s)", "workdays": "workday(s) (Mon–Fri)", "weekly": "week(s)",
-             "monthly": "month(s)"}
+             "monthly": "month(s)", "once": ""}
 SER_LABEL_HINT = "optional, public, e.g. “Exercise {n}” – {n} becomes the number; editable per row in the table"
 SER_COLUMNS = ["No.", "Date", "File", "Label", "Output", "Status"]
 SER_DROP_HINT = "Drag files or folders into the list"

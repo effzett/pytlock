@@ -92,7 +92,8 @@ original name is stored encrypted inside the container. An existing output file
 is never overwritten silently (GUI: asks first, CLI: only with `--overwrite`).
 
 A series (GUI tab “Series” from 0.5.2, command line from 0.5.0) encrypts several files for regular dates
-(daily, workdays, weekly, monthly, every n-th); single dates can be pinned. The
+(daily, workdays, weekly, monthly, every n-th) or all at one date (“once”);
+single dates can be pinned. The
 series file `.pytlock-serie` keeps the plan and the mapping source → output;
 output names contain number and date. The optional public label is readable
 before the release time – leave it empty if that is not wanted. In the GUI,

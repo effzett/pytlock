@@ -40,7 +40,7 @@ from .tle import Cancelled
 SUFFIX = ".pytlock-serie"
 FORMAT_NAME = "pytlock-serie"
 FORMAT_VERSION = 1
-REPEATS = ("daily", "workdays", "weekly", "monthly")
+REPEATS = ("daily", "workdays", "weekly", "monthly", "once")   # once: alle zum selben Termin
 FORMATS = ("pytlock", "html", "both")
 
 
@@ -74,7 +74,7 @@ class Rule:
     def check(self) -> None:
         if self.repeat not in REPEATS:
             raise SeriesError(S.SER_BAD_RULE.format(repeat=self.repeat))
-        if int(self.every) < 1:
+        if self.repeat != "once" and int(self.every) < 1:
             raise SeriesError(S.SER_BAD_EVERY.format(every=self.every))
 
     def occurrences(self, n: int) -> list[datetime]:
@@ -83,6 +83,8 @@ class Rule:
         start = self.start.replace(tzinfo=None, second=0, microsecond=0)
         k = int(self.every)
         out: list[datetime] = []
+        if self.repeat == "once":
+            return [start] * n
         if self.repeat == "workdays":
             d = _next_workday(start)
             for _ in range(n):
@@ -238,9 +240,10 @@ class Series:
                     + (".tlock.html" if self.fmt == "html" else ".pytlock"))
                 outputs = [primary] + ([core.html_sibling(primary)] if self.fmt == "both" else [])
             entries.append(PlanEntry(i, it, when, it.pinned is not None, outputs, done))
-        # gleiche Termine gruppieren (nur mehrfach vorkommende bekommen eine Gruppe)
+        # gleiche Termine gruppieren (nur mehrfach vorkommende bekommen eine
+        # Gruppe). Bei „einmalig“ ist der gemeinsame Termin gewollt – keine Gruppen.
         groups: dict[datetime, list[PlanEntry]] = {}
-        for e in entries:
+        for e in entries if self.rule.repeat != "once" else []:
             groups.setdefault(e.time, []).append(e)
         gid = 0
         for t in sorted(groups):

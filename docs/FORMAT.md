@@ -194,7 +194,9 @@ relativ zur Seriendatei (mit `/`), damit man den ganzen Ordner verschieben kann.
 
 - `rule.start`, `pinned`: Ortszeit ohne Zeitzone (Wanduhrzeit). Eine wöchentliche
   Serie um 8:00 bleibt auch über die Zeitumstellung um 8:00.
-- `rule.repeat`: `daily`, `workdays` (Mo–Fr, ohne Feiertage), `weekly`, `monthly`;
+- `rule.repeat`: `daily`, `workdays` (Mo–Fr, ohne Feiertage), `weekly`, `monthly`,
+  `once` (ab 0.5.3: alle Dateien zum Starttermin; `every` wird ignoriert –
+  pytlock 0.5.0–0.5.2 lehnt solche Seriendateien mit klarer Meldung ab);
   `every`: jeder n-te Termin. Monatlich am 31. wird in kürzeren Monaten zum letzten
   Tag, danach wieder der 31.
 - `items`: Reihenfolge = Nr. in der Serie. `pinned` legt einen Termin fest und

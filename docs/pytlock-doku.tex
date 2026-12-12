@@ -445,7 +445,9 @@ pytlock series show "Kurs C.pytlock-serie"
 pytlock series run  "Kurs C.pytlock-serie"
 \end{verbatim}
 Die Regel kennt täglich, werktags (Mo--Fr), wöchentlich und monatlich, jeweils
-auch nur jeden $n$-ten Termin; einzelne Termine lassen sich in der Seriendatei
+auch nur jeden $n$-ten Termin, sowie \enquote{einmalig}: Dann werden alle
+Dateien einzeln, aber zum selben Termin verschlüsselt (z.\,B. fünf Lösungen für
+eine Besprechung); einzelne Termine lassen sich in der Seriendatei
 festlegen. Die Ausgaben heißen \texttt{kurs-c-01-20270112.pytlock},
 \texttt{kurs-c-02-20270119.pytlock} usw. Welche Ausgabe zu welcher Quelle gehört,
 steht in der Seriendatei; die Bezeichnung \enquote{Aufgabe 1} zeigt es den
@@ -514,6 +516,14 @@ schafft der Download im Terminal per \texttt{curl}, wie in
 \Needspace{12\baselineskip}
 \section{Versionsgeschichte}
 \newcommand{\version}[2]{\par\Needspace{6\baselineskip}\medskip\noindent{\sffamily\bfseries\color{akzent}Version #1}\hfill{\sffamily\small\color{gray}#2}\par\nobreak}
+
+\version{0.5.3}{12.\,12.\,2026}
+  \begin{itemize}[topsep=1pt,itemsep=1pt]
+    \item Neu: Wiederholung \enquote{einmalig (alle zum selben Termin)} für Serien,
+          in der Oberfläche und mit \texttt{--repeat once}. Mehrere Dateien bekommen
+          getrennte Container mit gemeinsamem Freigabezeitpunkt; die Ausgaben
+          unterscheiden sich durch die Nummer.
+  \end{itemize}
 
 \version{0.5.2}{12.\,12.\,2026}
   \begin{itemize}[topsep=1pt,itemsep=1pt]

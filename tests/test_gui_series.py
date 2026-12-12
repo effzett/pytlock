@@ -206,3 +206,18 @@ def test_language_switch_keeps_series(qtbot, tmp_path, fake_tle, tsa, monkeypatc
         assert _cell(t2, 0, COL_STATUS) == "open"
     finally:
         S.set_language("de")
+
+
+def test_once_hides_interval_and_uses_one_date(qtbot, tmp_path, fake_tle, tsa, monkeypatch):
+    w, t = _window(qtbot, fake_tle, tsa, monkeypatch, tmp_path)
+    w.show()
+    t.add_paths(_files(tmp_path, 3))
+    t.first.setDateTime(QDateTime(QDate(2027, 1, 12), QTime(8, 0)))
+    t.repeat.setCurrentIndex(ser.REPEATS.index("once"))
+    assert t.every.isHidden() and t.every_unit.isHidden()
+    assert {_cell(t, r, 1) for r in range(3)} == {"Di 12.01.2027 08:00"}
+    from PySide6.QtCore import Qt
+    assert t.table.item(0, 0).background().style() == Qt.BrushStyle.NoBrush
+    assert "mehreren Dateien" not in t.check_lbl.text()
+    t.repeat.setCurrentIndex(ser.REPEATS.index("weekly"))
+    assert not t.every.isHidden()

@@ -36,7 +36,8 @@ wird über RFC-3161-Zeitstempel belegt.
   vollständig im Speicher hält; für `.pytlock`-Dateien gibt es keine Grenze.
 
 - **Serien (Reiter „Serie“ ab 0.5.2, Kommandozeile ab 0.5.0):** mehrere Dateien auf regelmäßige Termine
-  (täglich, werktags, wöchentlich, monatlich, jeder n-te), einzelne Termine
+  (täglich, werktags, wöchentlich, monatlich, jeder n-te) oder alle zu einem
+  gemeinsamen Termin („einmalig“), einzelne Termine
   festlegbar. Die Seriendatei `.pytlock-serie` hält Plan und Zuordnung
   Quelle → Ausgabe; Ausgabenamen enthalten Nummer und Datum. Eine optionale
   öffentliche Bezeichnung („Aufgabe 3“) ist schon vor der Freigabe sichtbar.

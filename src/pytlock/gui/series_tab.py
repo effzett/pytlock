@@ -115,6 +115,7 @@ class SeriesTab(OpPanel):
         self.every.setRange(1, 99)
         self.every.valueChanged.connect(self._changed)
         self.every_unit = QLabel()
+        self.every_lbl = QLabel(S.SER_LBL_EVERY)
 
         self.label_tpl = QLineEdit()
         self.label_tpl.setPlaceholderText(S.SER_LABEL_HINT)
@@ -177,7 +178,7 @@ class SeriesTab(OpPanel):
         r1.addWidget(self.first)
         r1.addSpacing(12)
         r1.addWidget(self.repeat)
-        r1.addWidget(QLabel(S.SER_LBL_EVERY))
+        r1.addWidget(self.every_lbl)
         r1.addWidget(self.every)
         r1.addWidget(self.every_unit, 1)
         form.addRow(S.SER_LBL_START, r1)
@@ -254,8 +255,15 @@ class SeriesTab(OpPanel):
         self.refresh()
 
     def _repeat_changed(self, *_):
-        self.every_unit.setText(S.SER_UNITS[self.repeat.currentData()])
+        self._sync_every()
         self.refresh()
+
+    def _sync_every(self) -> None:
+        """Bei „einmalig“ gibt es keinen Abstand – Feld ausblenden."""
+        key = self.repeat.currentData()
+        self.every_unit.setText(S.SER_UNITS[key])
+        for wdg in (self.every_lbl, self.every, self.every_unit):
+            wdg.setVisible(key != "once")
 
     def _format_changed(self, box: QCheckBox, on: bool):
         if not on and not (self.fmt_pytlock.isChecked() or self.fmt_html.isChecked()):
@@ -569,6 +577,6 @@ class SeriesTab(OpPanel):
         finally:
             self._building = False
         self.result.setPlainText(st["result"])
-        self.every_unit.setText(S.SER_UNITS[self.repeat.currentData()])
+        self._sync_every()
         self.refresh()
 

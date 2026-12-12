@@ -406,3 +406,28 @@ def test_cli_errors_are_single_line(tmp_path, fake_tle, tsa, monkeypatch, capsys
     assert cli.main(["--lang", "de", "info", str(tmp_path / "gibtsnicht.pytlock")]) == 1
     err = capsys.readouterr().err
     assert err.startswith("Fehler: ") and "\n\n" not in err
+
+
+def test_once_puts_all_files_on_one_date(tmp_path):
+    r = ser.Rule(datetime(2027, 1, 12, 8, 0), "once", 0)      # Abstand egal
+    assert r.occurrences(3) == [datetime(2027, 1, 12, 8, 0)] * 3
+    srcs = _sources(tmp_path, 3)
+    s = ser.new(tmp_path / "k", start=datetime(2027, 1, 12, 8), sources=srcs, repeat="once")
+    plan = s.plan()
+    assert [o.outputs[0].name for o in plan] == [
+        "k-01-20270112.pytlock", "k-02-20270112.pytlock", "k-03-20270112.pytlock"]
+    assert all(e.group is None for e in plan)                 # gewollt, keine Markierung
+    c = ser.check(s, plan, now=datetime(2026, 1, 1, tzinfo=timezone.utc))
+    assert c.errors == [] and c.notes == []
+    s.save()
+    assert ser.Series.load(s.path).rule.repeat == "once"
+
+
+def test_cli_init_once(tmp_path, fake_tle, tsa, monkeypatch, capsys):
+    cli = _cli_settings(monkeypatch, tmp_path, fake_tle, tsa)
+    srcs = _sources(tmp_path, 2)
+    f = tmp_path / "k.pytlock-serie"
+    assert cli.main(["--lang", "de", "series", "init", str(f), *map(str, srcs),
+                     "--start", "2027-01-12T08:00", "--repeat", "once"]) == 0
+    out = capsys.readouterr().out
+    assert out.count("Di 12.01.2027 08:00") >= 3 and "[A]" not in out
