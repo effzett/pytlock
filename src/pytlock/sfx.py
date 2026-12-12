@@ -25,6 +25,7 @@ from typing import BinaryIO
 
 from . import __version__
 from .drand import DEFAULT_RELAYS, QUICKNET
+from . import strings as S
 
 SUFFIX = ".tlock.html"
 # Gemessen (Node, gleicher Seitencode): Spitzenbedarf ca. 40-fache Dateigröße
@@ -60,12 +61,8 @@ def _icon_svg() -> str:
 
 def check_size(src_size: int) -> None:
     if src_size > MAX_SOURCE_SIZE:
-        raise SfxError(
-            f"Die Datei ist zu groß für eine selbstentschlüsselnde HTML-Datei "
-            f"({src_size / 1048576:.1f} MB, höchstens {MAX_SOURCE_SIZE // 1048576} MB). "
-            "Der Browser müsste sie vollständig im Speicher halten. "
-            "Bitte das Format „pytlock-Datei (.pytlock)“ wählen; dafür gibt es keine "
-            "Größengrenze.")
+        raise SfxError(S.X_TOO_BIG.format(size_mb=src_size / 1048576,
+                                          max_mb=MAX_SOURCE_SIZE // 1048576))
 
 
 def build_parts(pins: dict | None = None, connect: str = "https:") -> tuple[bytes, bytes]:
@@ -81,7 +78,7 @@ def build_parts(pins: dict | None = None, connect: str = "https:") -> tuple[byte
     for marker, name in (("/*@@TLOCKJS@@*/", "tlock-bundle.js"), ("/*@@CORE@@*/", "sfx-core.js")):
         code = _asset(name)
         if "</script" in code.lower():
-            raise SfxError(f"{name} enthält '</script' und kann nicht eingebettet werden")
+            raise SfxError(S.X_SCRIPT.format(name=name))
         head, sep, tail = tpl.partition(marker)
         if not sep:
             raise SfxError(f"Vorlage ohne Platzhalter {marker}")
@@ -124,14 +121,14 @@ def extract(path: Path, dst: BinaryIO, chunk_size: int = 1024 * 1024) -> int:
     with open(path, "rb") as fh:
         head = fh.read(4096)
         if GENERATOR not in head:
-            raise SfxError("Keine selbstentschlüsselnde pytlock-Datei")
+            raise SfxError(S.X_NOT_SFX)
 
         # 1. Anfangsmarke suchen (kann über eine Blockgrenze reichen)
         buf = head
         while (start := buf.find(_START)) < 0:
             block = fh.read(chunk_size)
             if not block:
-                raise SfxError("Kein eingebetteter Container gefunden")
+                raise SfxError(S.X_NO_CONTAINER)
             buf = buf[-(len(_START) - 1):] + block
         buf = buf[start + len(_START):]
 
@@ -161,8 +158,8 @@ def extract(path: Path, dst: BinaryIO, chunk_size: int = 1024 * 1024) -> int:
                 break
             block = fh.read(chunk_size)
             if not block:
-                raise SfxError("Eingebetteter Container unvollständig")
+                raise SfxError(S.X_INCOMPLETE)
             buf += block
     if total == 0:
-        raise SfxError("Eingebetteter Container ist leer")
+        raise SfxError(S.X_EMPTY)
     return total

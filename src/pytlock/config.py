@@ -1,7 +1,11 @@
 """Einstellungen. Optional überschreibbar per JSON-Datei ~/.pytlock.json:
 
     {"relays": ["https://api.drand.sh/"],
-     "tsas": [{"name": "FreeTSA", "url": "https://freetsa.org/tsr"}]}
+     "tsas": [{"name": "FreeTSA", "url": "https://freetsa.org/tsr"}],
+     "language": "de"}
+
+"language" ("de" oder "en") schreibt die Oberfläche beim Umschalten selbst;
+die übrigen Einträge bleiben dabei erhalten.
 """
 from __future__ import annotations
 
@@ -25,6 +29,7 @@ class Settings:
     tsas: list[dict] = field(default_factory=lambda: [dict(t) for t in DEFAULT_TSAS])
     post: object = http_post          # austauschbar für Tests
     anchors: list | None = None       # None = gebündelte Anker + certifi
+    language: str | None = None       # "de"/"en"; None = Systemsprache
 
     @classmethod
     def load(cls) -> "Settings":
@@ -36,7 +41,34 @@ class Settings:
                 s.relays = list(data["relays"])
             if data.get("tsas"):
                 s.tsas = [dict(t) for t in data["tsas"]]
+            if isinstance(data.get("language"), str):
+                s.language = data["language"]
         return s
+
+    @staticmethod
+    def saved_language() -> str | None:
+        """Gespeicherte Sprache, ohne dass eine kaputte Datei den Start verhindert."""
+        try:
+            data = json.loads(config_path().read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return None
+        lang = data.get("language") if isinstance(data, dict) else None
+        return lang if isinstance(lang, str) else None
+
+    @staticmethod
+    def save_language(code: str) -> None:
+        """Schreibt nur "language" und lässt alle anderen Einträge unverändert."""
+        p = config_path()
+        try:
+            data = json.loads(p.read_text(encoding="utf-8")) if p.is_file() else {}
+        except ValueError:
+            return   # fremde, kaputte Datei nicht überschreiben
+        if not isinstance(data, dict):
+            return
+        data["language"] = code
+        tmp = p.with_name(p.name + ".tmp")
+        tmp.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        os.replace(tmp, p)
 
     def drand(self) -> DrandClient:
         return DrandClient(self.relays)

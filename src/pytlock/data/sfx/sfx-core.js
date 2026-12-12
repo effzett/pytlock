@@ -13,8 +13,68 @@
 (function (root) {
   'use strict';
 
+  // ---------------------------------------------------------------- Sprache
+  // Fehlermeldungen in Deutsch und Englisch; {0}, {1} werden ersetzt.
+  var MSG = {
+    de: {
+      noLib: 'tlock-js fehlt',
+      badHex: 'Ungültiger Hex-Wert',
+      noZipDir: 'Kein ZIP-Verzeichnis gefunden',
+      noZip64: 'ZIP64-Verzeichnis fehlt',
+      badZip64: 'ZIP64-Verzeichnis defekt',
+      badZipDir: 'ZIP-Verzeichnis defekt',
+      compressed: 'Komprimierter ZIP-Eintrag wird nicht unterstützt: {0}',
+      badEntry: 'ZIP-Eintrag defekt: {0}',
+      incomplete: 'Container unvollständig, es fehlt: {0}',
+      noMeta: 'Keine pytlock-Metadaten',
+      version: 'Formatversion {0} wird nicht unterstützt',
+      chain: 'Unbekanntes drand-Netzwerk (Chain-Hash weicht ab)',
+      noNet: 'Keine Verbindung zum drand-Netz. {0}',
+      hashPayload: 'SHA-256 des Chiffrats weicht von den Metadaten ab',
+      hashPlain: 'SHA-256 des Klartexts weicht ab',
+      commit: 'Commitment passt nicht zum Klartext',
+      size: 'Größe des Klartexts weicht ab',
+      fallbackName: 'entschluesselt.bin'
+    },
+    en: {
+      noLib: 'tlock-js missing',
+      badHex: 'Invalid hex value',
+      noZipDir: 'No ZIP directory found',
+      noZip64: 'ZIP64 directory missing',
+      badZip64: 'ZIP64 directory damaged',
+      badZipDir: 'ZIP directory damaged',
+      compressed: 'Compressed ZIP entry not supported: {0}',
+      badEntry: 'ZIP entry damaged: {0}',
+      incomplete: 'Container incomplete, missing: {0}',
+      noMeta: 'No pytlock metadata',
+      version: 'Format version {0} is not supported',
+      chain: 'Unknown drand network (chain hash differs)',
+      noNet: 'No connection to the drand network. {0}',
+      hashPayload: 'SHA-256 of the ciphertext differs from the metadata',
+      hashPlain: 'SHA-256 of the plaintext differs',
+      commit: 'Commitment does not match the plaintext',
+      size: 'Plaintext size differs',
+      fallbackName: 'decrypted.bin'
+    }
+  };
+  var lang = 'de';
+
+  // 'de', wenn die bevorzugte Browsersprache Deutsch ist, sonst 'en'.
+  function detectLang(nav) {
+    var list = (nav && (nav.languages && nav.languages.length ? nav.languages : [nav.language])) || [];
+    var first = String(list[0] || '').toLowerCase();
+    return first.indexOf('de') === 0 ? 'de' : 'en';
+  }
+  function setLang(l) { lang = MSG[l] ? l : 'en'; return lang; }
+  function getLang() { return lang; }
+  function t(key) {
+    var s = (MSG[lang] && MSG[lang][key]) || MSG.en[key] || key;
+    for (var i = 1; i < arguments.length; i++) s = s.replace('{' + (i - 1) + '}', arguments[i]);
+    return s;
+  }
+
   function lib() {
-    if (!root.tlockjs) throw new Error('tlock-js fehlt');
+    if (!root.tlockjs) throw new Error(t('noLib'));
     return root.tlockjs;
   }
 
@@ -45,7 +105,7 @@
   }
 
   function hexToBytes(h) {
-    if (!/^([0-9a-fA-F]{2})*$/.test(h)) throw new Error('Ungültiger Hex-Wert');
+    if (!/^([0-9a-fA-F]{2})*$/.test(h)) throw new Error(t('badHex'));
     var out = new Uint8Array(h.length / 2);
     for (var i = 0; i < out.length; i++) out[i] = parseInt(h.substr(2 * i, 2), 16);
     return out;
@@ -75,15 +135,15 @@
     for (var i = u8.length - 22; i >= Math.max(0, u8.length - 22 - 65535); i--) {
       if (u32(i) === 0x06054b50) { eocd = i; break; }
     }
-    if (eocd < 0) throw new Error('Kein ZIP-Verzeichnis gefunden');
+    if (eocd < 0) throw new Error(t('noZipDir'));
     var count = u16(eocd + 10);
     var cdSize = u32(eocd + 12);
     var cdOff = u32(eocd + 16);
     if (count === 0xffff || cdOff === 0xffffffff || cdSize === 0xffffffff) {
       var loc = eocd - 20;
-      if (loc < 0 || u32(loc) !== 0x07064b50) throw new Error('ZIP64-Verzeichnis fehlt');
+      if (loc < 0 || u32(loc) !== 0x07064b50) throw new Error(t('noZip64'));
       var z64 = u64(loc + 8);
-      if (u32(z64) !== 0x06064b50) throw new Error('ZIP64-Verzeichnis defekt');
+      if (u32(z64) !== 0x06064b50) throw new Error(t('badZip64'));
       count = u64(z64 + 32);
       cdOff = u64(z64 + 48);
     }
@@ -91,7 +151,7 @@
     var entries = {};
     var p = cdOff;
     for (var n = 0; n < count; n++) {
-      if (u32(p) !== 0x02014b50) throw new Error('ZIP-Verzeichnis defekt');
+      if (u32(p) !== 0x02014b50) throw new Error(t('badZipDir'));
       var method = u16(p + 10);
       var csize = u32(p + 20);
       var usize = u32(p + 24);
@@ -111,8 +171,8 @@
         }
         e += 4 + len;
       }
-      if (method !== 0) throw new Error('Komprimierter ZIP-Eintrag wird nicht unterstützt: ' + name);
-      if (u32(lho) !== 0x04034b50) throw new Error('ZIP-Eintrag defekt: ' + name);
+      if (method !== 0) throw new Error(t('compressed', name));
+      if (u32(lho) !== 0x04034b50) throw new Error(t('badEntry', name));
       var start = lho + 30 + u16(lho + 26) + u16(lho + 28);
       entries[name] = u8.subarray(start, start + csize);
       p += 46 + nameLen + extraLen + commentLen;
@@ -125,13 +185,13 @@
   function openContainer(u8, pins) {
     var entries = readZip(u8);
     ['pytlock.json', 'payload.age', 'secret.age'].forEach(function (k) {
-      if (!entries[k]) throw new Error('Container unvollständig, es fehlt: ' + k);
+      if (!entries[k]) throw new Error(t('incomplete', k));
     });
     var meta = JSON.parse(utf8(entries['pytlock.json']));
-    if (meta.format !== 'pytlock') throw new Error('Keine pytlock-Metadaten');
-    if (meta.version !== 1) throw new Error('Formatversion ' + meta.version + ' wird nicht unterstützt');
+    if (meta.format !== 'pytlock') throw new Error(t('noMeta'));
+    if (meta.version !== 1) throw new Error(t('version', meta.version));
     if (meta.drand.chain_hash !== pins.chainHash) {
-      throw new Error('Unbekanntes drand-Netzwerk (Chain-Hash weicht ab)');
+      throw new Error(t('chain'));
     }
     var payloadOk = sha256hex(entries['payload.age']) === meta.payload.sha256;
     return { entries: entries, meta: meta, payloadOk: payloadOk };
@@ -157,7 +217,7 @@
     var errors = [];
     function next() {
       if (!relays.length) {
-        return Promise.reject(new Error('Keine Verbindung zum drand-Netz. ' + errors.join(' | ')));
+        return Promise.reject(new Error(t('noNet', errors.join(' | '))));
       }
       var relay = relays.shift();
       var c = makeClient(relay, pins);
@@ -193,13 +253,13 @@
       .then(function (pt) {
         plain = new Uint8Array(pt.buffer, pt.byteOffset, pt.byteLength);
         phase('verify');
-        if (!opened.payloadOk) throw new Error('SHA-256 des Chiffrats weicht von den Metadaten ab');
-        if (sha256hex(plain) !== secret.sha256) throw new Error('SHA-256 des Klartexts weicht ab');
+        if (!opened.payloadOk) throw new Error(t('hashPayload'));
+        if (sha256hex(plain) !== secret.sha256) throw new Error(t('hashPlain'));
         if (sha256hex(hexToBytes(secret.salt), plain) !== meta.commitment.sha256) {
-          throw new Error('Commitment passt nicht zum Klartext');
+          throw new Error(t('commit'));
         }
         if (typeof secret.size === 'number' && secret.size !== plain.length) {
-          throw new Error('Größe des Klartexts weicht ab');
+          throw new Error(t('size'));
         }
         return { filename: safeFilename(secret.filename), bytes: plain, sha256: secret.sha256 };
       });
@@ -208,7 +268,7 @@
   function safeFilename(name) {
     name = String(name || '').replace(/\\/g, '/').split('/').pop();
     name = name.replace(/[\x00-\x1f<>:"|?*]/g, '_').replace(/^[ .]+|[ .]+$/g, '');
-    return name || 'entschluesselt.bin';
+    return name || t('fallbackName');
   }
 
   function isTooEarly(err) {
@@ -219,6 +279,7 @@
   root.pytlockSfx = {
     b64ToBytes: b64ToBytes, readZip: readZip, openContainer: openContainer,
     makeClient: makeClient, connect: connect, status: status, decrypt: decrypt,
-    safeFilename: safeFilename, isTooEarly: isTooEarly, sha256hex: sha256hex, hex: hex
+    safeFilename: safeFilename, isTooEarly: isTooEarly, sha256hex: sha256hex, hex: hex,
+    detectLang: detectLang, setLang: setLang, getLang: getLang, t: t
   };
 })(typeof window !== 'undefined' ? window : globalThis);

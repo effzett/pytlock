@@ -34,6 +34,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable
 
+from . import strings as S
+
 CHUNK = 1024 * 1024
 ARCHIVE_SUFFIX = ".zip"
 KIND_FILE = "file"
@@ -128,15 +130,15 @@ def sanitize_component(name: str, target: str) -> str:
 def portability_issue(name: str) -> str | None:
     """Grund, warum ein Name nicht auf allen Systemen unverändert ankommt."""
     if any(ord(ch) < 32 or ch == "\x7f" for ch in name):
-        return "Steuerzeichen im Namen"
+        return S.P_CONTROL
     if any(ch in WIN_BAD_CHARS for ch in name):
-        return "unter Windows unzulässiges Zeichen (< > : \" \\ | ? *)"
+        return S.P_WIN_CHARS
     if name != name.rstrip(" ."):
-        return "Punkt oder Leerzeichen am Ende (unter Windows unzulässig)"
+        return S.P_TRAILING
     if name.split(".")[0].rstrip(" ").upper() in WIN_RESERVED:
-        return "unter Windows reservierter Name"
+        return S.P_RESERVED
     if len(name.encode("utf-8")) > MAX_COMPONENT:
-        return "Name länger als 255 Bytes"
+        return S.P_TOO_LONG
     return None
 
 
@@ -208,12 +210,12 @@ def scan(root: Path, exclude: list[Path] | tuple[Path, ...] = ()) -> PackPlan:
     damit kein unvollständiges Archiv entsteht."""
     root = Path(root)
     if not root.is_dir():
-        raise FolderError(f"Kein Ordner: {root}")
-    top, bad = _arc_component(Path(os.path.abspath(root)).name or "Ordner")
-    top = top or "Ordner"
+        raise FolderError(S.F_NOT_DIR.format(path=root))
+    top, bad = _arc_component(Path(os.path.abspath(root)).name or S.DEFAULT_FOLDER_NAME)
+    top = top or S.DEFAULT_FOLDER_NAME
     plan = PackPlan(root=root, top=top)
     if bad:
-        plan.warnings.append(f"{top}: Name nicht als UTF-8 lesbar, Zeichen ersetzt")
+        plan.warnings.append(S.P_BAD_UTF8.format(path=top))
     excl = [os.path.normcase(os.path.abspath(str(p))) for p in exclude]
 
     def excluded(p: str) -> bool:
@@ -221,8 +223,8 @@ def scan(root: Path, exclude: list[Path] | tuple[Path, ...] = ()) -> PackPlan:
         return any(n == e or n.startswith(e) for e in excl)
 
     def fail(exc: OSError) -> None:
-        raise FolderError(f"Ordner nicht lesbar: {_plain(str(exc.filename or ''))}: "
-                          f"{exc.strerror or exc}") from exc
+        raise FolderError(S.F_DIR_UNREADABLE.format(path=_plain(str(exc.filename or "")),
+                                                    detail=exc.strerror or exc)) from exc
 
     plan.entries.append(Entry(top + "/", _fs(root), 0, True))
     seen: dict[str, dict[str, str]] = {}   # Elternpfad -> casefold -> Name
@@ -243,7 +245,7 @@ def scan(root: Path, exclude: list[Path] | tuple[Path, ...] = ()) -> PackPlan:
                 plan.ignored.append(disp + "/")
                 continue
             if os.path.islink(full) or (hasattr(os.path, "isjunction") and os.path.isjunction(full)):
-                plan.skipped.append(f"{disp}/: Verknüpfung (Symlink/Junction) nicht aufgenommen")
+                plan.skipped.append(S.F_SKIP_LINKDIR.format(path=disp))
                 continue
             if excluded(full):
                 continue
@@ -263,12 +265,12 @@ def scan(root: Path, exclude: list[Path] | tuple[Path, ...] = ()) -> PackPlan:
             try:
                 st = os.lstat(full)
             except OSError as exc:
-                raise FolderError(f"Datei nicht lesbar: {disp}: {exc.strerror or exc}") from exc
+                raise FolderError(S.F_FILE_UNREADABLE.format(path=disp, detail=exc.strerror or exc)) from exc
             if stat.S_ISLNK(st.st_mode):
-                plan.skipped.append(f"{disp}: Verknüpfung (Symlink) nicht aufgenommen")
+                plan.skipped.append(S.F_SKIP_LINK.format(path=disp))
                 continue
             if not stat.S_ISREG(st.st_mode):
-                plan.skipped.append(f"{disp}: keine normale Datei, nicht aufgenommen")
+                plan.skipped.append(S.F_SKIP_SPECIAL.format(path=disp))
                 continue
             arc, bad = _arc_component(f)
             _note_name(plan, siblings, arc_parent, arc, bad, disp)
@@ -279,20 +281,18 @@ def scan(root: Path, exclude: list[Path] | tuple[Path, ...] = ()) -> PackPlan:
 def _note_name(plan: PackPlan, siblings: dict[str, str], arc_parent: str, arc: str,
                bad: bool, disp: str) -> None:
     if bad:
-        plan.warnings.append(f"{disp}: Name nicht als UTF-8 lesbar, Zeichen ersetzt")
+        plan.warnings.append(S.P_BAD_UTF8.format(path=disp))
     issue = portability_issue(arc)
     if issue:
-        plan.warnings.append(f"{disp}: {issue}")
+        plan.warnings.append(S.P_ISSUE.format(path=disp, issue=issue))
     k = arc.casefold()
     if k in siblings:
-        plan.warnings.append(
-            f"{disp}: unterscheidet sich von „{siblings[k]}“ nur in Groß-/Kleinschreibung "
-            "oder Unicode-Form (wird unter Windows/macOS umbenannt)")
+        plan.warnings.append(S.P_CASE.format(path=disp, other=siblings[k]))
     else:
         siblings[k] = arc
     full = f"{arc_parent}/{arc}"
     if len(full) > LONG_PATH_WARN:
-        plan.warnings.append(f"{disp}: sehr langer Pfad ({len(full)} Zeichen)")
+        plan.warnings.append(S.P_LONG_PATH.format(path=disp, n=len(full)))
 
 
 def _zipinfo(e: Entry, mtime: float, mode: int) -> zipfile.ZipInfo:
@@ -328,7 +328,7 @@ def write_zip(plan: PackPlan, out, *, progress: Callable[[int], None] | None = N
             try:
                 st = os.stat(e.path)
             except OSError as exc:
-                raise FolderError(f"Nicht lesbar: {_plain(e.path)}: {exc.strerror or exc}") from exc
+                raise FolderError(S.F_UNREADABLE.format(path=_plain(e.path), detail=exc.strerror or exc)) from exc
             zi = _zipinfo(e, st.st_mtime, st.st_mode)
             if e.is_dir:
                 zf.writestr(zi, b"")
@@ -344,7 +344,7 @@ def write_zip(plan: PackPlan, out, *, progress: Callable[[int], None] | None = N
                             from .tle import Cancelled
                             raise Cancelled()
             except OSError as exc:
-                raise FolderError(f"Nicht lesbar: {_plain(e.path)}: {exc.strerror or exc}") from exc
+                raise FolderError(S.F_UNREADABLE.format(path=_plain(e.path), detail=exc.strerror or exc)) from exc
     return done
 
 
@@ -517,7 +517,7 @@ def _unique_name(name: str, taken: set[str], parent: str, target: str) -> str:
         cand = _truncate(f"{stem} ({i}){suffix}", target)
         if free(cand):
             return cand
-    raise FolderError(f"Kein freier Name für {name}")
+    raise FolderError(S.F_NO_FREE_NAME.format(name=name))
 
 
 class _Mapper:
@@ -539,7 +539,7 @@ class _Mapper:
         rel = f"{rel_parent}/{name}" if rel_parent else name
         orig = f"{raw_parent}/{raw}" if raw_parent else raw
         if name != nfc(raw):
-            self.renamed.append(f"{orig} → {rel}")
+            self.renamed.append(S.F_RENAMED.format(old=orig, new=rel))
         return os.path.join(fs_parent, name), rel, orig
 
     def dir(self, comps: list[str]) -> tuple[str, str, str]:
@@ -584,15 +584,14 @@ def extract(zip_path: Path, out_dir: Path, name: str, *, target: str | None = No
         except OSError:
             free = None
         if free is not None and total > free:
-            raise FolderError(
-                f"Zu wenig Speicherplatz im Zielordner: benötigt {total / 1048576:.1f} MB, "
-                f"frei {free / 1048576:.1f} MB")
+            raise FolderError(S.F_NO_SPACE.format(need=total / 1048576, free=free / 1048576))
 
         split = [(_split(i.filename), i) for i in infos]
         firsts = {s[0] for s, _ in split if s}
         strip_top = len(firsts) == 1 and all(s for s, _ in split if s is not None)
 
-        top_name = sanitize_component(name or (firsts.pop() if firsts else "Ordner"), target)
+        top_name = sanitize_component(name or (firsts.pop() if firsts else S.DEFAULT_FOLDER_NAME),
+                                      target)
         final = _free_dir(out_dir, top_name, target)
         stage = _free_dir(out_dir, final.name + ".part", target)
         os.mkdir(_fs(stage))
@@ -605,24 +604,24 @@ def extract(zip_path: Path, out_dir: Path, name: str, *, target: str | None = No
                 if cancel is not None and cancel.is_set():
                     raise Cancelled()
                 if comps is None:
-                    res.skipped.append(f"{info.filename}: Pfad zeigt aus dem Ziel heraus")
+                    res.skipped.append(S.F_OUTSIDE.format(path=info.filename))
                     continue
                 if strip_top:
                     comps = comps[1:]
                 if _is_symlink_entry(info):
-                    res.skipped.append(f"{info.filename}: Verknüpfung (Symlink) nicht angelegt")
+                    res.skipped.append(S.F_LINK_NOT_CREATED.format(path=info.filename))
                     continue
                 if info.is_dir():
                     if comps:
                         m.dir(comps)
                     continue
                 if not comps:
-                    res.skipped.append(f"{info.filename}: leerer Name")
+                    res.skipped.append(S.F_EMPTY_NAME.format(path=info.filename))
                     continue
                 parent = m.dir(comps[:-1])
                 fs, _, _ = m.child(parent, comps[-1])
                 if not _inside(stage_fs, fs):
-                    res.skipped.append(f"{info.filename}: Pfad zeigt aus dem Ziel heraus")
+                    res.skipped.append(S.F_OUTSIDE.format(path=info.filename))
                     continue
                 with zf.open(info) as fin, open(fs, "xb") as fout:
                     while block := fin.read(CHUNK):

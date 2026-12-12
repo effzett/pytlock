@@ -86,7 +86,7 @@ def cmd_info(a, st: Settings) -> int:
     info = core.inspect(Path(a.file))
     print(format_info(info))
     for e in info.stamp_errors:
-        print("Warnung:", e)
+        print(S.CLI_WARNING, e)
     return 0
 
 
@@ -115,21 +115,37 @@ def cmd_decrypt(a, st: Settings) -> int:
     return 0
 
 
+def _preselect_language(argv: list[str]) -> None:
+    """Sprache vor dem Aufbau der Hilfe festlegen: --lang, PYTLOCK_LANG,
+    Einstellung, Systemsprache."""
+    lang = None
+    for i, a in enumerate(argv):
+        if a == "--lang" and i + 1 < len(argv):
+            lang = argv[i + 1]
+        elif a.startswith("--lang="):
+            lang = a.split("=", 1)[1]
+    S.set_language(S.normalize(lang) or S.detect_language(Settings.saved_language()))
+
+
 def main(argv: list[str] | None = None) -> int:
+    argv = sys.argv[1:] if argv is None else list(argv)
+    _preselect_language(argv)
     p = argparse.ArgumentParser(prog="pytlock", description=S.APP_TITLE)
+    p.add_argument("--lang", choices=sorted(S.LANGUAGES), help=S.CLI_LANG)
+    common = argparse.ArgumentParser(add_help=False)
+    common.add_argument("--lang", choices=sorted(S.LANGUAGES), help=S.CLI_LANG,
+                        default=argparse.SUPPRESS)
     p.add_argument("--version", action="version", version=f"pytlock {__version__}")
     sub = p.add_subparsers(dest="cmd", required=True)
-    e = sub.add_parser("encrypt", help="Datei oder Ordner zeitgesperrt verschlüsseln")
-    e.add_argument("file", help="Datei oder Ordner")
-    e.add_argument("--at", required=True,
-                   help="Zielzeit: ISO-8601 (z. B. 2027-01-01T12:00) oder Dauer (30m, 12h, 7d)")
+    e = sub.add_parser("encrypt", help=S.CLI_ENCRYPT, parents=[common])
+    e.add_argument("file", help=S.CLI_FILE_OR_DIR)
+    e.add_argument("--at", required=True, help=S.CLI_AT)
     e.add_argument("-o", "--output")
-    e.add_argument("--html", action="store_true",
-                   help="selbstentschlüsselnde HTML-Datei erzeugen (im Browser zu öffnen)")
-    d = sub.add_parser("decrypt", help="pytlock-Datei (.pytlock oder .tlock.html) entschlüsseln")
+    e.add_argument("--html", action="store_true", help=S.CLI_HTML)
+    d = sub.add_parser("decrypt", help=S.CLI_DECRYPT, parents=[common])
     d.add_argument("file")
-    d.add_argument("-d", "--dir", help="Zielordner (Standard: neben der Eingabe)")
-    i = sub.add_parser("info", help="Metadaten und Zeitstempel anzeigen")
+    d.add_argument("-d", "--dir", help=S.CLI_DIR)
+    i = sub.add_parser("info", help=S.CLI_INFO, parents=[common])
     i.add_argument("file")
     a = p.parse_args(argv)
     st = Settings.load()

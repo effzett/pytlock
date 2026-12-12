@@ -1,0 +1,151 @@
+# pytlock
+
+*Deutsche Fassung: [README.md](README.md)*
+
+Time lock for files: pytlock encrypts a file or a whole folder so that it can
+only be decrypted again from a chosen point in time. The time of submission is
+proven with RFC 3161 timestamps.
+
+- **Time lock without a local key:** [drand/tlock](https://github.com/drand/tlock)
+  via the quicknet network of the League of Entropy. The decryption key does not
+  exist anywhere before the target time. The system clock plays no role.
+- **Open format:** the `.pytlock` file is a ZIP. Its content can also be
+  decrypted without pytlock using `tle`, and the timestamps can be verified with
+  `openssl ts -verify` ([docs/FORMAT.md](docs/FORMAT.md), in German).
+- **Folders:** a folder is encrypted together with all subfolders as a single
+  container. On decryption it is recreated; names that are not allowed on the
+  system at hand (e.g. `:` or `CON` on Windows) are adjusted and listed.
+  Encrypting on a Mac and decrypting on Windows (or vice versa) works. Decrypting
+  briefly needs twice the space (first the ZIP, then the unpacked folder).
+- **German and English:** user interface, command line, error messages and the
+  self-decrypting page. pytlock starts in the system language (German, otherwise
+  English); switch via the menu “Sprache / Language”, on the command line with
+  `--lang de|en`. The self-decrypting page follows the recipient's browser
+  language.
+- **Proof of submission:** FreeTSA, with DigiCert as fallback. Both the
+  ciphertext and a salted plaintext commitment are timestamped.
+- **Self-decrypting (optional):** the format “Self-decrypting file
+  (.tlock.html)” (CLI: `--html`) produces a `.tlock.html` file instead of the
+  `.pytlock` file. The recipient opens it in any browser and decrypts it from the
+  target time on without pytlock. Up to 20 MB, because the browser keeps the
+  whole file in memory; `.pytlock` files have no limit.
+
+Background, design decisions and threat model: [docs/DESIGN.md](docs/DESIGN.md)
+(in German).
+
+## Installation (release)
+
+From [Releases](../../releases):
+
+- `pytlock-windows-x64-setup.exe` – Windows 10/11, installer (no admin rights
+  needed, Start menu entry, uninstall via “Apps”)
+- `pytlock-windows-x64-portable.zip` – Windows 10/11, no installation
+- `pytlock-macos-arm64.dmg` – macOS on Apple Silicon
+- `pytlock_<version>_amd64.deb` – Debian 12/13, Ubuntu 22.04/24.04 (x86_64):
+  `sudo apt install ./pytlock_<version>_amd64.deb`
+
+The programs are **not signed**.
+- macOS: macOS 27 does not start non-notarized apps downloaded with a browser
+  (provenance attribute `com.apple.provenance`). Download with curl instead, see
+  [packaging/LIESMICH-macOS.txt](packaging/LIESMICH-macOS.txt).
+- Windows: SmartScreen shows a warning. Continue via “More info” → “Run anyway”.
+
+Encrypting and decrypting need an internet connection.
+
+## Usage
+
+Graphical interface: start pytlock, drop a file or folder into the window,
+choose the release time and click “Encrypt with time lock”. To decrypt, drop
+the `.pytlock` file into the “Decrypt” tab. Before the target time pytlock shows
+the remaining time; afterwards it restores the file or folder.
+
+Command line:
+
+```sh
+pytlock encrypt letter.txt --at 2027-01-01T12:00
+pytlock encrypt solutions/ --at 7d --html     # whole folder, self-decrypting
+pytlock info pytlock-20270101-1100Z.pytlock
+pytlock decrypt pytlock-20270101-1100Z.pytlock
+pytlock --lang en --help
+```
+
+## Development
+
+Python 3.12.
+
+```sh
+python3.12 -m venv .venv
+source .venv/bin/activate
+pip install -e ".[dev]"
+```
+
+Put `tle` (Go reference implementation) into `vendor/tle/`. Neither Go nor
+admin rights are required. Verify the official release v1.2.0 against
+`checksums.txt`:
+
+```sh
+mkdir -p vendor/tle && cd vendor/tle
+B=https://github.com/drand/tlock/releases/download/v1.2.0
+curl -LO $B/checksums.txt -LO $B/tlock_1.2.0_darwin_arm64.tar.gz
+grep darwin_arm64 checksums.txt | shasum -a 256 -c
+tar -xzf tlock_1.2.0_darwin_arm64.tar.gz tle LICENSE-MIT LICENSE-APACHE
+cd ../..
+vendor/tle/tle -m
+```
+
+Alternatively with Go: `GOBIN="$PWD/vendor/tle" go install github.com/drand/tlock/cmd/tle@v1.2.0`
+
+Tests:
+
+```sh
+pytest           # offline, with a fake tle and a test TSA
+pytest -m live   # against the real drand network, real TSAs and the real tle
+```
+
+`tle` is looked up in this order: `PYTLOCK_TLE`, app bundle, `vendor/tle/`,
+`PATH`.
+
+### Texts and translations
+
+All texts live in `src/pytlock/strings_de.py` and `src/pytlock/strings_en.py`
+(same names, same placeholders – `tests/test_i18n.py` checks this). Code uses
+`strings.NAME`; `strings.py` looks the name up in the current language. The
+self-decrypting page has its own dictionaries (`UI` in
+`src/pytlock/data/sfx/template.html`, `MSG` in `sfx-core.js`). To add a language,
+add a catalog, register it in `LANGUAGES`/`_CATALOGS` in `strings.py` and extend
+both JavaScript dictionaries.
+
+## Release
+
+```sh
+git tag v0.4.0 && git push origin v0.4.0
+```
+
+GitHub Actions builds `tle` from source, runs unit and live tests, packages with
+PyInstaller for macOS arm64 (DMG), Windows x64 (Inno Setup installer and
+portable ZIP) and Linux x86_64 (.deb, built on Ubuntu 22.04) and publishes a
+release with `SHA256SUMS.txt`. The tag must match `__version__` in
+`src/pytlock/__init__.py`, otherwise the build stops.
+
+## Settings
+
+Optional in `~/.pytlock.json`:
+
+```json
+{
+  "relays": ["https://api.drand.sh/", "https://drand.cloudflare.com/"],
+  "tsas": [
+    {"name": "FreeTSA", "url": "https://freetsa.org/tsr"},
+    {"name": "DigiCert", "url": "http://timestamp.digicert.com"}
+  ],
+  "language": "en"
+}
+```
+
+The user interface writes `language` (`de` or `en`) itself when you switch; the
+other entries are kept. The environment variable `PYTLOCK_LANG` takes
+precedence; without either, the system language applies.
+
+## License
+
+MIT. Bundled third-party software: [packaging/THIRD_PARTY.txt](packaging/THIRD_PARTY.txt).

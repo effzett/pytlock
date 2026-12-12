@@ -18,6 +18,8 @@ from datetime import datetime, timezone
 
 import certifi
 
+from . import strings as S
+
 
 @dataclass(frozen=True)
 class ChainInfo:
@@ -100,7 +102,7 @@ class DrandClient:
                 return data
             except (urllib.error.URLError, OSError, ValueError) as exc:
                 errors.append(f"{relay}: {exc}")
-        raise DrandError("Kein drand-Relay erreichbar: " + "; ".join(errors))
+        raise DrandError(S.D_NO_RELAY.format(errors="; ".join(errors)))
 
     def verify_chain(self) -> ChainInfo:
         """Holt /info und prüft es gegen die gepinnten Parameter."""
@@ -119,7 +121,7 @@ class DrandClient:
             if got is None and key == "schemeID":
                 got = info.get("scheme")
             if got != want:
-                raise ChainMismatch(f"drand-Info weicht ab bei {key!r}: {got!r} != {want!r}")
+                raise ChainMismatch(S.D_MISMATCH.format(key=repr(key), got=repr(got), want=repr(want)))
         return self.chain
 
     def latest_round(self) -> int:
@@ -127,4 +129,4 @@ class DrandClient:
         try:
             return int(data["round"])
         except (KeyError, TypeError, ValueError) as exc:
-            raise DrandError(f"Unerwartete Antwort von drand: {data!r}") from exc
+            raise DrandError(S.D_UNEXPECTED.format(detail=repr(data))) from exc

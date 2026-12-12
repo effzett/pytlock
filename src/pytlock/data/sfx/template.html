@@ -6,7 +6,7 @@
 <meta name="generator" content="pytlock-sfx">
 <meta name="pytlock-version" content="@@VERSION@@">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; connect-src @@CONNECT@@; base-uri 'none'; form-action 'none'">
-<title>Zeitgesperrte Datei – pytlock</title>
+<title data-i18n="docTitle">Zeitgesperrte Datei – pytlock</title>
 <style>
   :root {
     --navy: #14254A; --navy2: #22385F; --amber: #E8A23A; --amber-d: #B9741A;
@@ -75,48 +75,49 @@
   <header>
     @@ICON@@
     <div>
-      <h1>Zeitgesperrte Datei</h1>
-      <p>Lässt sich erst ab dem unten genannten Zeitpunkt öffnen.</p>
+      <h1 data-i18n="h1">Zeitgesperrte Datei</h1>
+      <p data-i18n="sub">Lässt sich erst ab dem unten genannten Zeitpunkt öffnen.</p>
     </div>
   </header>
-  <noscript>Diese Datei braucht JavaScript. Bitte in einem aktuellen Browser öffnen.</noscript>
+  <noscript>Diese Datei braucht JavaScript. Bitte in einem aktuellen Browser öffnen.<br>
+  This file needs JavaScript. Please open it in an up-to-date browser.</noscript>
   <main>
     <dl>
-      <dt>Freigabe ab</dt><dd id="f-unlock">…</dd>
-      <dt>Eingeliefert</dt><dd id="f-submitted">…</dd>
-      <dt>Größe</dt><dd id="f-size">…</dd>
-      <dt>Container</dt><dd id="f-integrity">…</dd>
+      <dt data-i18n="dtUnlock">Freigabe ab</dt><dd id="f-unlock">…</dd>
+      <dt data-i18n="dtSubmitted">Eingeliefert</dt><dd id="f-submitted">…</dd>
+      <dt data-i18n="dtSize">Größe</dt><dd id="f-size">…</dd>
+      <dt data-i18n="dtContainer">Container</dt><dd id="f-integrity">…</dd>
     </dl>
 
     <div id="status" class="status">
-      <h2 id="s-title"><span class="spinner"></span>Frage das drand-Netz …</h2>
-      <p id="s-text">Der Zeitpunkt wird beim drand-Netz geprüft, nicht an der Uhr dieses Rechners.</p>
+      <h2 id="s-title"><span class="spinner"></span><span data-i18n="asking">Frage das drand-Netz …</span></h2>
+      <p id="s-text" data-i18n="askingText">Der Zeitpunkt wird beim drand-Netz geprüft, nicht an der Uhr dieses Rechners.</p>
     </div>
 
     <div class="actions">
-      <button id="b-decrypt" class="primary" hidden>Entschlüsseln und speichern</button>
-      <button id="b-save" class="primary" hidden>Erneut speichern</button>
-      <button id="b-retry" class="secondary" hidden>Erneut prüfen</button>
-      <button id="b-container" class="secondary">Container (.pytlock) speichern</button>
+      <button id="b-decrypt" class="primary" hidden data-i18n="bDecrypt">Entschlüsseln und speichern</button>
+      <button id="b-save" class="primary" hidden data-i18n="bSave">Erneut speichern</button>
+      <button id="b-retry" class="secondary" hidden data-i18n="bRetry">Erneut prüfen</button>
+      <button id="b-container" class="secondary" data-i18n="bContainer">Container (.pytlock) speichern</button>
     </div>
 
     <details>
-      <summary>Wie funktioniert das?</summary>
-      <p>Die Datei ist mit <em>Timelock-Encryption</em> über das drand-Netz
+      <summary data-i18n="how">Wie funktioniert das?</summary>
+      <p data-i18n-html="how1">Die Datei ist mit <em>Timelock-Encryption</em> über das drand-Netz
       (League of Entropy, Netz „quicknet“) verschlüsselt. Den Schlüssel bildet
       die Signatur einer bestimmten drand-Runde. Diese Signatur entsteht erst
       zum Freigabezeitpunkt; vorher existiert der Schlüssel nirgends. Eine
       verstellte Uhr hilft deshalb nicht.</p>
-      <p>Die Entschlüsselung läuft vollständig in diesem Browser. Abgefragt
+      <p data-i18n="how2">Die Entschlüsselung läuft vollständig in diesem Browser. Abgefragt
       werden nur die öffentlichen Runden-Signaturen bei drand; die Datei
       selbst verlässt den Rechner nicht.</p>
-      <p>Der Container enthält zusätzlich RFC-3161-Zeitstempel, die die
+      <p data-i18n-html="how3">Der Container enthält zusätzlich RFC-3161-Zeitstempel, die die
       Einlieferungszeit belegen. Vollständig prüfen lassen sie sich mit
       pytlock oder <code>openssl ts -verify</code>; dazu den Container
       speichern.</p>
     </details>
   </main>
-  <footer id="footer">Erstellt mit pytlock @@VERSION@@ · drand quicknet · tlock-js</footer>
+  <footer id="footer"><span data-i18n="madeWith">Erstellt mit</span> pytlock @@VERSION@@ · drand quicknet · tlock-js</footer>
 </div>
 
 <script type="application/json" id="pytlock-pins">@@PINS@@</script>
@@ -133,16 +134,103 @@
   var $ = function (id) { return document.getElementById(id); };
   var opened = null, client = null, result = null, timer = null, remaining = 0;
 
+  // ------------------------------------------------------------ Sprache
+  var UI = {
+    de: {
+      docTitle: 'Zeitgesperrte Datei – pytlock',
+      h1: 'Zeitgesperrte Datei',
+      sub: 'Lässt sich erst ab dem unten genannten Zeitpunkt öffnen.',
+      dtUnlock: 'Freigabe ab', dtSubmitted: 'Eingeliefert', dtSize: 'Größe', dtContainer: 'Container',
+      asking: 'Frage das drand-Netz …',
+      askingText: 'Der Zeitpunkt wird beim drand-Netz geprüft, nicht an der Uhr dieses Rechners.',
+      bDecrypt: 'Entschlüsseln und speichern', bSave: 'Erneut speichern', bRetry: 'Erneut prüfen',
+      bContainer: 'Container (.pytlock) speichern',
+      how: 'Wie funktioniert das?',
+      how1: 'Die Datei ist mit <em>Timelock-Encryption</em> über das drand-Netz (League of Entropy, '
+        + 'Netz „quicknet“) verschlüsselt. Den Schlüssel bildet die Signatur einer bestimmten '
+        + 'drand-Runde. Diese Signatur entsteht erst zum Freigabezeitpunkt; vorher existiert der '
+        + 'Schlüssel nirgends. Eine verstellte Uhr hilft deshalb nicht.',
+      how2: 'Die Entschlüsselung läuft vollständig in diesem Browser. Abgefragt werden nur die '
+        + 'öffentlichen Runden-Signaturen bei drand; die Datei selbst verlässt den Rechner nicht.',
+      how3: 'Der Container enthält zusätzlich RFC-3161-Zeitstempel, die die Einlieferungszeit belegen. '
+        + 'Vollständig prüfen lassen sie sich mit pytlock oder <code>openssl ts -verify</code>; dazu '
+        + 'den Container speichern.',
+      madeWith: 'Erstellt mit',
+      round: 'drand-Runde', stampOf: 'RFC-3161-Zeitstempel', unknown: 'unbekannt', encrypted: 'verschlüsselt',
+      intact: '✓ unverändert', intactNote: '(SHA-256 stimmt mit den Metadaten überein)',
+      damaged: '✗ beschädigt oder verändert',
+      released: 'Freigegeben', releasedText: 'Die Zielrunde ist erreicht. Die Datei kann jetzt entschlüsselt werden.',
+      locked: 'Noch gesperrt',
+      lockedText: 'Restzeit laut drand-Netz (aktuelle Runde {0}, Zielrunde {1}). Die Seite kann offen bleiben; sie prüft beim Ablauf erneut.',
+      noNet: 'Keine Verbindung zum drand-Netz',
+      noNetText: 'Zum Prüfen und Entschlüsseln wird eine Internetverbindung gebraucht. Details: {0}',
+      phSecret: 'Lade Runden-Signatur …', phPayload: 'Entschlüssele …', phVerify: 'Prüfe Ergebnis …',
+      decrypted: 'Entschlüsselt: {0}',
+      decryptedText: '{0} · SHA-256 und Commitment geprüft. Die Datei wurde zum Speichern angeboten.',
+      failed: 'Entschlüsseln fehlgeschlagen', broken: 'Datei beschädigt',
+      day: ' Tag, ', days: ' Tage, ', bytes: ' Bytes', fallbackBase: 'zeitschloss'
+    },
+    en: {
+      docTitle: 'Time-locked file – pytlock',
+      h1: 'Time-locked file',
+      sub: 'Can only be opened from the time shown below.',
+      dtUnlock: 'Unlocks at', dtSubmitted: 'Submitted', dtSize: 'Size', dtContainer: 'Container',
+      asking: 'Asking the drand network …',
+      askingText: 'The time is checked against the drand network, not against this computer\'s clock.',
+      bDecrypt: 'Decrypt and save', bSave: 'Save again', bRetry: 'Check again',
+      bContainer: 'Save container (.pytlock)',
+      how: 'How does this work?',
+      how1: 'The file is encrypted with <em>timelock encryption</em> via the drand network (League of '
+        + 'Entropy, network “quicknet”). The key is the signature of a particular drand round. That '
+        + 'signature only comes into existence at the release time; before then the key exists '
+        + 'nowhere. Changing the clock therefore does not help.',
+      how2: 'Decryption runs entirely in this browser. Only the public round signatures are fetched '
+        + 'from drand; the file itself never leaves this computer.',
+      how3: 'The container also holds RFC 3161 timestamps proving when it was submitted. They can be '
+        + 'fully verified with pytlock or <code>openssl ts -verify</code>; save the container for that.',
+      madeWith: 'Made with',
+      round: 'drand round', stampOf: 'RFC 3161 timestamp', unknown: 'unknown', encrypted: 'encrypted',
+      intact: '✓ unchanged', intactNote: '(SHA-256 matches the metadata)',
+      damaged: '✗ damaged or modified',
+      released: 'Released', releasedText: 'The target round has been reached. The file can be decrypted now.',
+      locked: 'Still locked',
+      lockedText: 'Time remaining according to the drand network (current round {0}, target round {1}). You can leave this page open; it checks again when the time is up.',
+      noNet: 'No connection to the drand network',
+      noNetText: 'Checking and decrypting need an internet connection. Details: {0}',
+      phSecret: 'Fetching round signature …', phPayload: 'Decrypting …', phVerify: 'Checking result …',
+      decrypted: 'Decrypted: {0}',
+      decryptedText: '{0} · SHA-256 and commitment verified. The file has been offered for saving.',
+      failed: 'Decryption failed', broken: 'File damaged',
+      day: ' day, ', days: ' days, ', bytes: ' bytes', fallbackBase: 'timelock'
+    }
+  };
+  var L = S.setLang(S.detectLang(window.navigator));
+  function tr(key) {
+    var s = UI[L][key] || UI.en[key] || key;
+    for (var i = 1; i < arguments.length; i++) s = s.replace('{' + (i - 1) + '}', arguments[i]);
+    return s;
+  }
+  function applyStatic() {
+    document.documentElement.lang = L;
+    var i, els = document.querySelectorAll('[data-i18n]');
+    for (i = 0; i < els.length; i++) els[i].textContent = tr(els[i].getAttribute('data-i18n'));
+    els = document.querySelectorAll('[data-i18n-html]');   // nur eigene, feste Texte
+    for (i = 0; i < els.length; i++) els[i].innerHTML = tr(els[i].getAttribute('data-i18n-html'));
+  }
+  applyStatic();
+  var dateLocale = L === 'de' ? 'de-DE' : (window.navigator.language || 'en-GB');
+
   function fmtDate(iso) {
     var d = new Date(iso);
-    return d.toLocaleString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit',
+    return d.toLocaleString(dateLocale, { weekday: 'short', day: '2-digit', month: '2-digit',
       year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit', timeZoneName: 'short' });
   }
   function fmtSize(n) {
-    if (n < 1024) return n + ' Bytes';
+    if (n < 1024) return n + tr('bytes');
     var u = ['KB', 'MB', 'GB'], i = -1;
     do { n /= 1024; i++; } while (n >= 1024 && i < u.length - 1);
-    return n.toFixed(n < 10 ? 1 : 0).replace('.', ',') + ' ' + u[i];
+    var x = n.toFixed(n < 10 ? 1 : 0);
+    return (L === 'de' ? x.replace('.', ',') : x) + ' ' + u[i];
   }
   function fmtDuration(s) {
     s = Math.max(0, Math.round(s));
@@ -150,7 +238,7 @@
         m = Math.floor(s % 3600 / 60), sec = s % 60;
     var pad = function (x) { return (x < 10 ? '0' : '') + x; };
     var t = pad(h) + ':' + pad(m) + ':' + pad(sec);
-    return d > 0 ? d + (d === 1 ? ' Tag, ' : ' Tage, ') + t : t;
+    return d > 0 ? d + (d === 1 ? tr('day') : tr('days')) + t : t;
   }
   function setStatus(kind, title, text, spinner) {
     var box = $('status');
@@ -177,15 +265,15 @@
 
   function showMeta() {
     var m = opened.meta;
-    $('f-unlock').textContent = fmtDate(m.drand.round_time_utc) + ' (drand-Runde ' + m.drand.round + ')';
+    $('f-unlock').textContent = fmtDate(m.drand.round_time_utc) + ' (' + tr('round') + ' ' + m.drand.round + ')';
     var times = (m.timestamps || []).map(function (t) { return t.gen_time_utc; }).filter(Boolean).sort();
     $('f-submitted').textContent = times.length
-      ? fmtDate(times[0]) + ' (RFC-3161-Zeitstempel, ' + (m.timestamps[0].tsa_name || 'TSA') + ')'
-      : 'unbekannt';
-    $('f-size').textContent = fmtSize(m.payload.size) + ' (verschlüsselt)';
+      ? fmtDate(times[0]) + ' (' + tr('stampOf') + ', ' + (m.timestamps[0].tsa_name || 'TSA') + ')'
+      : tr('unknown');
+    $('f-size').textContent = fmtSize(m.payload.size) + ' (' + tr('encrypted') + ')';
     $('f-integrity').innerHTML = opened.payloadOk
-      ? '<span class="ok">✓ unverändert</span> (SHA-256 stimmt mit den Metadaten überein)'
-      : '<span class="bad">✗ beschädigt oder verändert</span>';
+      ? '<span class="ok">' + tr('intact') + '</span> ' + tr('intactNote')
+      : '<span class="bad">' + tr('damaged') + '</span>';
   }
 
   function tick() {
@@ -196,50 +284,46 @@
 
   function check() {
     show('b-retry', false);
-    setStatus('', 'Frage das drand-Netz …',
-      'Der Zeitpunkt wird beim drand-Netz geprüft, nicht an der Uhr dieses Rechners.', true);
+    setStatus('', tr('asking'), tr('askingText'), true);
     var p = client ? Promise.resolve(client) : S.connect(pins).then(function (c) { client = c; return c; });
     return p.then(function (c) { return S.status(c, opened.meta); }).then(function (st) {
       if (st.ready) {
-        setStatus('ready', 'Freigegeben', 'Die Zielrunde ist erreicht. Die Datei kann jetzt entschlüsselt werden.');
+        setStatus('ready', tr('released'), tr('releasedText'));
         show('b-decrypt', true);
       } else {
         remaining = st.remaining;
         var box = $('status');
         box.className = 'status locked';
-        $('s-title').textContent = 'Noch gesperrt';
+        $('s-title').textContent = tr('locked');
         $('s-text').innerHTML = '';
         var cd = document.createElement('div'); cd.className = 'countdown'; cd.id = 's-cd';
         cd.textContent = fmtDuration(remaining);
         var p2 = document.createElement('p');
-        p2.textContent = 'Restzeit laut drand-Netz (aktuelle Runde ' + st.latest + ', Zielrunde ' + st.target
-          + '). Die Seite kann offen bleiben; sie prüft beim Ablauf erneut.';
+        p2.textContent = tr('lockedText', st.latest, st.target);
         $('s-text').appendChild(cd); $('s-text').appendChild(p2);
         show('b-retry', true);
         if (timer) clearInterval(timer);
         timer = setInterval(tick, 1000);
       }
     }).catch(function (e) {
-      setStatus('error', 'Keine Verbindung zum drand-Netz',
-        'Zum Prüfen und Entschlüsseln wird eine Internetverbindung gebraucht. Details: ' + msg(e));
+      setStatus('error', tr('noNet'), tr('noNetText', msg(e)));
       show('b-retry', true);
     });
   }
 
   function decrypt() {
     show('b-decrypt', false);
-    var phases = { secret: 'Lade Runden-Signatur …', payload: 'Entschlüssele …', verify: 'Prüfe Ergebnis …' };
+    var phases = { secret: tr('phSecret'), payload: tr('phPayload'), verify: tr('phVerify') };
     S.decrypt(client, opened, function (ph) { setStatus('', phases[ph] || '…', '', true); })
       .then(function (r) {
         result = r;
         saveBytes(r.bytes, r.filename);
-        setStatus('ready', 'Entschlüsselt: ' + r.filename,
-          fmtSize(r.bytes.length) + ' · SHA-256 und Commitment geprüft. Die Datei wurde zum Speichern angeboten.');
+        setStatus('ready', tr('decrypted', r.filename), tr('decryptedText', fmtSize(r.bytes.length)));
         show('b-save', true);
       })
       .catch(function (e) {
         if (S.isTooEarly(e)) { check(); return; }
-        setStatus('error', 'Entschlüsseln fehlgeschlagen', msg(e));
+        setStatus('error', tr('failed'), msg(e));
         show('b-retry', true);
       });
   }
@@ -248,7 +332,7 @@
   $('b-save').addEventListener('click', function () { if (result) saveBytes(result.bytes, result.filename); });
   $('b-retry').addEventListener('click', check);
   $('b-container').addEventListener('click', function () {
-    var base = 'zeitschloss';
+    var base = tr('fallbackBase');
     try { base = 'pytlock-' + opened.meta.drand.round_time_utc.replace(/[-:]/g, '').replace('T', '-').slice(0, 13) + 'Z'; } catch (e) {}
     saveBytes(containerBytes(), base + '.pytlock');
   });
@@ -258,7 +342,7 @@
     showMeta();
     check();
   } catch (e) {
-    setStatus('error', 'Datei beschädigt', msg(e));
+    setStatus('error', tr('broken'), msg(e));
     show('b-decrypt', false);
   }
 })();

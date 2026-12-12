@@ -12,7 +12,7 @@ nicht gebraucht.
 | `secret.age`     | tlock-Chiffrat (gleiche Runde) eines JSON-Objekts mit Salt, Originaldateiname, Größe und SHA-256 des Klartexts |
 | `payload.tsr`    | RFC-3161-`TimeStampResp` über `SHA-256(payload.age)` |
 | `commitment.tsr` | RFC-3161-`TimeStampResp` über `SHA-256(salt ‖ Klartext)` |
-| `LIESMICH.txt`   | Kurzanleitung zur externen Prüfung |
+| `LIESMICH.txt`   | Kurzanleitung zur externen Prüfung, ab 0.4.0 auf Deutsch und Englisch |
 
 ## pytlock.json
 

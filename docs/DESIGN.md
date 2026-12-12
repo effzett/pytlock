@@ -166,3 +166,32 @@ unterschiedliche Freigabezeitpunkte verschlüsselt man mehrere Ordner.
   (simuliertes Zielsystem), die Roundtrips zusätzlich echt auf macOS,
   Windows und Linux in der CI-Matrix.
 
+## Zweisprachigkeit Deutsch/Englisch (ab 0.4.0)
+
+- **Eigener Katalog statt Qt Linguist:** Texte erscheinen in der GUI, auf der
+  Kommandozeile (ohne Qt) und als Fehlermeldungen aus `core`, `folder`, `tsa`
+  usw. Qts `tr()`/`.qm`-Weg erreicht nur die Qt-Fenster und bräuchte einen
+  zusätzlichen Build-Schritt. Deshalb `strings_de.py` und `strings_en.py` mit
+  denselben Namen; `strings.py` schlägt bei jedem Zugriff (`S.NAME`) in der
+  aktuellen Sprache nach. `tests/test_i18n.py` prüft gleiche Namen, gleiche
+  Platzhalter und dass im englischen Katalog keine Umlaute stehen.
+- **Qt** liefert nur die Systemsprache (`QLocale.uiLanguages`) und übersetzt
+  seine eigenen Standardtexte über `qtbase_de.qm` aus PySide6.
+- **Sprachwahl:** `PYTLOCK_LANG` vor gespeicherter Einstellung (`language` in
+  `~/.pytlock.json`) vor Systemsprache; Deutsch, wenn das System deutsch ist,
+  sonst Englisch. Ohne Aufruf von `set_language()` gilt Deutsch, damit Tests
+  und Bibliotheksnutzung nicht von der Systemsprache abhängen.
+- **Umschalten in der GUI** baut die Oberfläche neu auf und übernimmt alle
+  Eingaben (Pfade, Zeit, Format, geprüfter Container). Während eines Vorgangs
+  ist es gesperrt. Beim Speichern bleiben die übrigen Einträge der
+  Einstellungsdatei unverändert; eine fremde, kaputte Datei wird nicht
+  überschrieben.
+- **Selbstentschlüsselnde Seite:** eigene Wörterbücher (`UI` in der Seite,
+  `MSG` in `sfx-core.js`), Sprache nach der Browsersprache des Empfängers, nicht
+  nach der des Absenders. `tests/js/run_page.cjs` führt die komplette
+  Seitenlogik mit einer DOM-Attrappe unter Node aus.
+- **LIESMICH.txt im Container** ist immer zweisprachig, weil Absender und
+  Empfänger verschiedene Sprachen sprechen können.
+- **Nicht übersetzt:** die Formatbeschreibung (FORMAT.md, DESIGN.md) und das
+  LaTeX-Handbuch; es gibt eine englische README.
+

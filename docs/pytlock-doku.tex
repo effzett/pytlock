@@ -333,7 +333,15 @@ Browser), erhält ein gewöhnliches ZIP-Archiv.
 Während eines Vorgangs zeigen Fortschrittsbalken und Schritt (z.\,B.
 \enquote{Verschlüssele …}) den Stand; \enquote{Abbrechen} beendet ihn ohne Reste. Die
 Statusleuchte unten im Fenster ist rot, solange etwas läuft, und grün, wenn pytlock
-bereit ist. Beide Schritte brauchen eine Internetverbindung. Ohne Netz meldet das Programm
+bereit ist. Beide Schritte brauchen eine Internetverbindung.
+
+\subsection*{Sprache}
+pytlock gibt es auf Deutsch und Englisch. Es startet in der Sprache des
+Betriebssystems (Deutsch, sonst Englisch); umschalten lässt es sich über das Menü
+\enquote{Sprache / Language}. Die Wahl wird gespeichert, Eingaben bleiben beim
+Umschalten erhalten. Auf der Kommandozeile gilt \texttt{--lang de} bzw.
+\texttt{--lang en}. Die selbstentschlüsselnde Datei richtet sich nach der
+Browsersprache des Empfängers, die Anleitung im Container ist immer zweisprachig. Ohne Netz meldet das Programm
 das verständlich.
 
 \subsection{Selbstentschlüsselnde Datei}
@@ -458,6 +466,19 @@ schafft der Download im Terminal per \texttt{curl}, wie in
 \section{Versionsgeschichte}
 \newcommand{\version}[2]{\par\Needspace{6\baselineskip}\medskip\noindent{\sffamily\bfseries\color{akzent}Version #1}\hfill{\sffamily\small\color{gray}#2}\par\nobreak}
 
+\version{0.4.0}{12.\,12.\,2026}
+  \begin{itemize}[topsep=1pt,itemsep=1pt]
+    \item Neu: Deutsch und Englisch -- Oberfläche, Kommandozeile, Fehlermeldungen
+          und selbstentschlüsselnde Seite. Start in der Systemsprache, Umschalten
+          über das Menü \enquote{Sprache / Language} (wird gespeichert), auf der
+          Kommandozeile \texttt{--lang}. Die selbstentschlüsselnde Seite folgt der
+          Browsersprache des Empfängers.
+    \item Anleitung im Container (\texttt{LIESMICH.txt}) zweisprachig;
+          englische README.
+    \item Qts eigene Standardtexte (Knöpfe, Dialoge) erscheinen auf Deutsch.
+    \item Korrigiert: Das Dateifeld im Reiter \enquote{Entschlüsseln} nannte
+          \enquote{Datei oder Ordner}; dort gehört eine pytlock-Datei hin.
+  \end{itemize}
 \version{0.3.1}{12.\,12.\,2026}
   \begin{itemize}[topsep=1pt,itemsep=1pt]
     \item Behoben: Absturz beim Beenden (macOS meldete \enquote{pytlock wurde

@@ -17,6 +17,8 @@ import threading
 from pathlib import Path
 from typing import BinaryIO, Callable, Iterable
 
+from . import strings as S
+
 CHUNK = 1024 * 1024
 TLE_VERSION = "v1.2.0"
 
@@ -63,11 +65,7 @@ def find_tle() -> list[str]:
     found = shutil.which("tle")
     if found:
         return [found]
-    raise TleNotFound(
-        "Das Programm 'tle' wurde nicht gefunden. Installation: "
-        f"go install github.com/drand/tlock/cmd/tle@{TLE_VERSION} "
-        "oder PYTLOCK_TLE auf den Pfad setzen."
-    )
+    raise TleNotFound(S.L_NOT_FOUND.format(version=TLE_VERSION))
 
 
 ProgressCb = Callable[[int], None]
@@ -108,7 +106,7 @@ class Tle:
             proc = subprocess.Popen(args, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                     stderr=subprocess.PIPE, creationflags=creationflags)
         except OSError as exc:
-            raise TleNotFound(f"tle konnte nicht gestartet werden: {exc}") from exc
+            raise TleNotFound(S.L_START.format(detail=exc)) from exc
 
         writer_error: list[BaseException] = []
         stderr_buf = bytearray()
@@ -171,7 +169,7 @@ class Tle:
             msg = stderr_buf.decode("utf-8", "replace").strip()
             if "too early" in msg.lower():
                 raise TooEarly(msg)
-            raise TleError(f"tle beendet mit Code {proc.returncode}: {msg}")
+            raise TleError(S.L_EXIT.format(code=proc.returncode, msg=msg))
 
     def encrypt_bytes(self, data: bytes, round_no: int, force: bool = False) -> bytes:
         import io

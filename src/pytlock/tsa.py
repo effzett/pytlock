@@ -27,6 +27,8 @@ from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.asymmetric import ec, padding, rsa
 
+from . import strings as S
+
 DEFAULT_TSAS: list[dict] = [
     {"name": "FreeTSA", "url": "https://freetsa.org/tsr"},
     {"name": "DigiCert", "url": "http://timestamp.digicert.com"},
@@ -59,7 +61,7 @@ class TimestampInfo:
 
 def build_request(digest: bytes, nonce: int | None = None) -> tuple[bytes, int]:
     if len(digest) != 32:
-        raise ValueError("SHA-256-Digest erwartet")
+        raise ValueError(S.T_DIGEST)
     if nonce is None:
         nonce = secrets.randbits(63) | 1
     req = tsp.TimeStampReq({
@@ -115,7 +117,7 @@ def request_timestamp(digest: bytes, tsas: list[dict] | None = None,
             except TsaError as exc:
                 errors.append(f"{tsa['name']}: {exc}")
                 break
-    raise TsaError("Keine TSA lieferte einen gültigen Zeitstempel: " + "; ".join(errors))
+    raise TsaError(S.T_NONE_VALID.format(errors="; ".join(errors)))
 
 
 # --------------------------------------------------------------------------
@@ -162,7 +164,7 @@ def _hash_cls(name: str):
     try:
         return _HASHES[name]
     except KeyError as exc:
-        raise TsaVerifyError(f"Nicht unterstützter Hash: {name}") from exc
+        raise TsaVerifyError(S.T_HASH_UNSUPPORTED.format(name=name)) from exc
 
 
 def _digest(name: str, data: bytes) -> bytes:
@@ -188,7 +190,7 @@ def _find_signer(signer_info, certs: list[ax509.Certificate]) -> ax509.Certifica
         else:
             if c.key_identifier == sid.chosen.native:
                 return c
-    raise TsaVerifyError("Signaturzertifikat der TSA nicht im Token enthalten")
+    raise TsaVerifyError(S.T_NO_CERT)
 
 
 def _verify_sig(cert: x509.Certificate, sig_algo: str, hash_name: str,
@@ -204,9 +206,9 @@ def _verify_sig(cert: x509.Certificate, sig_algo: str, hash_name: str,
         elif isinstance(pub, ec.EllipticCurvePublicKey):
             pub.verify(signature, data, ec.ECDSA(h))
         else:
-            raise TsaVerifyError("Nicht unterstützter Schlüsseltyp der TSA")
+            raise TsaVerifyError(S.T_KEYTYPE)
     except InvalidSignature as exc:
-        raise TsaVerifyError("CMS-Signatur ungültig") from exc
+        raise TsaVerifyError(S.T_SIG) from exc
 
 
 def _valid_at(cert: x509.Certificate, when: datetime) -> bool:
@@ -265,7 +267,7 @@ def parse_response(der: bytes) -> tsp.TimeStampResp:
         resp = tsp.TimeStampResp.load(der)
         _ = resp.native["status"]
     except Exception as exc:  # noqa: BLE001
-        raise TsaVerifyError(f"Antwort ist kein RFC-3161-TimeStampResp: {exc}") from exc
+        raise TsaVerifyError(S.T_NOT_TSR.format(detail=exc)) from exc
     return resp
 
 
@@ -276,24 +278,24 @@ def verify_response(der: bytes, digest: bytes, nonce: int | None = None,
     status = resp["status"]["status"].native
     if status not in ("granted", "granted_with_mods"):
         text = resp["status"]["status_string"].native
-        raise TsaVerifyError(f"TSA verweigert: {status} {text or ''}".strip())
+        raise TsaVerifyError(S.T_REFUSED.format(status=status, text=text or "").strip())
     token = resp["time_stamp_token"]
     if token["content_type"].native != "signed_data":
-        raise TsaVerifyError("Token ist kein CMS SignedData")
+        raise TsaVerifyError(S.T_NOT_SIGNED)
     sd = token["content"]
     eci = sd["encap_content_info"]
     if eci["content_type"].native != "tst_info":
-        raise TsaVerifyError("Token enthält kein TSTInfo")
+        raise TsaVerifyError(S.T_NO_TSTINFO)
     tst_bytes = eci["content"].contents
     tst = eci["content"].parsed
 
     mi = tst["message_imprint"]
     if mi["hash_algorithm"]["algorithm"].native != "sha256":
-        raise TsaVerifyError("TSA hat nicht SHA-256 gestempelt")
+        raise TsaVerifyError(S.T_NOT_SHA256)
     if mi["hashed_message"].native != digest:
-        raise TsaVerifyError("Gestempelter Hash passt nicht zu den Daten")
+        raise TsaVerifyError(S.T_IMPRINT)
     if nonce is not None and tst["nonce"].native != nonce:
-        raise TsaVerifyError("Nonce stimmt nicht überein")
+        raise TsaVerifyError(S.T_NONCE)
 
     signer_infos = sd["signer_infos"]
     if len(signer_infos) != 1:
@@ -306,10 +308,10 @@ def verify_response(der: bytes, digest: bytes, nonce: int | None = None,
 
     ct = _attr(signed_attrs, "content_type")
     if ct is None or ct.native != "tst_info":
-        raise TsaVerifyError("content-type-Attribut fehlt oder falsch")
+        raise TsaVerifyError(S.T_CTYPE)
     md = _attr(signed_attrs, "message_digest")
     if md is None or md.native != _digest(hash_name, tst_bytes):
-        raise TsaVerifyError("messageDigest passt nicht zum TSTInfo")
+        raise TsaVerifyError(S.T_MSGDIGEST)
 
     token_certs = [c.chosen for c in (sd["certificates"] or []) if c.name == "certificate"]
     signer_a = _find_signer(si, token_certs)
@@ -323,10 +325,10 @@ def verify_response(der: bytes, digest: bytes, nonce: int | None = None,
         first = sc2["certs"][0]
         alg = first["hash_algorithm"]["algorithm"].native if first["hash_algorithm"] else "sha256"
         if first["cert_hash"].native != _digest(alg, cert_der):
-            raise TsaVerifyError("signingCertificateV2 passt nicht zum TSA-Zertifikat")
+            raise TsaVerifyError(S.T_ESSV2)
     elif sc1 is not None:
         if sc1["certs"][0]["cert_hash"].native != hashlib.sha1(cert_der).digest():
-            raise TsaVerifyError("signingCertificate passt nicht zum TSA-Zertifikat")
+            raise TsaVerifyError(S.T_ESS)
 
     attrs_der = b"\x31" + signed_attrs.dump()[1:]
     sig_algo = si["signature_algorithm"].signature_algo
@@ -340,13 +342,13 @@ def verify_response(der: bytes, digest: bytes, nonce: int | None = None,
     try:
         eku = signer.extensions.get_extension_for_class(x509.ExtendedKeyUsage)
         if x509.oid.ExtendedKeyUsageOID.TIME_STAMPING not in eku.value:
-            raise TsaVerifyError("TSA-Zertifikat hat keine EKU timeStamping")
+            raise TsaVerifyError(S.T_NO_EKU)
         if not eku.critical:
-            warnings.append("EKU timeStamping ist nicht als kritisch markiert")
+            warnings.append(S.T_EKU_CRIT)
     except x509.ExtensionNotFound as exc:
-        raise TsaVerifyError("TSA-Zertifikat hat keine EKU timeStamping") from exc
+        raise TsaVerifyError(S.T_NO_EKU) from exc
     if not _valid_at(signer, gen_time):
-        raise TsaVerifyError("TSA-Zertifikat war zum Stempelzeitpunkt nicht gültig")
+        raise TsaVerifyError(S.T_VALIDITY)
 
     if anchors is None:
         anchors = load_anchors()
@@ -354,8 +356,8 @@ def verify_response(der: bytes, digest: bytes, nonce: int | None = None,
     anchor = _build_chain(signer, pool, anchors, gen_time)
     if anchor is None:
         if require_chain:
-            raise TsaVerifyError("Zertifikatskette der TSA führt zu keinem Vertrauensanker")
-        warnings.append("Zertifikatskette nicht verifiziert")
+            raise TsaVerifyError(S.T_NO_ANCHOR)
+        warnings.append(S.T_CHAIN_UNVERIFIED)
 
     return TimestampInfo(
         gen_time=gen_time,

@@ -1,5 +1,7 @@
 # pytlock
 
+*English version: [README.en.md](README.en.md)*
+
 Zeitschloss für Dateien: pytlock verschlüsselt eine Datei oder einen ganzen
 Ordner so, dass sie erst ab einem gewählten Zeitpunkt wieder entschlüsselt
 werden können. Die Einlieferungszeit
@@ -18,6 +20,11 @@ wird über RFC-3161-Zeitstempel belegt.
   unter Windows (oder umgekehrt) funktioniert. Beim Entschlüsseln wird kurzzeitig
   der doppelte Platz gebraucht (erst das ZIP, dann der ausgepackte Ordner). Details:
   [docs/FORMAT.md](docs/FORMAT.md#ordner-als-inhalt).
+- **Deutsch und Englisch:** Oberfläche, Kommandozeile, Fehlermeldungen und die
+  selbstentschlüsselnde Seite. pytlock startet in der Systemsprache (Deutsch,
+  sonst Englisch); umschalten über das Menü „Sprache / Language“, auf der
+  Kommandozeile mit `--lang de|en`. Die selbstentschlüsselnde Seite richtet
+  sich nach der Browsersprache des Empfängers.
 - **Einlieferungsnachweis:** FreeTSA, ersatzweise DigiCert. Gestempelt werden
   das Chiffrat und ein gesalzenes Klartext-Commitment.
 - **Selbstentschlüsselnd (optional):** Mit dem Format „Selbstentschlüsselnde
@@ -92,6 +99,11 @@ echte drand-Netz, echte TSAs und das echte tle.
 `tle` wird in dieser Reihenfolge gesucht: `PYTLOCK_TLE`, App-Bundle,
 `vendor/tle/`, `PATH`.
 
+Texte: alle Texte stehen in `src/pytlock/strings_de.py` und `strings_en.py`
+(gleiche Namen und Platzhalter, geprüft von `tests/test_i18n.py`). Die
+selbstentschlüsselnde Seite hat eigene Wörterbücher (`UI` in
+`data/sfx/template.html`, `MSG` in `sfx-core.js`).
+
 FreeTSA-Wurzelzertifikat einmalig holen, Fingerabdruck mit freetsa.org
 vergleichen und committen:
 
@@ -124,9 +136,14 @@ Optional in `~/.pytlock.json`:
   "tsas": [
     {"name": "FreeTSA", "url": "https://freetsa.org/tsr"},
     {"name": "DigiCert", "url": "http://timestamp.digicert.com"}
-  ]
+  ],
+  "language": "de"
 }
 ```
+
+`language` (`de` oder `en`) schreibt die Oberfläche beim Umschalten selbst; die
+übrigen Einträge bleiben erhalten. Vorrang hat die Umgebungsvariable
+`PYTLOCK_LANG`, ohne beides gilt die Systemsprache.
 
 ## Lizenz
 

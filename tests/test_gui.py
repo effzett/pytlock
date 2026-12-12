@@ -276,3 +276,101 @@ def test_destroying_window_with_running_worker_does_not_abort(qtbot, fake_tle, t
     release.set()
     assert worker.wait(5000)
     qtbot.waitUntil(lambda: worker not in guiapp._RUNNING, timeout=3000)
+
+
+def test_language_switch_rebuilds_ui_and_keeps_input(qtbot, tmp_path, fake_tle, tsa, monkeypatch):
+    import json
+    from pytlock import strings as S
+    cfg = tmp_path / "cfg.json"
+    cfg.write_text(json.dumps({"relays": ["https://api.drand.sh/"]}), encoding="utf-8")
+    monkeypatch.setenv("PYTLOCK_CONFIG", str(cfg))
+    st = TestSettings(fake_tle, tsa, LATEST)
+    w = MainWindow(st)
+    qtbot.addWidget(w)
+    try:
+        src = tmp_path / "notiz.txt"
+        src.write_text("x")
+        w.enc.src.setText(str(src))
+        when = QDateTime.fromSecsSinceEpoch(int((QUICKNET.round_time(LATEST + 50)).timestamp()))
+        w.enc.when.setDateTime(when)
+        w.enc._suggest_output(force=True)
+        w.enc.sfx.setChecked(True)
+        out = w.enc.out.text()
+        w.tabs.setCurrentIndex(1)
+        assert w.enc.go.text() == "Zeitgesperrt verschlüsseln"
+
+        assert w.change_language("en")
+        assert S.current_language() == "en"
+        assert w.tabs.tabText(0) == "Encrypt" and w.tabs.tabText(1) == "Decrypt"
+        assert w.enc.go.text() == "Encrypt with time lock"
+        assert w.enc.src.text() == str(src)
+        assert w.enc.when.dateTime() == when
+        assert w.enc.sfx.isChecked() and w.enc.out.text() == out
+        assert w.tabs.currentIndex() == 1
+        assert w.status_text.text() == "Ready"
+        assert w.lang_actions["en"].isChecked()
+        assert json.loads(cfg.read_text())["language"] == "en"
+        assert json.loads(cfg.read_text())["relays"] == ["https://api.drand.sh/"]
+
+        assert w.change_language("de")
+        assert w.enc.go.text() == "Zeitgesperrt verschlüsseln"
+    finally:
+        S.set_language("de")
+
+
+def test_language_switch_keeps_inspected_container(qtbot, tmp_path, fake_tle, tsa, monkeypatch):
+    from pytlock import core
+    from pytlock import strings as S
+    monkeypatch.setenv("PYTLOCK_CONFIG", str(tmp_path / "cfg.json"))
+    st = TestSettings(fake_tle, tsa, LATEST)
+    w = MainWindow(st)
+    qtbot.addWidget(w)
+    w.show()
+    try:
+        src = tmp_path / "a.txt"
+        src.write_text("x")
+        dst = tmp_path / "a.pytlock"
+        core.encrypt_file(src, dst, QUICKNET.round_time(LATEST + 50) - timedelta(seconds=1),
+                          drand=st.drand(), tle=fake_tle, post=tsa.post, anchors=tsa.anchors)
+        w.dec.src.setText(str(dst))
+        w.dec._inspect()
+        qtbot.waitUntil(lambda: w.dec.go.isEnabled() and w.dec.worker is None, timeout=10000)
+        assert "Eingeliefert" in w.dec.details.text()
+        w.change_language("en")
+        assert "Submitted" in w.dec.details.text()
+        assert w.dec.go.isEnabled() and not w.dec.busy()      # keine neue Prüfung
+    finally:
+        S.set_language("de")
+
+
+def test_language_switch_blocked_while_running(qtbot, tmp_path, fake_tle, tsa, monkeypatch):
+    import threading
+    from pytlock import strings as S
+    monkeypatch.setenv("PYTLOCK_CONFIG", str(tmp_path / "cfg.json"))
+    w = MainWindow(TestSettings(fake_tle, tsa, LATEST))
+    qtbot.addWidget(w)
+    told = []
+    w.inform = told.append
+    release = threading.Event()
+    w.enc.start(_hanging_job(release), lambda r: None, [w.enc.go])
+    qtbot.waitUntil(lambda: w.enc.busy(), timeout=3000)
+    assert not w.change_language("en")
+    assert S.current_language() == "de" and told and w.lang_actions["de"].isChecked()
+    release.set()
+    qtbot.waitUntil(lambda: w.enc.worker is None, timeout=5000)
+
+
+def test_qt_standard_texts_translated(qtbot, fake_tle, tsa):
+    from PySide6.QtCore import QCoreApplication
+    from pytlock.gui import app as guiapp
+    w = MainWindow(TestSettings(fake_tle, tsa, LATEST))
+    qtbot.addWidget(w)
+    try:
+        guiapp.install_qt_translator("de")
+        assert guiapp._qt_translator is not None
+        assert QCoreApplication.translate("QPlatformTheme", "Cancel") == "Abbrechen"
+        guiapp.install_qt_translator("en")
+        assert guiapp._qt_translator is None
+        assert QCoreApplication.translate("QPlatformTheme", "Cancel") == "Cancel"
+    finally:
+        guiapp.install_qt_translator("en")

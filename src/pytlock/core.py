@@ -32,6 +32,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import BinaryIO, Callable
 
+from . import strings as S
 from . import __version__
 from .drand import ChainInfo, DrandClient, QUICKNET
 from .tle import TLE_VERSION, Cancelled, Tle, TooEarly
@@ -74,7 +75,7 @@ class NotYet(PytlockError):
         self.latest_round = latest_round
         self.unlock_time = unlock_time
         self.remaining_seconds = remaining_seconds
-        super().__init__(f"Noch {remaining_seconds} s bis Runde {target_round}")
+        super().__init__(S.E_NOT_YET.format(seconds=remaining_seconds, round=target_round))
 
 
 def _iso(dt: datetime) -> str:
@@ -105,7 +106,7 @@ def unique_path(path: Path) -> Path:
         cand = path.with_name(f"{stem} ({i}){suffix}")
         if not cand.exists():
             return cand
-    raise PytlockError(f"Kein freier Dateiname für {path}")
+    raise PytlockError(S.E_NO_FREE_NAME.format(path=path))
 
 
 class _ProgressReader:
@@ -220,9 +221,7 @@ def encrypt_file(src: Path, dst: Path, target: datetime, *,
     round_no = chain.round_at(target)
     latest = drand.latest_round()
     if round_no <= latest and not allow_past:
-        raise TargetInPast(
-            f"Der Zielzeitpunkt liegt laut drand in der Vergangenheit "
-            f"(Runde {round_no} ≤ aktuelle Runde {latest}).")
+        raise TargetInPast(S.E_TARGET_PAST.format(round=round_no, latest=latest))
     unlock_time = chain.round_time(round_no)
     tle.network = drand.active_relay or tle.network
     tle.chain_hash = chain.chain_hash
@@ -240,7 +239,7 @@ def encrypt_file(src: Path, dst: Path, target: datetime, *,
         total = src.stat().st_size
         name = src.name
     else:
-        raise PytlockError(f"Nicht gefunden: {src}")
+        raise PytlockError(S.E_NOT_FOUND.format(path=src))
     salt = secrets.token_bytes(32)
     h_plain = hashlib.sha256()
     h_commit = hashlib.sha256(salt)
@@ -345,10 +344,15 @@ def encrypt_file(src: Path, dst: Path, target: datetime, *,
 
 
 def _readme_text(meta: dict) -> str:
+    """Anleitung im Container, immer zweisprachig (Empfänger können eine andere
+    Sprache sprechen als der Absender)."""
     d = meta["drand"]
-    return f"""pytlock-Container (Format {meta['version']})
+    return f"""pytlock-Container (Format {meta['version']}) / pytlock container (format {meta['version']})
 
-Entschlüsselbar ab: {d['round_time_utc']} (drand {d['beacon_id']}, Runde {d['round']})
+Entschlüsselbar ab / Decryptable from: {d['round_time_utc']}
+(drand {d['beacon_id']}, Runde / round {d['round']})
+
+=== Deutsch ===
 
 Prüfung ohne pytlock (nach dem Entpacken dieses ZIP):
 
@@ -365,6 +369,28 @@ Prüfung ohne pytlock (nach dem Entpacken dieses ZIP):
 
 Einlieferungszeit = genTime des Zeitstempels:
      openssl ts -reply -in payload.tsr -text
+
+Ist "kind" in secret.age "folder", ist die entschlüsselte Datei ein ZIP mit dem Ordner.
+
+=== English ===
+
+Verification without pytlock (after unpacking this ZIP):
+
+1. Decrypt the file (from the target round on):
+     tle -d -o file payload.age
+
+2. Verify the timestamp over the ciphertext:
+     openssl ts -verify -in payload.tsr -data payload.age -CAfile <TSA-root-certificate>
+
+3. Verify the timestamp over the plaintext (salt from secret.age):
+     tle -d secret.age            # shows JSON with "salt" (hex)
+     (printf '%s' <salt-hex> | xxd -r -p; cat file) > commit.bin
+     openssl ts -verify -in commitment.tsr -data commit.bin -CAfile <TSA-root-certificate>
+
+Submission time = genTime of the timestamp:
+     openssl ts -reply -in payload.tsr -text
+
+If "kind" in secret.age is "folder", the decrypted file is a ZIP containing the folder.
 """
 
 
@@ -402,12 +428,12 @@ def _open(path: Path) -> zipfile.ZipFile:
     except sfxmod.SfxError as exc:
         raise FormatError(str(exc)) from exc
     except (zipfile.BadZipFile, OSError) as exc:
-        raise FormatError(f"Keine pytlock-Datei: {exc}") from exc
+        raise FormatError(S.E_NOT_CONTAINER.format(detail=exc)) from exc
     names = set(zf.namelist())
     missing = {META, PAYLOAD, SECRET} - names
     if missing:
         zf.close()
-        raise FormatError(f"Container unvollständig, es fehlt: {', '.join(sorted(missing))}")
+        raise FormatError(S.E_INCOMPLETE.format(missing=", ".join(sorted(missing))))
     return zf
 
 
@@ -415,13 +441,13 @@ def read_meta(zf: zipfile.ZipFile) -> dict:
     try:
         meta = json.loads(zf.read(META).decode("utf-8"))
     except ValueError as exc:
-        raise FormatError(f"Metadaten unlesbar: {exc}") from exc
+        raise FormatError(S.E_META_UNREADABLE.format(detail=exc)) from exc
     if meta.get("format") != FORMAT_NAME:
-        raise FormatError("Keine pytlock-Metadaten")
+        raise FormatError(S.E_NO_META)
     if meta.get("version") != FORMAT_VERSION:
-        raise FormatError(f"Formatversion {meta.get('version')} wird nicht unterstützt")
+        raise FormatError(S.E_VERSION.format(version=meta.get("version")))
     if meta["drand"]["chain_hash"] != QUICKNET.chain_hash:
-        raise FormatError("Unbekanntes drand-Netzwerk (Chain-Hash weicht ab)")
+        raise FormatError(S.E_CHAIN)
     return meta
 
 
@@ -499,7 +525,7 @@ def decrypt_file(path: Path, out_dir: Path, *, drand: DrandClient, tle: Tle,
             check_ready(info, drand)
             raise
         except (ValueError, KeyError) as exc:
-            raise IntegrityError(f"secret.age fehlerhaft: {exc}") from exc
+            raise IntegrityError(S.E_SECRET.format(detail=exc)) from exc
 
         original = safe_filename(secret.get("filename", ""))
         is_folder = secret.get("kind") == foldermod.KIND_FOLDER
@@ -532,11 +558,11 @@ def decrypt_file(path: Path, out_dir: Path, *, drand: DrandClient, tle: Tle,
                     cancel=cancel,
                 )
             if h_payload.hexdigest() != info.meta["payload"]["sha256"]:
-                raise IntegrityError("SHA-256 des Chiffrats weicht von den Metadaten ab")
+                raise IntegrityError(S.E_HASH_PAYLOAD)
             if h_plain.hexdigest() != secret.get("sha256"):
-                raise IntegrityError("SHA-256 des Klartexts weicht ab")
+                raise IntegrityError(S.E_HASH_PLAIN)
             if h_commit.hexdigest() != info.meta["commitment"]["sha256"]:
-                raise IntegrityError("Commitment passt nicht zum Klartext")
+                raise IntegrityError(S.E_COMMIT)
             if not is_folder:
                 os.replace(part, target)
         except BaseException:
@@ -571,10 +597,8 @@ def _unpack_folder(part: Path, out_dir: Path, secret: dict, original: str, size:
             os.replace(part, keep)
         except OSError:
             part.unlink(missing_ok=True)
-            raise PytlockError(f"Auspacken fehlgeschlagen: {exc}") from exc
-        raise PytlockError(
-            f"Auspacken fehlgeschlagen: {exc}\n\nDas entschlüsselte Archiv wurde "
-            f"aufbewahrt: {keep}") from exc
+            raise PytlockError(S.E_EXTRACT.format(detail=exc)) from exc
+        raise PytlockError(S.E_EXTRACT_KEPT.format(detail=exc, path=keep)) from exc
     part.unlink(missing_ok=True)
     return DecryptResult(res.path, res.path.name, size, info,
                          kind=foldermod.KIND_FOLDER, extracted=res)

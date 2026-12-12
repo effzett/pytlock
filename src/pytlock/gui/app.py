@@ -10,8 +10,10 @@ from importlib import resources
 from pathlib import Path
 from typing import Callable
 
-from PySide6.QtCore import QDateTime, QObject, Qt, QThread, QTimer, Signal
-from PySide6.QtGui import QIcon, QPixmap
+from PySide6.QtCore import (
+    QDateTime, QLibraryInfo, QLocale, QObject, Qt, QThread, QTimer, QTranslator, Signal,
+)
+from PySide6.QtGui import QAction, QActionGroup, QIcon, QPixmap
 from PySide6.QtWidgets import (
     QApplication, QButtonGroup, QDateTimeEdit, QGridLayout, QGroupBox, QFileDialog, QFormLayout, QHBoxLayout, QLabel,
     QLineEdit, QMainWindow, QPlainTextEdit, QProgressBar, QPushButton,
@@ -93,6 +95,12 @@ class Worker(QThread):
 
 
 PATH_MIN_WIDTH = 460
+
+
+def _decimal(x: float) -> str:
+    """Eine Nachkommastelle, Dezimalzeichen passend zur Sprache."""
+    s = f"{x:.1f}"
+    return s.replace(".", ",") if S.current_language() == "de" else s
 
 
 def _form() -> QFormLayout:
@@ -332,7 +340,7 @@ class EncryptTab(OpPanel):
             self.fmt_pytlock.setChecked(True)
             self.sfx.setEnabled(False)
             self.sfx_info.setText(S.LBL_SFX_TOO_BIG.format(
-                size_mb=f"{size / 1048576:.1f}".replace(".", ","), max_mb=max_mb))
+                size_mb=_decimal(size / 1048576), max_mb=max_mb))
             return
         self.sfx.setEnabled(True)
         self.sfx_info.setText(S.DESC_SFX.format(max_mb=max_mb))
@@ -357,7 +365,7 @@ class EncryptTab(OpPanel):
         src = Path(self.src.text().strip())
         out = Path(self.out.text().strip())
         if not (src.is_file() or src.is_dir()):
-            self.result.setPlainText(S.MSG_ERROR.format(detail=f"Nicht gefunden: {src}"))
+            self.result.setPlainText(S.MSG_ERROR.format(detail=S.E_NOT_FOUND.format(path=src)))
             return
         target = self.target()
         st = self.settings
@@ -393,7 +401,7 @@ class DecryptTab(OpPanel):
         self.timer.timeout.connect(self._tick)
 
         self._inspected: tuple[str, float] | None = None
-        self.src = DropLineEdit(S.DROP_HINT)
+        self.src = DropLineEdit(S.DROP_HINT_CONTAINER)
         # editingFinished kommt auch, wenn das Feld nur den Fokus verliert, etwa
         # beim Beenden. Dann nicht erneut prüfen, sondern nur bei geänderter Datei.
         self.src.editingFinished.connect(lambda: self._inspect(force=False))
@@ -459,13 +467,16 @@ class DecryptTab(OpPanel):
 
         def done(info: core.ContainerInfo):
             self.info = info
-            text = format_info(info)
-            if info.stamp_errors:
-                text += "\n" + "\n".join(info.stamp_errors)
-            self.details.setText(text)
-            self.go.setEnabled(True)
+            self.show_info(info)
 
         self.start(job, done, [self.go])
+
+    def show_info(self, info: core.ContainerInfo) -> None:
+        text = format_info(info)
+        if info.stamp_errors:
+            text += "\n" + "\n".join(info.stamp_errors)
+        self.details.setText(text)
+        self.go.setEnabled(True)
 
     def _run(self):
         if not self.info:
@@ -505,14 +516,9 @@ class DecryptTab(OpPanel):
 class MainWindow(QMainWindow):
     def __init__(self, settings: Settings | None = None):
         super().__init__()
-        settings = settings or Settings.load()
-        self.setWindowTitle(f"{S.APP_TITLE}  v{__version__}  ·  {S.APP_CONTACT}")
-        tabs = QTabWidget()
-        self.enc = EncryptTab(settings)
-        self.dec = DecryptTab(settings)
-        tabs.addTab(self.enc, S.TAB_ENCRYPT)
-        tabs.addTab(self.dec, S.TAB_DECRYPT)
-        self.setCentralWidget(tabs)
+        self.settings = settings or Settings.load()
+        self._build_ui()
+        self._build_language_menu()
         self.resize(960, 600)
         self._closing = False
         self.light = QLabel()
@@ -539,6 +545,89 @@ class MainWindow(QMainWindow):
 
     def panels(self) -> list[OpPanel]:
         return [self.enc, self.dec]
+
+    # --- Sprache -------------------------------------------------------------
+
+    def _build_ui(self) -> None:
+        self.setWindowTitle(f"{S.APP_TITLE}  v{__version__}  ·  {S.APP_CONTACT}")
+        self.tabs = QTabWidget()
+        self.enc = EncryptTab(self.settings)
+        self.dec = DecryptTab(self.settings)
+        self.tabs.addTab(self.enc, S.TAB_ENCRYPT)
+        self.tabs.addTab(self.dec, S.TAB_DECRYPT)
+        self.setCentralWidget(self.tabs)   # löscht eine vorherige Oberfläche
+
+    def _build_language_menu(self) -> None:
+        # Menütitel zweisprachig, damit man ihn in jeder Sprache findet
+        menu = self.menuBar().addMenu(S.MENU_LANGUAGE)
+        self.lang_group = QActionGroup(self)
+        self.lang_actions: dict[str, QAction] = {}
+        for code, name in S.LANGUAGES.items():
+            act = QAction(name, self, checkable=True)
+            act.setChecked(code == S.current_language())
+            act.triggered.connect(lambda _=False, c=code: self.change_language(c))
+            self.lang_group.addAction(act)
+            menu.addAction(act)
+            self.lang_actions[code] = act
+
+    def inform(self, text: str) -> None:
+        QMessageBox.information(self, S.APP_TITLE, text)
+
+    def change_language(self, code: str) -> bool:
+        """Schaltet die Sprache um und baut die Oberfläche neu auf. Eingaben
+        bleiben erhalten. Während eines Vorgangs nicht möglich."""
+        if code == S.current_language():
+            return True
+        if any(p.busy() for p in self.panels()):
+            self.lang_actions[S.current_language()].setChecked(True)
+            self.inform(S.MSG_LANGUAGE_BUSY)
+            return False
+        state = self._save_state()
+        S.set_language(code)
+        install_qt_translator(code)
+        try:
+            Settings.save_language(code)
+        except OSError:
+            pass   # Einstellung nicht schreibbar: gilt dann nur für diese Sitzung
+        self.settings.language = code
+        self._build_ui()
+        self._restore_state(state)
+        self.lang_actions[code].setChecked(True)
+        self.update_status()
+        return True
+
+    def _save_state(self) -> dict:
+        e, d = self.enc, self.dec
+        return {
+            "tab": self.tabs.currentIndex(),
+            "enc_src": e.src.text(), "enc_when": e.when.dateTime(), "enc_out": e.out.text(),
+            "enc_sfx": e.sfx.isChecked(),
+            "dec_src": d.src.text(), "dec_outdir": d.outdir.text(),
+            "dec_info": d.info, "dec_inspected": d._inspected,
+        }
+
+    def _restore_state(self, st: dict) -> None:
+        e, d = self.enc, self.dec
+        for w in (e.src, e.out, d.src, d.outdir):
+            w.blockSignals(True)
+        try:
+            e.src.setText(st["enc_src"])
+            e.when.setDateTime(st["enc_when"])
+            e.out.setText(st["enc_out"])
+            d.src.setText(st["dec_src"])
+            d.outdir.setText(st["dec_outdir"])
+        finally:
+            for w in (e.src, e.out, d.src, d.outdir):
+                w.blockSignals(False)
+        e._update_sfx_state(check_dirs=True)
+        if st["enc_sfx"] and e.sfx.isEnabled():
+            e.sfx.setChecked(True)
+        e.out.setText(st["enc_out"])          # _sfx_toggled kann die Endung ändern
+        if st["dec_info"] is not None:
+            d.info = st["dec_info"]
+            d._inspected = st["dec_inspected"]
+            d.show_info(d.info)
+        self.tabs.setCurrentIndex(st["tab"])
 
     def confirm_quit(self) -> bool:
         return QMessageBox.question(self, S.APP_TITLE, S.ASK_QUIT_RUNNING) == \
@@ -582,11 +671,41 @@ def _app_icon() -> QIcon:
     return QIcon(pix)
 
 
+_qt_translator: QTranslator | None = None
+
+
+def install_qt_translator(code: str) -> None:
+    """Übersetzt Qts eigene Texte (Standardknöpfe, Dateidialoge ohne natives
+    Aussehen). Fehlt die .qm-Datei, bleibt es bei Qts Englisch."""
+    global _qt_translator
+    app = QApplication.instance()
+    if app is None:
+        return
+    if _qt_translator is not None:
+        app.removeTranslator(_qt_translator)
+        _qt_translator = None
+    if code == "en":
+        return
+    tr = QTranslator(app)
+    path = QLibraryInfo.path(QLibraryInfo.LibraryPath.TranslationsPath)
+    if tr.load(f"qtbase_{code}", path):
+        app.installTranslator(tr)
+        _qt_translator = tr
+
+
+def _system_ui_language() -> str:
+    langs = QLocale.system().uiLanguages()
+    return langs[0] if langs else QLocale.system().name()
+
+
 def main() -> int:
     app = QApplication.instance() or QApplication(sys.argv)
     app.setApplicationName("pytlock")
     app.setWindowIcon(_app_icon())
-    w = MainWindow()
+    settings = Settings.load()
+    code = S.set_language(S.detect_language(settings.language, system=_system_ui_language()))
+    install_qt_translator(code)
+    w = MainWindow(settings)
     w.show()
     rc = app.exec()
     # Letzte Sicherung, falls die Anwendung ohne closeEvent endet: keinen

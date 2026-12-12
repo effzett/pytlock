@@ -1,0 +1,250 @@
+"""Deutsche Texte. Jeder Name muss es auch in strings_en.py geben
+(tests/test_i18n.py prüft Namen und Platzhalter)."""
+
+APP_TITLE = "pytlock – Zeitschloss für Dateien"
+APP_CONTACT = "fz@zenmeister.de"
+TAB_ENCRYPT = "Verschlüsseln"
+TAB_DECRYPT = "Entschlüsseln"
+
+LBL_SOURCE = "Datei oder Ordner:"
+LBL_TARGET = "Entschlüsselbar ab:"
+LBL_TARGET_UTC = "entspricht {utc} UTC"
+LBL_OUTPUT = "Ausgabe:"
+LBL_CONTAINER = "pytlock-Datei:"
+LBL_OUTDIR = "Zielordner:"
+DROP_HINT = "Datei oder Ordner hierher ziehen oder auswählen"
+DROP_HINT_CONTAINER = "pytlock-Datei hierher ziehen oder auswählen"
+
+BTN_CHOOSE = "Auswählen …"
+BTN_CHOOSE_FILE = "Datei …"
+BTN_CHOOSE_DIR = "Ordner …"
+BTN_ENCRYPT = "Zeitgesperrt verschlüsseln"
+BTN_DECRYPT = "Entschlüsseln"
+BTN_CHECK = "Prüfen"
+BTN_CANCEL = "Abbrechen"
+
+PH_ENCRYPT = "Verschlüssele …"
+PH_DECRYPT = "Entschlüssele …"
+PH_TIMESTAMP = "Hole Zeitstempel …"
+PH_HASH = "Prüfe Chiffrat …"
+PH_EXTRACT = "Packe aus …"
+PH_CONNECT = "Verbinde mit drand …"
+
+MSG_DONE_ENCRYPT = (
+    "Fertig.\n\nDatei: {output}\nEntschlüsselbar ab: {unlock} (drand-Runde {round})\n"
+    "Einlieferung bestätigt: {submitted} ({tsa})"
+)
+GRP_FORMAT = "Format"
+RB_PYTLOCK = "pytlock-Datei (.pytlock)"
+DESC_PYTLOCK = (
+    "Für Empfänger mit pytlock. Keine Größengrenze; Zeitstempel vollständig prüfbar."
+)
+RB_SFX = "Selbstentschlüsselnde Datei (.tlock.html)"
+DESC_SFX = (
+    "Öffnet sich in jedem Browser – der Empfänger braucht kein pytlock. Höchstens {max_mb} MB, "
+    "weil der Browser die Datei beim Entschlüsseln vollständig im Speicher hält."
+)
+LBL_SFX_TOO_BIG = (
+    "Nicht möglich: Die Datei ist {size_mb} MB groß, erlaubt sind höchstens {max_mb} MB "
+    "(der Browser müsste sie vollständig im Speicher halten). Als pytlock-Datei gibt es "
+    "keine Größengrenze."
+)
+LBL_SFX_TOO_BIG_DIR = (
+    "Nicht möglich: Der Ordner enthält mehr als {max_mb} MB (der Browser müsste alles "
+    "vollständig im Speicher halten). Als pytlock-Datei gibt es keine Größengrenze."
+)
+MSG_DONE_SFX = (
+    "\n\nDie Datei lässt sich ab dem Zielzeitpunkt in jedem Browser öffnen und "
+    "entschlüsseln – auch ohne pytlock."
+)
+FILTER_PYTLOCK = "pytlock (*.pytlock)"
+FILTER_SFX = "Selbstentschlüsselnd (*.tlock.html)"
+FILTER_OPEN = "pytlock (*.pytlock *.tlock.html);;Alle Dateien (*)"
+MSG_DONE_DECRYPT = "Entschlüsselt nach:\n{output}\n\nGröße: {size} Bytes"
+MSG_DONE_DECRYPT_DIR = (
+    "Entschlüsselt nach:\n{output}\n\n{files} Dateien in {dirs} Unterordnern, {size} Bytes"
+)
+MSG_FOLDER_CONTENT = "\nInhalt: Ordner „{name}“ mit {files} Dateien in {dirs} Unterordnern"
+MSG_RENAMED = (
+    "\n\nUmbenannt, weil der Name auf diesem System nicht erlaubt ist oder doppelt "
+    "vorkäme ({n}):\n{items}"
+)
+MSG_SKIPPED = "\n\nNicht übernommen ({n}):\n{items}"
+MSG_IGNORED = "\n\nSystemdateien weggelassen (z. B. .DS_Store, Thumbs.db): {n}"
+MSG_PORTABILITY = (
+    "\n\nHinweis – diese Namen werden beim Entschlüsseln auf einem anderen System "
+    "angepasst ({n}):\n{items}"
+)
+MORE_ITEMS = "… und {n} weitere"
+
+
+def fmt_items(items: list[str], limit: int = 15) -> str:
+    lines = [f"  {x}" for x in items[:limit]]
+    if len(items) > limit:
+        lines.append("  " + MORE_ITEMS.format(n=len(items) - limit))
+    return "\n".join(lines)
+MSG_NOT_YET = (
+    "Noch gesperrt.\n\nEntschlüsselbar ab {unlock}.\n"
+    "Restzeit laut drand-Netz: {remaining}"
+)
+MSG_TARGET_PAST = "Der gewählte Zeitpunkt liegt in der Vergangenheit."
+MSG_NO_NETWORK = (
+    "Keine Verbindung.\n\nZum Verschlüsseln (Zeitstempel, drand) und Entschlüsseln "
+    "wird eine Internetverbindung benötigt.\n\nDetails: {detail}"
+)
+MSG_TSA = (
+    "Zeitstempel konnte nicht eingeholt werden.\n\nDetails: {detail}"
+)
+MSG_NO_TLE = "Das Hilfsprogramm „tle“ fehlt.\n\n{detail}"
+MSG_ERROR = "Fehler:\n\n{detail}"
+ASK_QUIT_RUNNING = (
+    "Es läuft noch ein Vorgang.\n\nAbbrechen und pytlock beenden? Angefangene "
+    "Ausgabedateien werden entfernt, das Original bleibt unverändert."
+)
+MSG_QUIT_WAIT = (
+    "Der Vorgang wird abgebrochen. Er wartet gerade noch (z. B. auf eine Antwort aus dem "
+    "Netz); pytlock schließt sich, sobald er beendet ist."
+)
+STATUS_READY = "Bereit"
+STATUS_BUSY = "Läuft: {phase}"
+MSG_CANCELLED = "Abgebrochen. Es wurde keine Ausgabedatei angelegt."
+MSG_SOURCE_WARNING = (
+    "Hinweis: Das Original (Datei oder Ordner) bleibt unverändert liegen. Wer es vor dem "
+    "Zielzeitpunkt nicht lesen können soll, muss es selbst entfernen – auf SSDs, in APFS-Snapshots "
+    "und Backups ist das nicht zuverlässig möglich."
+)
+
+INFO_TEMPLATE = (
+    "Entschlüsselbar ab: {unlock}  (drand-Runde {round})\n"
+    "Eingeliefert: {submitted}\n"
+    "Zeitstempel: {stamps}\n"
+    "Chiffrat unverändert: {payload_ok}"
+)
+STAMP_OK = "{covers}: {time} ({tsa}, Kette {chain})"
+CHAIN_OK = "geprüft"
+CHAIN_NOK = "nicht geprüft"
+YES = "ja"
+NO = "NEIN"
+UNKNOWN = "–"
+
+
+def fmt_duration(seconds: int) -> str:
+    d, rem = divmod(int(seconds), 86400)
+    h, rem = divmod(rem, 3600)
+    m, s = divmod(rem, 60)
+    parts = []
+    if d:
+        parts.append(f"{d} Tag{'e' if d != 1 else ''}")
+    if h or d:
+        parts.append(f"{h} Std.")
+    if m or h or d:
+        parts.append(f"{m} Min.")
+    parts.append(f"{s} Sek.")
+    return " ".join(parts)
+
+
+# --- Sprache -------------------------------------------------------------------
+MENU_LANGUAGE = "Sprache / Language"
+MSG_LANGUAGE_BUSY = "Die Sprache lässt sich umstellen, sobald der laufende Vorgang beendet ist."
+DEFAULT_FOLDER_NAME = "Ordner"
+
+# --- Kommandozeile -------------------------------------------------------------
+CLI_ENCRYPT = "Datei oder Ordner zeitgesperrt verschlüsseln"
+CLI_FILE_OR_DIR = "Datei oder Ordner"
+CLI_AT = "Zielzeit: ISO-8601 (z. B. 2027-01-01T12:00) oder Dauer (30m, 12h, 7d)"
+CLI_HTML = "selbstentschlüsselnde HTML-Datei erzeugen (im Browser zu öffnen)"
+CLI_DECRYPT = "pytlock-Datei (.pytlock oder .tlock.html) entschlüsseln"
+CLI_DIR = "Zielordner (Standard: neben der Eingabe)"
+CLI_INFO = "Metadaten und Zeitstempel anzeigen"
+CLI_LANG = "Sprache der Ausgaben (de oder en; Standard: Einstellung bzw. Systemsprache)"
+CLI_WARNING = "Warnung:"
+
+# --- Fehlermeldungen: Container ------------------------------------------------
+E_NOT_YET = "Noch {seconds} s bis Runde {round}"
+E_NO_FREE_NAME = "Kein freier Dateiname für {path}"
+E_TARGET_PAST = ("Der Zielzeitpunkt liegt laut drand in der Vergangenheit "
+                 "(Runde {round} ≤ aktuelle Runde {latest}).")
+E_NOT_FOUND = "Nicht gefunden: {path}"
+E_NOT_CONTAINER = "Keine pytlock-Datei: {detail}"
+E_INCOMPLETE = "Container unvollständig, es fehlt: {missing}"
+E_META_UNREADABLE = "Metadaten unlesbar: {detail}"
+E_NO_META = "Keine pytlock-Metadaten"
+E_VERSION = "Formatversion {version} wird nicht unterstützt"
+E_CHAIN = "Unbekanntes drand-Netzwerk (Chain-Hash weicht ab)"
+E_SECRET = "secret.age fehlerhaft: {detail}"
+E_HASH_PAYLOAD = "SHA-256 des Chiffrats weicht von den Metadaten ab"
+E_HASH_PLAIN = "SHA-256 des Klartexts weicht ab"
+E_COMMIT = "Commitment passt nicht zum Klartext"
+E_EXTRACT = "Auspacken fehlgeschlagen: {detail}"
+E_EXTRACT_KEPT = ("Auspacken fehlgeschlagen: {detail}\n\nDas entschlüsselte Archiv wurde "
+                  "aufbewahrt: {path}")
+
+# --- Fehlermeldungen und Hinweise: Ordner ---------------------------------------
+P_CONTROL = "Steuerzeichen im Namen"
+P_WIN_CHARS = 'unter Windows unzulässiges Zeichen (< > : " \\ | ? *)'
+P_TRAILING = "Punkt oder Leerzeichen am Ende (unter Windows unzulässig)"
+P_RESERVED = "unter Windows reservierter Name"
+P_TOO_LONG = "Name länger als 255 Bytes"
+P_ISSUE = "{path}: {issue}"
+P_BAD_UTF8 = "{path}: Name nicht als UTF-8 lesbar, Zeichen ersetzt"
+P_CASE = ("{path}: unterscheidet sich von „{other}“ nur in Groß-/Kleinschreibung "
+          "oder Unicode-Form (wird unter Windows/macOS umbenannt)")
+P_LONG_PATH = "{path}: sehr langer Pfad ({n} Zeichen)"
+F_NOT_DIR = "Kein Ordner: {path}"
+F_DIR_UNREADABLE = "Ordner nicht lesbar: {path}: {detail}"
+F_FILE_UNREADABLE = "Datei nicht lesbar: {path}: {detail}"
+F_UNREADABLE = "Nicht lesbar: {path}: {detail}"
+F_SKIP_LINKDIR = "{path}/: Verknüpfung (Symlink/Junction) nicht aufgenommen"
+F_SKIP_LINK = "{path}: Verknüpfung (Symlink) nicht aufgenommen"
+F_SKIP_SPECIAL = "{path}: keine normale Datei, nicht aufgenommen"
+F_NO_FREE_NAME = "Kein freier Name für {name}"
+F_NO_SPACE = ("Zu wenig Speicherplatz im Zielordner: benötigt {need:.1f} MB, "
+              "frei {free:.1f} MB")
+F_OUTSIDE = "{path}: Pfad zeigt aus dem Ziel heraus"
+F_LINK_NOT_CREATED = "{path}: Verknüpfung (Symlink) nicht angelegt"
+F_EMPTY_NAME = "{path}: leerer Name"
+F_RENAMED = "{old} → {new}"
+
+# --- Fehlermeldungen: Zeitstempel (RFC 3161) -------------------------------------
+T_DIGEST = "SHA-256-Digest erwartet"
+T_NONE_VALID = "Keine TSA lieferte einen gültigen Zeitstempel: {errors}"
+T_HASH_UNSUPPORTED = "Nicht unterstützter Hash: {name}"
+T_NO_CERT = "Signaturzertifikat der TSA nicht im Token enthalten"
+T_KEYTYPE = "Nicht unterstützter Schlüsseltyp der TSA"
+T_SIG = "CMS-Signatur ungültig"
+T_NOT_TSR = "Antwort ist kein RFC-3161-TimeStampResp: {detail}"
+T_REFUSED = "TSA verweigert: {status} {text}"
+T_NOT_SIGNED = "Token ist kein CMS SignedData"
+T_NO_TSTINFO = "Token enthält kein TSTInfo"
+T_NOT_SHA256 = "TSA hat nicht SHA-256 gestempelt"
+T_IMPRINT = "Gestempelter Hash passt nicht zu den Daten"
+T_NONCE = "Nonce stimmt nicht überein"
+T_CTYPE = "content-type-Attribut fehlt oder falsch"
+T_MSGDIGEST = "messageDigest passt nicht zum TSTInfo"
+T_ESSV2 = "signingCertificateV2 passt nicht zum TSA-Zertifikat"
+T_ESS = "signingCertificate passt nicht zum TSA-Zertifikat"
+T_NO_EKU = "TSA-Zertifikat hat keine EKU timeStamping"
+T_EKU_CRIT = "EKU timeStamping ist nicht als kritisch markiert"
+T_VALIDITY = "TSA-Zertifikat war zum Stempelzeitpunkt nicht gültig"
+T_NO_ANCHOR = "Zertifikatskette der TSA führt zu keinem Vertrauensanker"
+T_CHAIN_UNVERIFIED = "Zertifikatskette nicht verifiziert"
+
+# --- Fehlermeldungen: selbstentschlüsselnde Datei, drand, tle --------------------
+X_TOO_BIG = ("Die Datei ist zu groß für eine selbstentschlüsselnde HTML-Datei "
+             "({size_mb:.1f} MB, höchstens {max_mb} MB). Der Browser müsste sie vollständig "
+             "im Speicher halten. Bitte das Format „pytlock-Datei (.pytlock)“ wählen; dafür "
+             "gibt es keine Größengrenze.")
+X_SCRIPT = "{name} enthält '</script' und kann nicht eingebettet werden"
+X_NOT_SFX = "Keine selbstentschlüsselnde pytlock-Datei"
+X_NO_CONTAINER = "Kein eingebetteter Container gefunden"
+X_INCOMPLETE = "Eingebetteter Container unvollständig"
+X_EMPTY = "Eingebetteter Container ist leer"
+D_NO_RELAY = "Kein drand-Relay erreichbar: {errors}"
+D_MISMATCH = "drand-Info weicht ab bei {key}: {got} != {want}"
+D_UNEXPECTED = "Unerwartete Antwort von drand: {detail}"
+L_NOT_FOUND = ("Das Programm 'tle' wurde nicht gefunden. Installation: "
+               "go install github.com/drand/tlock/cmd/tle@{version} "
+               "oder PYTLOCK_TLE auf den Pfad setzen.")
+L_START = "tle konnte nicht gestartet werden: {detail}"
+L_EXIT = "tle beendet mit Code {code}: {msg}"
+
