@@ -259,3 +259,39 @@ def test_page_shows_label_as_plain_text(tmp_path, fake_tle, tsa):
     out = subprocess.run([NODE, str(ROOT / "tests" / "js" / "run_page.cjs"), str(dst2), "de"],
                          capture_output=True, encoding="utf-8", timeout=60)
     assert json.loads(out.stdout)["label"] is None
+
+
+def test_relay_box_only_without_connection(tmp_path, fake_tle, tsa):
+    """Das Relay-Feld ist dezent: es erscheint nur, wenn keine Verbindung
+    zustande kam (der Testlauf ist offline)."""
+    src = tmp_path / "a.txt"
+    src.write_text("x")
+    dst = tmp_path / "a.tlock.html"
+    core.encrypt_file(src, dst, QUICKNET.round_time(LATEST + 50) - timedelta(seconds=1),
+                      drand=FakeDrand(LATEST), tle=fake_tle, post=tsa.post, anchors=tsa.anchors,
+                      self_decrypting=True)
+    html = dst.read_text(encoding="utf-8")
+    assert '<details id="relay-box" class="relay" hidden>' in html
+    out = subprocess.run([NODE, str(ROOT / "tests" / "js" / "run_page.cjs"), str(dst), "de"],
+                         capture_output=True, encoding="utf-8", timeout=60)
+    r = json.loads(out.stdout)
+    assert r["errors"] == [] and r["relayBox"] is True
+
+
+def test_html_gets_configured_and_public_relays(tmp_path, fake_tle, tsa):
+    import re
+    from pytlock import drand, sfx
+    src = tmp_path / "a.txt"
+    src.write_text("x")
+    dst = tmp_path / "a.tlock.html"
+    d = FakeDrand(LATEST)
+    d.relays = ["https://mein-relay.example/"]
+    core.encrypt_file(src, dst, QUICKNET.round_time(LATEST + 50) - timedelta(seconds=1),
+                      drand=d, tle=fake_tle, post=tsa.post, anchors=tsa.anchors,
+                      self_decrypting=True)
+    pins = json.loads(re.search(r'id="pytlock-pins">(.*?)</script>',
+                                dst.read_text(encoding="utf-8")).group(1))
+    assert pins["relays"][0] == "https://mein-relay.example/"
+    assert pins["relays"][1:] == list(drand.DEFAULT_RELAYS)
+    assert sfx.default_pins()["relays"] == list(drand.DEFAULT_RELAYS)
+    assert sfx.default_pins(["https://api.drand.sh"])["relays"] == list(drand.DEFAULT_RELAYS)

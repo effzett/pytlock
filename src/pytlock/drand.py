@@ -62,9 +62,17 @@ QUICKNET = ChainInfo(
     beacon_id="quicknet",
 )
 
+# Öffentliche HTTP-Relays der League of Entropy (Protocol Labs, Cloudflare,
+# StorSwift; Liste laut docs.drand.love). Bewährte zuerst – die Desktop-App fragt
+# der Reihe nach, die HTML-Seite alle gleichzeitig. Jede Antwort wird gegen den
+# fest eingebauten öffentlichen Schlüssel geprüft; ein Relay muss man nicht
+# vertrauen, es muss nur erreichbar sein.
 DEFAULT_RELAYS = (
     "https://api.drand.sh/",
     "https://drand.cloudflare.com/",
+    "https://api2.drand.sh/",
+    "https://api3.drand.sh/",
+    "https://api.drand.secureweb3.com:6875/",
 )
 
 

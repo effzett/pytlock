@@ -152,7 +152,7 @@ den ersten 4 KB: `<meta name="generator" content="pytlock-sfx">`.
 | Bestandteil | Inhalt |
 |---|---|
 | `<script type="application/octet-stream" id="pytlock-container">` | der komplette `.pytlock`-Container, Base64 mit Zeilenumbrüchen |
-| `<script type="application/json" id="pytlock-pins">` | `chainHash`, `publicKey`, `relays` des drand-Netzes |
+| `<script type="application/json" id="pytlock-pins">` | `chainHash`, `publicKey`, `relays` des drand-Netzes (eigene aus den Einstellungen, dann alle öffentlichen; die Seite fragt sie gleichzeitig) |
 | erstes Inline-Skript | tlock-js (gebündelt, SHA-256 in `src/pytlock/data/sfx/BUNDLE.txt`) |
 | zweites Inline-Skript | `sfx-core.js`: ZIP-Leser, drand-Abfrage, Entschlüsselung, Prüfungen |
 | drittes Inline-Skript | Oberfläche |

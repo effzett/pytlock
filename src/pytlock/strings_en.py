@@ -360,3 +360,5 @@ PIN_TEXT = "“{file}” is released at:"
 BTN_PIN = "Pin"
 BTN_UNPIN = "Use rule"
 PIN_DONE = "No. {n} is already encrypted; its date can no longer be changed."
+SER_TOO_BIG_HTML = ("No. {n}: too large for the self-decrypting file (at most {max_mb} MB) – "
+                    "untick “.tlock.html” or remove the file.")

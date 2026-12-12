@@ -88,6 +88,7 @@ setTimeout(() => {
     size: byId['f-size'].textContent,
     unlock: byId['f-unlock'].textContent,
     label: byId['f-label'].hidden ? null : byId['f-label'].textContent,
+    relayBox: !byId['relay-box'].hidden,
     labelHead: byId['f-label-dt'].hidden ? null : byId['f-label-dt'].textContent,
     integrity: byId['f-integrity'].innerHTML,
     container: byId['b-container'].textContent,

@@ -128,6 +128,7 @@ class SeriesTab(OpPanel):
         self.fmt_pytlock = QCheckBox(".pytlock")
         self.fmt_pytlock.setChecked(True)
         self.fmt_html = QCheckBox(".tlock.html")
+        self.fmt_html.setChecked(True)        # Vorauswahl wie im Reiter „Verschlüsseln“
         for box in (self.fmt_pytlock, self.fmt_html):
             box.toggled.connect(lambda on, b=box: self._format_changed(b, on))
 

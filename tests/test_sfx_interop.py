@@ -159,3 +159,29 @@ def test_foreign_network_container_is_refused(tmp_path, server, tsa):
     res = _run_node(html, tmp_path / "out.bin")
     assert not res["ok"]
     assert "Chain-Hash" in res["error"]
+
+
+def test_dead_and_hanging_relays_do_not_block(tmp_path, server, tsa):
+    """Die Seite fragt alle Relays gleichzeitig: ein abgelehntes und ein
+    hängendes Relay vor dem funktionierenden kosten keine Wartezeit."""
+    import socket
+    import time
+    hang = socket.socket()
+    hang.bind(("127.0.0.1", 0))
+    hang.listen(8)                       # nimmt Verbindungen an, antwortet nie
+    dead = socket.socket()
+    dead.bind(("127.0.0.1", 0))
+    dead_port = dead.getsockname()[1]
+    dead.close()                         # Port frei: Verbindung wird abgelehnt
+    try:
+        pins = {"chainHash": NET["chain_hash"], "publicKey": NET["public_key"],
+                "relays": [f"http://127.0.0.1:{hang.getsockname()[1]}/",
+                           f"http://127.0.0.1:{dead_port}/", server.url]}
+        html = _make_html(tmp_path, server, tsa, b"parallel\n", round_no=1000, pins=pins)
+        t0 = time.time()
+        res = _run_node(html, tmp_path / "out.bin")
+        assert res["ok"], res
+        assert time.time() - t0 < 20
+        assert (tmp_path / "out.bin").read_bytes() == b"parallel\n"
+    finally:
+        hang.close()

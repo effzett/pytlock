@@ -358,3 +358,5 @@ PIN_TEXT = "„{file}“ wird freigegeben am:"
 BTN_PIN = "Festlegen"
 BTN_UNPIN = "Regel verwenden"
 PIN_DONE = "Nr. {n} ist schon verschlüsselt; ihr Termin lässt sich nicht mehr ändern."
+SER_TOO_BIG_HTML = ("Nr. {n}: zu groß für die selbstentschlüsselnde Datei (höchstens {max_mb} MB) – "
+                    "„.tlock.html“ abwählen oder die Datei entfernen.")

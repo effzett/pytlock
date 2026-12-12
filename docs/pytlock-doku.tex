@@ -352,7 +352,7 @@ das verständlich.
 
 \subsection{Selbstentschlüsselnde Datei}
 Im Reiter \enquote{Verschlüsseln} lassen sich unter \enquote{Ausgabe als} zwei
-Formate ankreuzen, einzeln oder beide: \enquote{pytlock-Datei (.pytlock)} für
+Formate ankreuzen, einzeln oder beide (vorgewählt sind beide): \enquote{pytlock-Datei (.pytlock)} für
 Empfänger mit pytlock und \enquote{Selbstentschlüsselnde Datei (.tlock.html)}.
 Sind beide angekreuzt, entstehen aus demselben Container zwei gleichnamige
 Dateien mit denselben Zeitstempeln -- etwa die \texttt{.pytlock}-Datei als
@@ -369,7 +369,10 @@ beliebigen aktuellen Browser -- unter Windows, macOS, Linux oder auf dem Tablet.
   \item Die Entschlüsselung übernimmt \emph{tlock-js}, die
         JavaScript-Implementierung von drand. Sie ist fest in die Datei
         eingebettet; geladen wird aus dem Netz nur die öffentliche
-        Rundensignatur.
+        Rundensignatur. Die Seite kennt alle öffentlichen drand-Relays und
+        fragt sie gleichzeitig. Sollten sie in Jahren nicht mehr erreichbar
+        sein, lässt sich über ein unauffälliges Feld ein anderes Relay angeben;
+        die Antwort wird gegen den eingebauten Schlüssel des Netzes geprüft.
   \item Der vollständige pytlock-Container steckt unverändert in der Datei.
         pytlock öffnet Dateien mit der Endung \texttt{.tlock.html} direkt; die Seite kann den
         Container auch einzeln speichern. So bleiben die Zeitstempel mit
@@ -522,6 +525,21 @@ schafft der Download im Terminal per \texttt{curl}, wie in
 \Needspace{12\baselineskip}
 \section{Versionsgeschichte}
 \newcommand{\version}[2]{\par\Needspace{6\baselineskip}\medskip\noindent{\sffamily\bfseries\color{akzent}Version #1}\hfill{\sffamily\small\color{gray}#2}\par\nobreak}
+
+\version{0.5.6}{12.\,12.\,2026}
+  \begin{itemize}[topsep=1pt,itemsep=1pt]
+    \item Selbstentschlüsselnde Datei: Sie kennt jetzt alle fünf öffentlichen
+          drand-Relays (vorher zwei) und fragt sie gleichzeitig; ein ausgefallenes
+          Relay kostet keine Wartezeit mehr. Eigene Relays aus den Einstellungen
+          werden mit eingebaut.
+    \item Kommt gar keine Verbindung zustande, erscheint unauffällig ein
+          eingeklapptes Feld \enquote{Anderes drand-Relay angeben} -- für den Fall,
+          dass die eingebauten Adressen in Jahren nicht mehr existieren.
+    \item In der Oberfläche sind beide Formate (\texttt{.pytlock} und
+          \texttt{.tlock.html}) vorgewählt; bei zu großen Quellen fällt HTML
+          automatisch weg. In Serien wird eine zu große Quelle schon vor dem Start
+          gemeldet.
+  \end{itemize}
 
 \version{0.5.5}{12.\,12.\,2026}
   \begin{itemize}[topsep=1pt,itemsep=1pt]

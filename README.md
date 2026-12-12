@@ -34,7 +34,9 @@ wird über RFC-3161-Zeitstempel belegt.
   wahlweise statt der `.pytlock`-Datei oder zusätzlich aus demselben Container
   (beide Kästchen ankreuzen, CLI: `--format both`).
   Der Empfänger öffnet sie in einem beliebigen Browser und entschlüsselt sie ab
-  dem Zielzeitpunkt ohne pytlock. Bis 20 MB, weil der Browser die Datei
+  dem Zielzeitpunkt ohne pytlock. In der Oberfläche sind beide Formate
+  vorgewählt (ab 0.5.6). Die Seite kennt alle öffentlichen drand-Relays und
+  fragt sie gleichzeitig. Bis 20 MB, weil der Browser die Datei
   vollständig im Speicher hält; für `.pytlock`-Dateien gibt es keine Grenze.
 
 - **Serien (Reiter „Serie“ ab 0.5.2, Kommandozeile ab 0.5.0):** mehrere Dateien auf regelmäßige Termine

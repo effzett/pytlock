@@ -43,10 +43,18 @@ class SfxError(Exception):
 
 
 def default_pins(relays: list[str] | tuple[str, ...] | None = None) -> dict:
+    """Eingebaute Netzdaten der Seite. Eigene Relays (Einstellungen) kommen
+    zuerst, die öffentlichen werden immer ergänzt – je mehr Adressen, desto
+    länger bleibt die Datei ohne weiteres Programm nutzbar."""
+    out: list[str] = []
+    for r in list(relays or []) + list(DEFAULT_RELAYS):
+        r = r if r.endswith("/") else r + "/"
+        if r not in out:
+            out.append(r)
     return {
         "chainHash": QUICKNET.chain_hash,
         "publicKey": QUICKNET.public_key,
-        "relays": list(relays or DEFAULT_RELAYS),
+        "relays": out,
     }
 
 

@@ -78,10 +78,12 @@ def test_self_decrypting_switch(qtbot, tmp_path, fake_tle, tsa):
     w.enc.src.setText(str(src))
     w.enc.when.setDateTime(QDateTime.fromSecsSinceEpoch(int(target.timestamp())))
     w.enc._suggest_output(force=True)
-    assert w.enc.out.text().endswith(".pytlock") and not w.enc.also_lbl.isVisibleTo(w)
-    w.enc.sfx.setChecked(True)                      # beide
-    assert w.enc.out.text().endswith(".pytlock")
+    # Vorauswahl: beide Formate
+    assert w.enc.both() and w.enc.out.text().endswith(".pytlock")
     assert w.enc.also_lbl.isVisibleTo(w) and ".tlock.html" in w.enc.also_lbl.text()
+    w.enc.sfx.setChecked(False)                     # nur pytlock
+    assert w.enc.out.text().endswith(".pytlock") and not w.enc.also_lbl.isVisibleTo(w)
+    w.enc.sfx.setChecked(True)                      # wieder beide
     w.enc.fmt_pytlock.setChecked(False)             # nur HTML
     assert w.enc.out.text().endswith(".tlock.html") and not w.enc.also_lbl.isVisibleTo(w)
     w.enc.sfx.setChecked(False)                     # letztes Kästchen bleibt an
@@ -479,6 +481,7 @@ def test_same_time_twice_gets_free_name_and_asks_before_overwrite(qtbot, tmp_pat
     w.enc.when.setDateTime(QDateTime.fromSecsSinceEpoch(int(target.timestamp())))
     asked = []
     w.enc.confirm_overwrite = lambda p: (asked.append(p), False)[1]
+    w.enc.sfx.setChecked(False)          # hier nur die .pytlock-Namen prüfen
     outs = []
     for name in ("a.txt", "b.txt"):
         src = tmp_path / name
@@ -580,3 +583,25 @@ def test_label_survives_language_switch(qtbot, tmp_path, fake_tle, tsa, monkeypa
         assert w.enc.label.text() == "Aufgabe 9"
     finally:
         S.set_language("de")
+
+
+def test_html_comes_back_after_large_file(qtbot, tmp_path, fake_tle, tsa, monkeypatch):
+    from pytlock import sfx
+    monkeypatch.setattr(sfx, "MAX_SOURCE_SIZE", 100)
+    w = MainWindow(TestSettings(fake_tle, tsa, LATEST))
+    qtbot.addWidget(w)
+    big, small = tmp_path / "gross.bin", tmp_path / "klein.txt"
+    big.write_bytes(b"x" * 500)
+    small.write_text("ok")
+    assert w.enc.sfx.isChecked()
+    w.enc.src.setText(str(big))
+    w.enc._update_sfx_state()
+    assert not w.enc.sfx.isChecked() and not w.enc.sfx.isEnabled() and w.enc.fmt_pytlock.isChecked()
+    w.enc.src.setText(str(small))
+    w.enc._update_sfx_state()
+    assert w.enc.sfx.isChecked() and w.enc.both()             # automatisch wieder an
+    # bewusst abgewählt bleibt abgewählt
+    w.enc.sfx.setChecked(False)
+    w.enc.src.setText(str(big)); w.enc._update_sfx_state()
+    w.enc.src.setText(str(small)); w.enc._update_sfx_state()
+    assert not w.enc.sfx.isChecked()

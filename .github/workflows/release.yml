@@ -76,7 +76,7 @@ jobs:
         run: pytest -v
 
       - name: Live-Tests (drand, TSA, tle-Interoperabilität)
-        run: pytest -v -m live
+        run: pytest -v -s -m live
 
       - name: PyInstaller
         run: pyinstaller packaging/pytlock.spec --noconfirm

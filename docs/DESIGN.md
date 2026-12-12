@@ -115,6 +115,22 @@ Anforderung: Empfänger sollen ohne pytlock entschlüsseln können.
   keine externen Skripte, Netzzugriff nur per HTTPS.
 - **Sicherheit unverändert:** Die Seite kann nichts, was ein Angreifer nicht
   auch mit `tle` könnte; der Schlüssel existiert vor der Zielrunde nicht.
+- **Relays (ab 0.5.6):** Eingebaut sind die eigenen Relays aus den
+  Einstellungen und immer alle öffentlichen der League of Entropy (fünf
+  Adressen bei drei Betreibern). Die Seite fragt sie gleichzeitig, das erste
+  gültige gewinnt; tote oder hängende Relays kosten keine Zeit. Ausgegraut wird
+  beim Verschlüsseln bewusst nichts: Ausfälle drohen erst Jahre später, und ein
+  heute aussortiertes Relay fehlte dann womöglich. Als letzte Rettung erscheint
+  – nur wenn gar keine Verbindung zustande kommt – ein eingeklapptes Feld
+  „Anderes drand-Relay angeben“ (nur HTTPS, wegen der CSP). Gefahrlos, weil
+  jede Antwort gegen den eingebauten öffentlichen Schlüssel geprüft wird. Der
+  Live-Test im Release-Lauf meldet für jedes Relay, ob es quicknet liefert und
+  den CORS-Header für lokal geöffnete Dateien (`Origin: null`) setzt.
+- **Vorauswahl (ab 0.5.6):** In der Oberfläche sind beide Formate
+  vorgewählt. Ist die Quelle zu groß, fällt HTML weg und kommt automatisch
+  zurück, sobald eine passende Quelle gewählt ist – außer man hat es selbst
+  abgewählt. In Serien verhindert eine zu große Quelle bei gewähltem HTML den
+  Start mit klarer Meldung, statt mitten im Lauf zu scheitern.
 
 ## Packaging
 

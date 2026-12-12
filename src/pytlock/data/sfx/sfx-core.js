@@ -211,22 +211,25 @@
     return new T.HttpChainClient(chain, opts, {});
   }
 
-  // Erstes Relay, das gültige Netzinformationen liefert.
+  // Alle Relays gleichzeitig fragen; das erste, das gültige Netzinformationen
+  // liefert, gewinnt. Tote oder langsame Relays kosten so keine Wartezeit.
   function connect(pins) {
-    var relays = pins.relays.slice();
-    var errors = [];
-    function next() {
-      if (!relays.length) {
-        return Promise.reject(new Error(t('noNet', errors.join(' | '))));
-      }
-      var relay = relays.shift();
-      var c = makeClient(relay, pins);
-      return c.chain().info().then(function () { return c; }, function (e) {
+    var relays = (pins.relays || []).slice();
+    return new Promise(function (resolve, reject) {
+      var errors = [], left = relays.length, done = false;
+      function fail(relay, e) {
         errors.push(relay + ': ' + (e && e.message ? e.message : e));
-        return next();
+        if (--left === 0 && !done) reject(new Error(t('noNet', errors.join(' | '))));
+      }
+      if (!left) { reject(new Error(t('noNet', ''))); return; }
+      relays.forEach(function (relay) {
+        var c;
+        try { c = makeClient(relay, pins); } catch (e) { fail(relay, e); return; }
+        c.chain().info().then(function () {
+          if (!done) { done = true; resolve(c); }
+        }, function (e) { fail(relay, e); });
       });
-    }
-    return next();
+    });
   }
 
   // Zustand laut drand-Netz; die Restzeit ergibt sich aus der Rundendifferenz.

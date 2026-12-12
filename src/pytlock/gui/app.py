@@ -259,6 +259,11 @@ class EncryptTab(OpPanel):
         self.fmt_pytlock = QCheckBox(S.RB_PYTLOCK)
         self.fmt_pytlock.setChecked(True)
         self.sfx = QCheckBox(S.RB_SFX)
+        # Vorauswahl: beide Formate. Die HTML-Datei braucht beim Empfänger kein
+        # Programm; bei zu großen Quellen fällt sie automatisch weg und kommt
+        # zurück, sobald wieder eine passende Quelle gewählt ist.
+        self.sfx.setChecked(True)
+        self._sfx_wanted = True
         pytlock_info = QLabel(S.DESC_PYTLOCK)
         self.sfx_info = QLabel()
         self.also_lbl = QLabel()
@@ -355,6 +360,8 @@ class EncryptTab(OpPanel):
             if not self.fmt_pytlock.isChecked() and not self.sfx.isChecked():
                 # mindestens ein Format; ist HTML gesperrt, bleibt pytlock
                 (box if box.isEnabled() else self.fmt_pytlock).setChecked(True)
+            if box is self.sfx:
+                self._sfx_wanted = on
             if box is self.sfx and on:
                 self._update_sfx_state(check_dirs=True)
             self._sync_output_suffix()
@@ -399,6 +406,14 @@ class EncryptTab(OpPanel):
                 size_mb=_decimal(size / 1048576), max_mb=max_mb))
             return
         self.sfx.setEnabled(True)
+        if self._sfx_wanted and not self.sfx.isChecked():
+            busy, self._fmt_busy = self._fmt_busy, True     # automatisch wieder an
+            try:
+                self.sfx.setChecked(True)
+                self._sync_output_suffix()
+            finally:
+                self._fmt_busy = busy
+            self._update_also()
         self.sfx_info.setText(S.DESC_SFX.format(max_mb=max_mb))
 
     def _lock_sfx(self) -> None:

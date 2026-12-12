@@ -34,6 +34,7 @@ from typing import Callable
 
 from . import core
 from . import folder as foldermod
+from . import sfx as sfxmod
 from . import strings as S
 from .tle import Cancelled
 
@@ -290,6 +291,9 @@ def check(series: Series, plan: list[PlanEntry] | None = None, *, now: datetime 
     for e in todo:
         if not e.item.source.exists():
             c.errors.append(S.SER_MISSING.format(n=e.index, path=e.item.source))
+        elif series.fmt in ("html", "both") and _too_big_for_html(e.item.source):
+            c.errors.append(S.SER_TOO_BIG_HTML.format(
+                n=e.index, max_mb=sfxmod.MAX_SOURCE_SIZE // 1048576))
         if e.time_local <= now:
             c.errors.append(S.SER_PAST.format(n=e.index, time=fmt_time(e.time)))
         if not overwrite and not e.done:
@@ -303,6 +307,19 @@ def check(series: Series, plan: list[PlanEntry] | None = None, *, now: datetime 
     if done and not include_done:
         c.notes.append(S.SER_DONE_BEFORE.format(n=done))
     return c
+
+
+def _too_big_for_html(src: Path) -> bool:
+    """Passt die Quelle nicht in eine selbstentschlüsselnde Datei? Ordner werden
+    nur bis zur Grenze gezählt."""
+    try:
+        if src.is_file():
+            return src.stat().st_size > sfxmod.MAX_SOURCE_SIZE
+        if src.is_dir():
+            return foldermod.quick_size(src, sfxmod.MAX_SOURCE_SIZE) > sfxmod.MAX_SOURCE_SIZE
+    except OSError:
+        return False
+    return False
 
 
 # --------------------------------------------------------------------------

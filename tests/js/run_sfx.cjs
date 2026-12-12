@@ -46,5 +46,7 @@ const S = ctx.pytlockSfx;
   } catch (e) {
     res.error = String(e && e.message || e);
   }
-  process.stdout.write(JSON.stringify(res) + '\n');
+  // Sofort beenden: offene Anfragen an tote/stumme Relays (parallele Abfrage)
+  // sollen den Testlauf nicht aufhalten – im Browser stören sie nicht.
+  process.stdout.write(JSON.stringify(res) + '\n', () => process.exit(0));
 })();

@@ -110,3 +110,36 @@ def test_self_decrypting_html_against_real_drand(tmp_path, st):
     assert res["ok"] and res["ready"], res
     assert res["filename"] == "loesung.txt"
     assert (tmp_path / "out").read_bytes() == src.read_bytes()
+
+
+def _relay_report():
+    """Je Relay: liefert es quicknet, und darf eine lokal geöffnete HTML-Datei
+    (Origin: null) die Antwort lesen?"""
+    import json
+    import ssl
+    import urllib.request
+    from pytlock.drand import DEFAULT_RELAYS
+    ctx = ssl.create_default_context(cafile=certifi.where())
+    rows = {}
+    for relay in DEFAULT_RELAYS:
+        url = f"{relay}{QUICKNET.chain_hash}/info"
+        req = urllib.request.Request(url, headers={"Origin": "null", "User-Agent": "pytlock-test"})
+        try:
+            with urllib.request.urlopen(req, timeout=15, context=ctx) as r:
+                info = json.loads(r.read())
+                acao = r.headers.get("Access-Control-Allow-Origin")
+            rows[relay] = (info.get("public_key") == QUICKNET.public_key, acao)
+        except Exception as exc:  # noqa: BLE001
+            rows[relay] = (False, f"Fehler: {exc}")
+    return rows
+
+
+def test_relays_serve_quicknet_with_cors():
+    rows = _relay_report()
+    print("\nRelay-Prüfung:")
+    for relay, (ok, acao) in rows.items():
+        print(f"  {relay:45s} quicknet={'ja' if ok else 'NEIN'}  CORS={acao}")
+    usable = [r for r, (ok, acao) in rows.items() if ok and acao in ("*", "null")]
+    # Die beiden bewährten müssen gehen; von den übrigen reicht, was geht –
+    # die Seite fragt parallel, ein ausfallendes Relay schadet nicht.
+    assert "https://api.drand.sh/" in usable and "https://drand.cloudflare.com/" in usable, rows

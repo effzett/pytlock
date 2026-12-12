@@ -482,3 +482,16 @@ def test_cli_series_ics(tmp_path, fake_tle, tsa, monkeypatch, capsys):
     assert _unfold((tmp_path / "k.ics").read_bytes().decode("utf-8")).count("BEGIN:VEVENT") == 1
     out = tmp_path / "anders.ics"
     assert cli.main(["--lang", "de", "series", "ics", str(f), "-o", str(out)]) == 0 and out.is_file()
+
+
+def test_check_refuses_html_for_large_source(tmp_path, monkeypatch):
+    from pytlock import sfx
+    monkeypatch.setattr(sfx, "MAX_SOURCE_SIZE", 100)
+    srcs = _sources(tmp_path, 2)
+    srcs[1].write_bytes(b"x" * 500)
+    s = ser.new(tmp_path / "k", start=datetime(2027, 1, 12, 8), sources=srcs, fmt="both")
+    errs = ser.check(s, now=datetime(2026, 1, 1, tzinfo=timezone.utc)).errors
+    assert errs == ["Nr. 2: zu groß für die selbstentschlüsselnde Datei (höchstens 0 MB) – "
+                    "„.tlock.html“ abwählen oder die Datei entfernen."]
+    s.fmt = "pytlock"
+    assert ser.check(s, now=datetime(2026, 1, 1, tzinfo=timezone.utc)).errors == []

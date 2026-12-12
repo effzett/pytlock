@@ -262,7 +262,7 @@ def encrypt_file(src: Path, dst: Path, target: datetime, *,
                            notify=notify)
         part = html_copy.with_name(html_copy.name + ".part")
         try:
-            sfxmod.wrap(dst, part)
+            sfxmod.wrap(dst, part, pins=sfxmod.default_pins(getattr(drand, "relays", None)))
             os.replace(part, html_copy)
         except BaseException:
             # alles oder nichts: den eben geschriebenen Container wieder entfernen
@@ -280,7 +280,8 @@ def encrypt_file(src: Path, dst: Path, target: datetime, *,
                                allow_past=allow_past, label=label, notify=notify)
             part = dst.with_name(dst.name + ".part")
             try:
-                sfxmod.wrap(tmp_container, part)
+                sfxmod.wrap(tmp_container, part,
+                            pins=sfxmod.default_pins(getattr(drand, "relays", None)))
                 os.replace(part, dst)
             except BaseException:
                 part.unlink(missing_ok=True)

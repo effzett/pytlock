@@ -30,7 +30,8 @@ proven with RFC 3161 timestamps.
   `--format html`, short `--html`) produces a `.tlock.html` file, either instead
   of the `.pytlock` file or in addition, from the same container (tick both
   boxes, CLI: `--format both`). The recipient opens it in any browser and decrypts it from the
-  target time on without pytlock. Up to 20 MB, because the browser keeps the
+  target time on without pytlock. Both formats are preselected in the GUI (from
+  0.5.6); the page knows all public drand relays and asks them in parallel. Up to 20 MB, because the browser keeps the
   whole file in memory; `.pytlock` files have no limit.
 
 Background, design decisions and threat model: [docs/DESIGN.md](docs/DESIGN.md)

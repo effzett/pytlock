@@ -60,6 +60,11 @@
   details { margin-top: 20px; color: var(--muted); font-size: 14px; }
   details summary { cursor: pointer; color: var(--ink); }
   details p { margin: 8px 0 0; }
+  details.relay { margin-top: 14px; font-size: 13px; }
+  details.relay summary { color: var(--muted); }
+  .relay-row { display: flex; gap: 8px; margin-top: 8px; }
+  .relay-row input { flex: 1; padding: 6px 8px; font: inherit; border: 1px solid var(--line);
+    border-radius: 6px; }
   footer { padding: 12px 28px 18px; color: var(--muted); font-size: 12.5px; border-top: 1px solid var(--line); }
   .spinner {
     display: inline-block; width: 14px; height: 14px; border: 2px solid var(--line);
@@ -101,6 +106,15 @@
       <button id="b-retry" class="secondary" hidden data-i18n="bRetry">Erneut prüfen</button>
       <button id="b-container" class="secondary" data-i18n="bContainer">Container (.pytlock) speichern</button>
     </div>
+
+    <details id="relay-box" class="relay" hidden>
+      <summary data-i18n="relaySum">Anderes drand-Relay angeben</summary>
+      <p data-i18n="relayText">Nur nötig, wenn die eingebauten Adressen nicht mehr erreichbar sind.</p>
+      <div class="relay-row">
+        <input id="relay-url" type="url" placeholder="https://…" spellcheck="false">
+        <button id="b-relay" class="secondary" data-i18n="relayTry">Verbinden</button>
+      </div>
+    </details>
 
     <details>
       <summary data-i18n="how">Wie funktioniert das?</summary>
@@ -170,7 +184,12 @@
       decrypted: 'Entschlüsselt: {0}',
       decryptedText: '{0} · SHA-256 und Commitment geprüft. Die Datei wurde zum Speichern angeboten.',
       failed: 'Entschlüsseln fehlgeschlagen', broken: 'Datei beschädigt',
-      day: ' Tag, ', days: ' Tage, ', bytes: ' Bytes', fallbackBase: 'zeitschloss'
+      day: ' Tag, ', days: ' Tage, ', bytes: ' Bytes', fallbackBase: 'zeitschloss',
+      relaySum: 'Anderes drand-Relay angeben',
+      relayText: 'Nur nötig, wenn die eingebauten Adressen nicht mehr erreichbar sind. Die Antwort '
+        + 'wird gegen den eingebauten Schlüssel des drand-Netzes geprüft; ein falsches Relay kann '
+        + 'nichts vortäuschen.',
+      relayTry: 'Verbinden', relayBad: 'Bitte eine Adresse mit https:// angeben.'
     },
     en: {
       docTitle: 'Time-locked file – pytlock',
@@ -204,7 +223,12 @@
       decrypted: 'Decrypted: {0}',
       decryptedText: '{0} · SHA-256 and commitment verified. The file has been offered for saving.',
       failed: 'Decryption failed', broken: 'File damaged',
-      day: ' day, ', days: ' days, ', bytes: ' bytes', fallbackBase: 'timelock'
+      day: ' day, ', days: ' days, ', bytes: ' bytes', fallbackBase: 'timelock',
+      relaySum: 'Use a different drand relay',
+      relayText: 'Only needed if the built-in addresses can no longer be reached. The answer is '
+        + 'checked against the drand network key built into this file; a wrong relay cannot fake '
+        + 'anything.',
+      relayTry: 'Connect', relayBad: 'Please enter an address starting with https://.'
     }
   };
   var L = S.setLang(S.detectLang(window.navigator));
@@ -315,7 +339,21 @@
     }).catch(function (e) {
       setStatus('error', tr('noNet'), tr('noNetText', msg(e)));
       show('b-retry', true);
+      show('relay-box', true);    // dezent, nur wenn keine Verbindung zustande kam
     });
+  }
+
+  function useRelay() {
+    var url = ($('relay-url').value || '').trim();
+    if (!/^https:\/\/[^\s\/]+/i.test(url)) {   // die Seite erlaubt nur HTTPS (CSP)
+      setStatus('error', tr('noNet'), tr('relayBad'));
+      return;
+    }
+    if (url.charAt(url.length - 1) !== '/') url += '/';
+    var rest = pins.relays.filter(function (r) { return r !== url; });
+    pins = { chainHash: pins.chainHash, publicKey: pins.publicKey, relays: [url].concat(rest) };
+    client = null;
+    check();
   }
 
   function decrypt() {
@@ -338,6 +376,7 @@
   $('b-decrypt').addEventListener('click', decrypt);
   $('b-save').addEventListener('click', function () { if (result) saveBytes(result.bytes, result.filename); });
   $('b-retry').addEventListener('click', check);
+  $('b-relay').addEventListener('click', useRelay);
   $('b-container').addEventListener('click', function () {
     var base = tr('fallbackBase');
     try { base = 'pytlock-' + opened.meta.drand.round_time_utc.replace(/[-:]/g, '').replace('T', '-').slice(0, 13) + 'Z'; } catch (e) {}
