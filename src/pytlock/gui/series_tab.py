@@ -1,0 +1,574 @@
+"""Reiter „Serie“: mehrere Dateien auf regelmäßige Termine verschlüsseln.
+
+Die Oberfläche ist das Modell: Aus den Eingaben entsteht bei jeder Änderung
+eine Series (series.py), deren Plan die Tabelle zeigt. Verschlüsselt wird mit
+series.run im Hintergrund; jede fertige Datei landet sofort in der Seriendatei.
+"""
+from __future__ import annotations
+
+from pathlib import Path
+
+from PySide6.QtCore import QDate, QDateTime, QTime, Qt, Signal
+from PySide6.QtGui import QBrush, QColor
+from PySide6.QtWidgets import (
+    QAbstractItemView, QCheckBox, QComboBox, QDateTimeEdit, QFileDialog, QHBoxLayout,
+    QHeaderView, QLabel, QLineEdit, QMessageBox, QPushButton, QSpinBox, QTableWidget,
+    QTableWidgetItem, QVBoxLayout,
+)
+
+from .. import series as seriesmod
+from .. import strings as S
+from ..config import Settings
+from .app import PHASES, OpPanel, _form, _path_edit, _user_path
+
+# Hintergrund für gleiche Termine: halbtransparent, damit es auch im
+# dunklen Modus lesbar bleibt.
+GROUP_COLORS = ["#4f8ef7", "#f7a14f", "#4fc98e", "#c94fd1", "#e3cf3b", "#ef5b5b"]
+COL_NR, COL_TIME, COL_FILE, COL_LABEL, COL_OUT, COL_STATUS = range(6)
+
+
+def group_color(group: int) -> QColor:
+    c = QColor(GROUP_COLORS[group % len(GROUP_COLORS)])
+    c.setAlpha(70)
+    return c
+
+
+def infer_template(labels: list[str | None]) -> str:
+    """„Aufgabe 1“, „Aufgabe 2“ … -> „Aufgabe {n}“; sonst leer."""
+    if not labels or any(not x for x in labels):
+        return ""
+    first = labels[0]
+    if "1" not in first:
+        return ""
+    for i in range(len(first)):
+        if first.startswith("1", i):
+            tpl = first[:i] + "{n}" + first[i + 1:]
+            if all(lbl == tpl.replace("{n}", str(k)) for k, lbl in enumerate(labels, 1)):
+                return tpl
+    return ""
+
+
+class FileTable(QTableWidget):
+    """Tabelle, die Dateien und Ordner per Drag & Drop annimmt."""
+    dropped = Signal(list)
+
+    def __init__(self):
+        super().__init__(0, 6)
+        self.setAcceptDrops(True)
+        self.viewport().setAcceptDrops(True)
+        self.setDragDropMode(QAbstractItemView.DragDropMode.DropOnly)
+
+    def dragEnterEvent(self, e):  # noqa: N802
+        if e.mimeData().hasUrls():
+            e.acceptProposedAction()
+
+    def dragMoveEvent(self, e):  # noqa: N802
+        if e.mimeData().hasUrls():
+            e.acceptProposedAction()
+
+    def dropEvent(self, e):  # noqa: N802
+        paths = [Path(u.toLocalFile()) for u in e.mimeData().urls() if u.isLocalFile()]
+        if paths:
+            e.acceptProposedAction()
+            self.dropped.emit(paths)
+
+
+class SeriesTab(OpPanel):
+    row_progress = Signal(int, str, int, int)    # Nr., Phase, erledigt, gesamt
+    item_done = Signal(object)                   # series.Outcome
+
+    def __init__(self, settings: Settings):
+        super().__init__()
+        self.settings = settings
+        self.items: list[seriesmod.Item] = []
+        self.results: list[seriesmod.Result] = []
+        self.loaded_path: Path | None = None     # aus dieser Datei geladen
+        self.file_auto = True                    # Seriendatei-Name folgt Name/Ordner
+        self.row_state: dict[int, str] = {}      # Nr. -> Statustext während des Laufs
+        self.plan: list[seriesmod.PlanEntry] = []
+        self._running: seriesmod.Series | None = None
+        self._total = 0                          # offene Dateien im laufenden Lauf
+        self._finished = 0
+        self._building = False
+
+        self.file = _path_edit(QLineEdit())
+        self.file.textEdited.connect(self._file_edited)
+        open_btn = QPushButton(S.BTN_OPEN)
+        open_btn.clicked.connect(self._open)
+        file_btn = QPushButton(S.BTN_CHOOSE)
+        file_btn.clicked.connect(self._choose_file)
+
+        self.name = QLineEdit(S.SER_DEFAULT_NAME)
+        self.name.textChanged.connect(self._changed)
+
+        self.first = QDateTimeEdit(QDateTime.currentDateTime().addDays(7))
+        self.first.setCalendarPopup(True)
+        self.first.setDisplayFormat("dd.MM.yyyy HH:mm")
+        self.first.setTime(QTime(self.first.time().hour(), 0))
+        self.first.dateTimeChanged.connect(self._changed)
+        self.repeat = QComboBox()
+        for key in seriesmod.REPEATS:
+            self.repeat.addItem(S.REPEAT_NAMES[key], key)
+        self.repeat.setCurrentIndex(seriesmod.REPEATS.index("weekly"))
+        self.repeat.currentIndexChanged.connect(self._repeat_changed)
+        self.every = QSpinBox()
+        self.every.setRange(1, 99)
+        self.every.valueChanged.connect(self._changed)
+        self.every_unit = QLabel()
+
+        self.label_tpl = QLineEdit()
+        self.label_tpl.setPlaceholderText(S.SER_LABEL_HINT)
+        self.label_tpl.setMaxLength(200)
+        self.label_tpl.textEdited.connect(self._template_edited)
+
+        self.fmt_pytlock = QCheckBox(".pytlock")
+        self.fmt_pytlock.setChecked(True)
+        self.fmt_html = QCheckBox(".tlock.html")
+        for box in (self.fmt_pytlock, self.fmt_html):
+            box.toggled.connect(lambda on, b=box: self._format_changed(b, on))
+
+        self.outdir = _path_edit(QLineEdit())
+        self.outdir.textChanged.connect(self._outdir_changed)
+        out_btn = QPushButton(S.BTN_CHOOSE)
+        out_btn.clicked.connect(self._choose_outdir)
+
+        self.table = FileTable()
+        self.table.setHorizontalHeaderLabels(S.SER_COLUMNS)
+        self.table.verticalHeader().setVisible(False)
+        self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+        self.table.setEditTriggers(QAbstractItemView.EditTrigger.DoubleClicked
+                                   | QAbstractItemView.EditTrigger.EditKeyPressed)
+        hh = self.table.horizontalHeader()
+        for col in range(6):
+            hh.setSectionResizeMode(col, QHeaderView.ResizeMode.ResizeToContents)
+        hh.setSectionResizeMode(COL_STATUS, QHeaderView.ResizeMode.Stretch)
+        self.table.itemChanged.connect(self._cell_changed)
+        self.table.dropped.connect(self.add_paths)
+        self.table.setMinimumHeight(180)
+
+        add_btn = QPushButton(S.BTN_ADD_FILES)
+        add_btn.clicked.connect(self._choose_files)
+        add_dir_btn = QPushButton(S.BTN_CHOOSE_DIR)
+        add_dir_btn.clicked.connect(self._choose_dir)
+        self.remove_btn = QPushButton(S.BTN_REMOVE)
+        self.remove_btn.clicked.connect(self._remove)
+        self.up_btn = QPushButton("↑")
+        self.up_btn.setFixedWidth(44)
+        self.up_btn.setToolTip(S.TIP_UP)
+        self.up_btn.clicked.connect(lambda: self._move(-1))
+        self.down_btn = QPushButton("↓")
+        self.down_btn.setFixedWidth(44)
+        self.down_btn.setToolTip(S.TIP_DOWN)
+        self.down_btn.clicked.connect(lambda: self._move(1))
+
+        self.check_lbl = QLabel()
+        self.check_lbl.setWordWrap(True)
+        self.check_lbl.setTextFormat(Qt.TextFormat.PlainText)
+        self.go = QPushButton(S.BTN_RUN_SERIES)
+        self.go.clicked.connect(self._run)
+        self.row_progress.connect(self._row_progress)
+        self.item_done.connect(self._item_done)
+
+        form = _form()
+        r0 = QHBoxLayout(); r0.addWidget(self.file, 1); r0.addWidget(file_btn); r0.addWidget(open_btn)
+        form.addRow(S.SER_LBL_FILE, r0)
+        form.addRow(S.SER_LBL_NAME, self.name)
+        r1 = QHBoxLayout()
+        r1.addWidget(self.first)
+        r1.addSpacing(12)
+        r1.addWidget(self.repeat)
+        r1.addWidget(QLabel(S.SER_LBL_EVERY))
+        r1.addWidget(self.every)
+        r1.addWidget(self.every_unit, 1)
+        form.addRow(S.SER_LBL_START, r1)
+        form.addRow(S.LBL_LABEL, self.label_tpl)
+        r2 = QHBoxLayout(); r2.addWidget(self.fmt_pytlock); r2.addWidget(self.fmt_html); r2.addStretch(1)
+        form.addRow(S.SER_LBL_FORMAT, r2)
+        r3 = QHBoxLayout(); r3.addWidget(self.outdir, 1); r3.addWidget(out_btn)
+        form.addRow(S.SER_LBL_OUTDIR, r3)
+
+        btns = QHBoxLayout()
+        for b in (add_btn, add_dir_btn, self.remove_btn, self.up_btn, self.down_btn):
+            btns.addWidget(b)
+        btns.addStretch(1)
+        hint = QLabel(S.SER_DROP_HINT)
+        hint.setStyleSheet("color: palette(mid);")
+        btns.addWidget(hint)
+
+        lay = QVBoxLayout(self)
+        lay.addLayout(form)
+        lay.addWidget(self.table, 3)
+        lay.addLayout(btns)
+        lay.addWidget(self.check_lbl)
+        lay.addWidget(self.go)
+        lay.addLayout(self.progress_row())
+        lay.addWidget(self.result, 1)
+        self._edit_widgets = [self.file, open_btn, file_btn, self.name, self.first, self.repeat,
+                              self.every, self.label_tpl, self.fmt_pytlock, self.fmt_html,
+                              self.outdir, out_btn, add_btn, add_dir_btn, self.remove_btn,
+                              self.up_btn, self.down_btn]
+        self._repeat_changed()
+
+    # --- Modell ---------------------------------------------------------------
+
+    def fmt(self) -> str:
+        if self.fmt_pytlock.isChecked() and self.fmt_html.isChecked():
+            return "both"
+        return "html" if self.fmt_html.isChecked() else "pytlock"
+
+    def series_path(self) -> Path | None:
+        p = _user_path(self.file.text())
+        if p is not None and not p.name.endswith(seriesmod.SUFFIX):
+            p = p.with_name(p.name + seriesmod.SUFFIX)
+        return p
+
+    def build_series(self) -> seriesmod.Series:
+        rule = seriesmod.Rule(self.first.dateTime().toPython().replace(second=0, microsecond=0),
+                              self.repeat.currentData(), self.every.value())
+        return seriesmod.Series(name=self.name.text().strip() or S.SER_DEFAULT_NAME, rule=rule,
+                                items=list(self.items), out_dir=_user_path(self.outdir.text()),
+                                fmt=self.fmt(), results=list(self.results),
+                                path=self.series_path())
+
+    def _suggest_file(self) -> None:
+        if not self.file_auto:
+            return
+        out = _user_path(self.outdir.text())
+        if out is None:
+            return
+        name = self.name.text().strip() or S.SER_DEFAULT_NAME
+        self.file.setText(str(out / (name + seriesmod.SUFFIX)))
+
+    # --- Änderungen -----------------------------------------------------------
+
+    def _changed(self, *_):
+        self._suggest_file()
+        self.refresh()
+
+    def _file_edited(self, *_):
+        self.file_auto = not self.file.text().strip()
+        self.refresh()
+
+    def _outdir_changed(self, *_):
+        self._suggest_file()
+        self.refresh()
+
+    def _repeat_changed(self, *_):
+        self.every_unit.setText(S.SER_UNITS[self.repeat.currentData()])
+        self.refresh()
+
+    def _format_changed(self, box: QCheckBox, on: bool):
+        if not on and not (self.fmt_pytlock.isChecked() or self.fmt_html.isChecked()):
+            box.setChecked(True)     # mindestens ein Format
+            return
+        self.refresh()
+
+    def _template_edited(self, text: str):
+        """Die Vorlage gilt für alle Zeilen; einzelne lassen sich danach in der
+        Tabelle ändern."""
+        tpl = text.strip()
+        for i, it in enumerate(self.items, 1):
+            it.label = tpl.replace("{n}", str(i)) if tpl else None
+        self.refresh()
+
+    def _cell_changed(self, cell: QTableWidgetItem):
+        if self._building or cell.column() != COL_LABEL:
+            return
+        row = cell.row()
+        if 0 <= row < len(self.items):
+            self.items[row].label = cell.text().strip()[:200] or None
+            self.refresh()
+
+    # --- Dateien --------------------------------------------------------------
+
+    def add_paths(self, paths: list[Path]) -> None:
+        if self.busy():
+            return
+        known = {str(it.source) for it in self.items}
+        tpl = self.label_tpl.text().strip()
+        for p in paths:
+            p = Path(p)
+            if str(p) in known:
+                continue
+            known.add(str(p))
+            n = len(self.items) + 1
+            self.items.append(seriesmod.Item(p, tpl.replace("{n}", str(n)) if tpl else None))
+        if self.items and not self.outdir.text().strip():
+            self.outdir.setText(str(self.items[0].source.parent))
+        self.refresh()
+
+    def _choose_files(self):
+        fns, _ = QFileDialog.getOpenFileNames(self, S.BTN_ADD_FILES)
+        if fns:
+            self.add_paths([Path(f) for f in fns])
+
+    def _choose_dir(self):
+        d = QFileDialog.getExistingDirectory(self, S.BTN_CHOOSE_DIR)
+        if d:
+            self.add_paths([Path(d)])
+
+    def selected_rows(self) -> list[int]:
+        return sorted({i.row() for i in self.table.selectedIndexes()})
+
+    def _relabel(self):
+        tpl = self.label_tpl.text().strip()
+        if tpl:
+            for i, it in enumerate(self.items, 1):
+                it.label = tpl.replace("{n}", str(i))
+
+    def _remove(self):
+        rows = self.selected_rows()
+        for r in reversed(rows):
+            if 0 <= r < len(self.items):
+                del self.items[r]
+        self._relabel()
+        self.refresh()
+
+    def _move(self, delta: int):
+        rows = self.selected_rows()
+        if len(rows) != 1:
+            return
+        r, t = rows[0], rows[0] + delta
+        if not (0 <= t < len(self.items)):
+            return
+        self.items[r], self.items[t] = self.items[t], self.items[r]
+        self._relabel()
+        self.refresh()
+        self.table.selectRow(t)
+
+    def _choose_outdir(self):
+        d = QFileDialog.getExistingDirectory(self, S.SER_LBL_OUTDIR, self.outdir.text())
+        if d:
+            self.outdir.setText(d)
+
+    def _choose_file(self):
+        fn, _ = QFileDialog.getSaveFileName(self, S.SER_LBL_FILE, self.file.text(),
+                                            f"pytlock (*{seriesmod.SUFFIX})")
+        if fn:
+            self.file.setText(fn)
+            self.file_auto = False
+            self.refresh()
+
+    # --- Laden ----------------------------------------------------------------
+
+    def _open(self):
+        fn, _ = QFileDialog.getOpenFileName(self, S.BTN_OPEN, self.outdir.text(),
+                                            f"pytlock (*{seriesmod.SUFFIX})")
+        if fn:
+            self.load(Path(fn))
+
+    def load(self, path: Path) -> bool:
+        try:
+            ser = seriesmod.Series.load(path)
+        except seriesmod.SeriesError as exc:
+            QMessageBox.warning(self, S.APP_TITLE, str(exc))
+            return False
+        self.set_series(ser)
+        self.result.setPlainText(S.SER_OPENED.format(path=path))
+        return True
+
+    def set_series(self, ser: seriesmod.Series) -> None:
+        self._building = True
+        try:
+            self.loaded_path = ser.path
+            self.file_auto = False
+            self.items = list(ser.items)
+            self.results = list(ser.results)
+            self.name.setText(ser.name)
+            r = ser.rule.start
+            self.first.setDateTime(QDateTime(QDate(r.year, r.month, r.day), QTime(r.hour, r.minute)))
+            self.repeat.setCurrentIndex(seriesmod.REPEATS.index(ser.rule.repeat))
+            self.every.setValue(int(ser.rule.every))
+            self.label_tpl.setText(infer_template([it.label for it in ser.items]))
+            self.fmt_pytlock.setChecked(ser.fmt in ("pytlock", "both"))
+            self.fmt_html.setChecked(ser.fmt in ("html", "both"))
+            self.outdir.setText(str(ser.output_dir()))
+            self.file.setText(str(ser.path) if ser.path else "")
+        finally:
+            self._building = False
+        self.refresh()
+
+    # --- Anzeige --------------------------------------------------------------
+
+    def refresh(self) -> None:
+        if self._building:
+            return
+        ser = self.build_series()
+        try:
+            self.plan = ser.plan()
+        except seriesmod.SeriesError as exc:
+            self.plan = []
+            self.check_lbl.setText(str(exc))
+            return
+        self._building = True
+        try:
+            self.table.setRowCount(len(self.plan))
+            for row, e in enumerate(self.plan):
+                time = seriesmod.fmt_time(e.time) + (f"  ({S.SER_PINNED})" if e.pinned else "")
+                label = e.item.label or ""
+                status = self.row_state.get(e.index) or (
+                    S.SER_STATUS_DONE if e.done else S.SER_STATUS_OPEN)
+                values = [str(e.index), time, e.item.source.name, label,
+                          " + ".join(o.name for o in e.outputs), status]
+                for col, val in enumerate(values):
+                    cell = QTableWidgetItem(val)
+                    flags = Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsSelectable
+                    if col == COL_LABEL and not self.busy():
+                        flags |= Qt.ItemFlag.ItemIsEditable
+                    cell.setFlags(flags)
+                    if col == COL_FILE:
+                        cell.setToolTip(str(e.item.source))
+                    elif col == COL_OUT:
+                        cell.setToolTip("\n".join(str(o) for o in e.outputs))
+                    elif col == COL_STATUS:
+                        cell.setToolTip(status)
+                    if e.group is not None:
+                        cell.setBackground(QBrush(group_color(e.group)))
+                    self.table.setItem(row, col, cell)
+        finally:
+            self._building = False
+        self._show_check(ser)
+
+    def _show_check(self, ser: seriesmod.Series) -> None:
+        if not self.items:
+            self.check_lbl.setText("")
+            self.check_lbl.setStyleSheet("")
+            self.go.setEnabled(False)
+            return
+        c = seriesmod.check(ser, self.plan)
+        errors = list(c.errors)
+        p = ser.path
+        if p is None:
+            errors.append(S.SER_NO_FILE)
+        elif p.exists() and p != self.loaded_path:
+            errors.append(S.SER_FILE_EXISTS_GUI.format(path=p))
+        lines = ([S.SER_CHECK_HEAD] + ["• " + e for e in errors] if errors else []) + c.notes
+        self.check_lbl.setText("\n".join(lines))
+        self.check_lbl.setStyleSheet("color: #d93025;" if errors else "color: palette(mid);")
+        self.go.setEnabled(not errors and not self.busy())
+
+    # --- Lauf -----------------------------------------------------------------
+
+    def _run(self):
+        ser = self.build_series()
+        plan = ser.plan()
+        c = seriesmod.check(ser, plan)
+        if ser.path is None or (ser.path.exists() and ser.path != self.loaded_path) or c.errors:
+            self.refresh()
+            return
+        try:
+            ser.save()
+        except OSError as exc:
+            QMessageBox.warning(self, S.APP_TITLE, S.MSG_ERROR.format(detail=exc))
+            return
+        self.loaded_path = ser.path
+        self.row_state = {e.index: S.SER_STATUS_WAIT for e in plan if not e.done}
+        self._running = ser
+        self._total = sum(1 for e in plan if not e.done)
+        self._finished = 0
+        st = self.settings
+
+        def job(cancel, progress):
+            return seriesmod.run(
+                ser, drand=st.drand(), tle=st.tle(), tsas=st.tsas, post=st.post,
+                anchors=st.anchors, cancel=cancel,
+                progress=lambda n, ph, d, t: self.row_progress.emit(n, ph, d, t),
+                on_item=self.item_done.emit,
+                notify=lambda msg: progress(msg, 0, 0))
+
+        self.start_job(job)
+
+    def start_job(self, job) -> None:
+        for w in self._edit_widgets:
+            w.setEnabled(False)
+        self.start(job, self._done, [self.go])
+        self.refresh()
+
+    def _row_progress(self, n: int, phase: str, done: int, total: int) -> None:
+        text = PHASES.get(phase, phase).rstrip(" …")
+        pct = 100 * done // total if total > 0 else 0
+        self.row_state[n] = S.SER_STATUS_RUNNING.format(phase=text, pct=pct)
+        self.phase.setText(S.SER_PROGRESS.format(n=n) + text)
+        if self._total:
+            part = done / total if total > 0 else 0
+            self.bar.setRange(0, 1000)
+            self.bar.setValue(int(1000 * (self._finished + part) / self._total))
+        self._update_row(n)
+
+    def _item_done(self, o: seriesmod.Outcome) -> None:
+        if o.skipped:
+            return
+        self._finished += 1
+        self.row_state[o.index] = (S.SER_STATUS_DONE if o.ok
+                                   else S.SER_STATUS_FAILED.format(error=o.error))
+        if self._running is not None:
+            self.results = list(self._running.results)
+        self._update_row(o.index)
+
+    def _update_row(self, n: int) -> None:
+        row = n - 1
+        cell = self.table.item(row, COL_STATUS)
+        if cell is not None:
+            self._building = True
+            try:
+                cell.setText(self.row_state.get(n, ""))
+                cell.setToolTip(cell.text())
+            finally:
+                self._building = False
+
+    def _finish(self) -> None:
+        super()._finish()
+        for w in self._edit_widgets:
+            w.setEnabled(True)
+        if self._running is not None:
+            self.results = list(self._running.results)
+        self._running = None
+        # Fehlertexte behalten, Laufzustände (wartet/läuft) verwerfen
+        self.row_state = {n: t for n, t in self.row_state.items()
+                          if t not in (S.SER_STATUS_WAIT, S.SER_STATUS_DONE)
+                          and not t.startswith(S.SER_STATUS_RUNNING.split("{")[0])}
+        self.refresh()
+
+    def _done(self, outcomes: list[seriesmod.Outcome]) -> None:
+        ok = sum(1 for o in outcomes if o.ok and not o.skipped)
+        failed = [o for o in outcomes if not o.ok]
+        skipped = sum(1 for o in outcomes if o.skipped)
+        lines = [S.SER_SUMMARY.format(ok=ok, total=len(outcomes), failed=len(failed),
+                                      skipped=skipped)]
+        lines += [S.SER_ITEM_FAIL.format(n=o.index, error=o.error) for o in failed]
+        lines += [S.SER_SAVED.format(path=self.loaded_path), "", S.MSG_SOURCE_WARNING]
+        self.result.setPlainText("\n".join(lines))
+
+    # --- Sprachwechsel --------------------------------------------------------
+
+    def get_state(self) -> dict:
+        return {"items": list(self.items), "results": list(self.results),
+                "loaded": self.loaded_path, "file": self.file.text(),
+                "file_auto": self.file_auto, "name": self.name.text(),
+                "start": self.first.dateTime(), "repeat": self.repeat.currentIndex(),
+                "every": self.every.value(), "tpl": self.label_tpl.text(),
+                "fmt_p": self.fmt_pytlock.isChecked(), "fmt_h": self.fmt_html.isChecked(),
+                "outdir": self.outdir.text(), "result": self.result.toPlainText(),
+                "row_state": dict(self.row_state)}
+
+    def set_state(self, st: dict) -> None:
+        self._building = True
+        try:
+            self.items, self.results = st["items"], st["results"]
+            self.loaded_path, self.file_auto = st["loaded"], st["file_auto"]
+            self.name.setText(st["name"])
+            self.first.setDateTime(st["start"])
+            self.repeat.setCurrentIndex(st["repeat"])
+            self.every.setValue(st["every"])
+            self.label_tpl.setText(st["tpl"])
+            self.fmt_html.setChecked(st["fmt_h"])
+            self.fmt_pytlock.setChecked(st["fmt_p"])
+            self.outdir.setText(st["outdir"])
+            self.file.setText(st["file"])
+            self.row_state = st["row_state"]
+        finally:
+            self._building = False
+        self.result.setPlainText(st["result"])
+        self.every_unit.setText(S.SER_UNITS[self.repeat.currentData()])
+        self.refresh()
+

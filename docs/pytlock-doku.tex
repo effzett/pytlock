@@ -428,8 +428,16 @@ Mit selbstentschlüsselnden Dateien (\texttt{.tlock.html}) brauchen die
 Lernenden dafür kein eigenes Programm; ein Browser genügt.
 
 \subsection*{Serien: viele Lösungen, regelmäßige Termine}
-Wer ein ganzes Semester vorbereitet, legt eine \emph{Serie} an (ab Version 0.5.0
-über die Kommandozeile, eine Oberfläche folgt):
+Wer ein ganzes Semester vorbereitet, legt eine \emph{Serie} an. Im Reiter
+\enquote{Serie} (ab Version 0.5.2) zieht man die Dateien in die Liste, wählt
+ersten Termin und Wiederholung, optional eine Bezeichnung wie
+\enquote{Aufgabe \{n\}}, und klickt \enquote{Serie verschlüsseln}. Die Vorschau
+zeigt vorab Termine und Ausgabenamen; gleiche Termine sind farbig markiert,
+Probleme (fehlende Datei, Termin in der Vergangenheit) stehen darunter und
+verhindern den Start. Während des Laufs zeigt jede Zeile ihren Fortschritt.
+Über \enquote{Öffnen …} lässt sich eine Serie später laden und um weitere
+Dateien ergänzen; schon verschlüsselte werden übersprungen.
+Dasselbe geht über die Kommandozeile (ab 0.5.0):
 \begin{verbatim}
 pytlock series init "Kurs C.pytlock-serie" loesungen/*.pdf \
         --start 2027-01-12T08:00 --repeat weekly --label "Aufgabe {n}"
@@ -506,6 +514,15 @@ schafft der Download im Terminal per \texttt{curl}, wie in
 \Needspace{12\baselineskip}
 \section{Versionsgeschichte}
 \newcommand{\version}[2]{\par\Needspace{6\baselineskip}\medskip\noindent{\sffamily\bfseries\color{akzent}Version #1}\hfill{\sffamily\small\color{gray}#2}\par\nobreak}
+
+\version{0.5.2}{12.\,12.\,2026}
+  \begin{itemize}[topsep=1pt,itemsep=1pt]
+    \item Neu: Reiter \enquote{Serie} in der Oberfläche. Dateien per Drag \& Drop,
+          Regel, Bezeichnungsvorlage (einzeln in der Tabelle änderbar),
+          Reihenfolge ändern, Vorschau mit farbig markierten gleichen Terminen,
+          Prüfung vor dem Start, Fortschritt und Fehler je Zeile, Seriendatei
+          öffnen und weiterführen.
+  \end{itemize}
 
 \version{0.5.1}{12.\,12.\,2026}
   \begin{itemize}[topsep=1pt,itemsep=1pt]

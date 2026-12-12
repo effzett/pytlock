@@ -651,7 +651,7 @@ class MainWindow(QMainWindow):
             self.status_text.setText(S.STATUS_READY)
 
     def panels(self) -> list[OpPanel]:
-        return [self.enc, self.dec]
+        return [self.enc, self.dec, self.ser]
 
     # --- Sprache -------------------------------------------------------------
 
@@ -662,6 +662,9 @@ class MainWindow(QMainWindow):
         self.dec = DecryptTab(self.settings)
         self.tabs.addTab(self.enc, S.TAB_ENCRYPT)
         self.tabs.addTab(self.dec, S.TAB_DECRYPT)
+        from .series_tab import SeriesTab    # importiert Teile dieses Moduls
+        self.ser = SeriesTab(self.settings)
+        self.tabs.addTab(self.ser, S.TAB_SERIES)
         self.setCentralWidget(self.tabs)   # löscht eine vorherige Oberfläche
 
     def _build_language_menu(self) -> None:
@@ -712,6 +715,7 @@ class MainWindow(QMainWindow):
             "enc_label": e.label.text(),
             "dec_src": d.src.text(), "dec_outdir": d.outdir.text(),
             "dec_info": d.info, "dec_inspected": d._inspected,
+            "ser": self.ser.get_state(),
         }
 
     def _restore_state(self, st: dict) -> None:
@@ -738,6 +742,7 @@ class MainWindow(QMainWindow):
             d.info = st["dec_info"]
             d._inspected = st["dec_inspected"]
             d.show_info(d.info)
+        self.ser.set_state(st["ser"])
         self.tabs.setCurrentIndex(st["tab"])
 
     def confirm_quit(self) -> bool:

@@ -203,6 +203,12 @@ Container untereinander.
 - **Wanduhrzeit:** Termine werden als Ortszeit geplant und erst beim
   Verschlüsseln in UTC umgerechnet; so bleibt „jeden Dienstag 8:00“ über die
   Zeitumstellung stabil.
+- **Oberfläche (ab 0.5.2):** Der Reiter ist das Modell – aus den Eingaben
+  entsteht bei jeder Änderung eine `Series`, deren Plan und Prüfung live
+  angezeigt werden. Start nur ohne offene Fehler. Eine vorhandene Seriendatei
+  wird nie überschrieben, außer sie wurde geöffnet (dann wird sie
+  weitergeführt). Fortschritt je Zeile über eigene Qt-Signale aus dem
+  Hintergrund-Thread.
 - **Keine Feiertage:** „Werktags“ heißt Mo–Fr. Feiertage sind regional
   verschieden; einzelne Termine lassen sich festlegen (`pinned`).
 

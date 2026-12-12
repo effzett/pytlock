@@ -1,0 +1,208 @@
+"""Reiter „Serie“ der Oberfläche."""
+import json
+import os
+import threading
+import zipfile
+from datetime import datetime, timedelta
+from pathlib import Path
+
+import pytest
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+pytest.importorskip("pytestqt")
+
+from PySide6.QtCore import QDate, QDateTime, QTime  # noqa: E402
+
+from pytlock import series as ser  # noqa: E402
+from pytlock.gui.app import MainWindow  # noqa: E402
+from pytlock.gui.series_tab import COL_LABEL, COL_STATUS, infer_template  # noqa: E402
+from test_gui import LATEST, TestSettings  # noqa: E402
+
+
+def _files(tmp_path, n):
+    d = tmp_path / "q"
+    d.mkdir(exist_ok=True)
+    out = []
+    for i in range(1, n + 1):
+        p = d / f"Lösung {i}.txt"
+        p.write_text(f"Inhalt {i}")
+        out.append(p)
+    return out
+
+
+def _window(qtbot, fake_tle, tsa, monkeypatch, tmp_path):
+    monkeypatch.setenv("PYTLOCK_CONFIG", str(tmp_path / "cfg.json"))
+    w = MainWindow(TestSettings(fake_tle, tsa, LATEST))
+    qtbot.addWidget(w)
+    w.confirm_quit = lambda: True      # ein Fehlschlag darf nicht am Dialog hängen
+    return w, w.ser
+
+
+def _future(t, days=3):
+    d = datetime.now() + timedelta(days=days)
+    t.first.setDateTime(QDateTime(QDate(d.year, d.month, d.day), QTime(8, 0)))
+
+
+def _cell(t, row, col):
+    return t.table.item(row, col).text()
+
+
+def test_infer_template():
+    assert infer_template(["Aufgabe 1", "Aufgabe 2", "Aufgabe 3"]) == "Aufgabe {n}"
+    assert infer_template(["1. Woche", "2. Woche"]) == "{n}. Woche"
+    assert infer_template(["A", "B"]) == ""
+    assert infer_template(["Aufgabe 1", None]) == ""
+
+
+def test_add_files_template_and_suggestions(qtbot, tmp_path, fake_tle, tsa, monkeypatch):
+    w, t = _window(qtbot, fake_tle, tsa, monkeypatch, tmp_path)
+    files = _files(tmp_path, 3)
+    assert not t.go.isEnabled()
+    t.label_tpl.setText("Aufgabe {n}")
+    t._template_edited("Aufgabe {n}")
+    t.add_paths(files + [files[0]])                       # doppelt wird ignoriert
+    t.name.setText("Kurs C")
+    assert t.table.rowCount() == 3
+    assert t.outdir.text() == str(files[0].parent)
+    assert t.file.text() == str(files[0].parent / "Kurs C.pytlock-serie")
+    assert [_cell(t, r, COL_LABEL) for r in range(3)] == ["Aufgabe 1", "Aufgabe 2", "Aufgabe 3"]
+    # Zeile verschieben: Bezeichnungen folgen der Nummer
+    t.table.selectRow(2)
+    t._move(-1)
+    assert t.items[1].source == files[2] and t.items[1].label == "Aufgabe 2"
+    # einzeln ändern
+    t.table.item(0, COL_LABEL).setText("Einführung")
+    assert t.items[0].label == "Einführung"
+
+
+def test_duplicate_dates_are_colored(qtbot, tmp_path, fake_tle, tsa, monkeypatch):
+    w, t = _window(qtbot, fake_tle, tsa, monkeypatch, tmp_path)
+    t.add_paths(_files(tmp_path, 3))
+    t.first.setDateTime(QDateTime(QDate(2027, 1, 12), QTime(8, 0)))
+    t.items[2].pinned = datetime(2027, 1, 12, 8, 0)
+    t.refresh()
+    bg = [t.table.item(r, 0).background().color() for r in range(3)]
+    assert bg[0] == bg[2] and bg[0].alpha() > 0
+    from PySide6.QtCore import Qt
+    assert t.table.item(1, 0).background().style() == Qt.BrushStyle.NoBrush   # keine Farbe
+    assert "mehreren Dateien" in t.check_lbl.text()
+
+
+def test_check_blocks_start(qtbot, tmp_path, fake_tle, tsa, monkeypatch):
+    w, t = _window(qtbot, fake_tle, tsa, monkeypatch, tmp_path)
+    files = _files(tmp_path, 2)
+    t.add_paths(files)
+    t.first.setDateTime(QDateTime(QDate(2020, 1, 1), QTime(8, 0)))
+    assert not t.go.isEnabled() and "Vergangenheit" in t.check_lbl.text()
+    _future(t)
+    assert t.go.isEnabled(), t.check_lbl.text()
+    # vorhandene, nicht geladene Seriendatei wird nicht überschrieben
+    Path(t.file.text()).write_text("{}")
+    t.refresh()
+    assert not t.go.isEnabled() and "gibt es schon" in t.check_lbl.text()
+
+
+def test_run_series_in_gui_and_reload(qtbot, tmp_path, fake_tle, tsa, monkeypatch):
+    w, t = _window(qtbot, fake_tle, tsa, monkeypatch, tmp_path)
+    files = _files(tmp_path, 3)
+    t.label_tpl.setText("Aufgabe {n}")
+    t._template_edited("Aufgabe {n}")
+    t.add_paths(files)
+    t.name.setText("Kurs")
+    _future(t)
+    t.repeat.setCurrentIndex(ser.REPEATS.index("daily"))
+    t.fmt_html.setChecked(True)
+    files[1].unlink()                           # Nr. 2 fehlt -> Start gesperrt
+    t.refresh()
+    assert not t.go.isEnabled() and "Quelle nicht gefunden" in t.check_lbl.text()
+    files[1].write_text("Inhalt 2")
+    t.refresh()
+    t.go.click()
+    qtbot.waitUntil(lambda: t.worker is None and bool(t.result.toPlainText()), timeout=30000)
+    assert "3 von 3 verschlüsselt" in t.result.toPlainText(), t.result.toPlainText()
+    assert [_cell(t, r, COL_STATUS) for r in range(3)] == ["fertig"] * 3
+    sfile = Path(t.file.text())
+    data = json.loads(sfile.read_text(encoding="utf-8"))
+    assert len(data["results"]) == 3 and data["output"]["format"] == "both"
+    out = files[0].parent / data["results"][0]["outputs"][0]
+    with zipfile.ZipFile(out) as z:
+        assert json.loads(z.read("pytlock.json"))["label"] == "Aufgabe 1"
+    assert "schon verschlüsselt" in t.check_lbl.text()
+
+    # in einem neuen Fenster laden: alles wieder da, fertig markiert
+    w2, t2 = _window(qtbot, fake_tle, tsa, monkeypatch, tmp_path)
+    assert t2.load(sfile)
+    assert t2.name.text() == "Kurs" and t2.label_tpl.text() == "Aufgabe {n}"
+    assert t2.repeat.currentData() == "daily" and t2.fmt() == "both"
+    assert [_cell(t2, r, COL_STATUS) for r in range(3)] == ["fertig"] * 3
+    # Datei ergänzen und weiterführen: nur die neue wird verschlüsselt
+    extra = files[0].parent / "Lösung 4.txt"
+    extra.write_text("Inhalt 4")
+    t2.add_paths([extra])
+    assert t2.go.isEnabled(), t2.check_lbl.text()
+    t2.go.click()
+    qtbot.waitUntil(lambda: t2.worker is None and bool(t2.result.toPlainText()), timeout=30000)
+    assert "1 von 4 verschlüsselt, 0 fehlgeschlagen, 3 übersprungen" in t2.result.toPlainText()
+    assert len(json.loads(sfile.read_text(encoding="utf-8"))["results"]) == 4
+
+
+def test_failed_item_shows_error_in_row(qtbot, tmp_path, fake_tle, tsa, monkeypatch):
+    w, t = _window(qtbot, fake_tle, tsa, monkeypatch, tmp_path)
+    files = _files(tmp_path, 2)
+    t.add_paths(files)
+    _future(t)
+    real = ser.core.encrypt_file
+
+    def flaky(src, *a, **kw):
+        if src == files[1]:
+            raise ser.core.PytlockError("kaputt")
+        return real(src, *a, **kw)
+    monkeypatch.setattr(ser.core, "encrypt_file", flaky)
+    t.go.click()
+    qtbot.waitUntil(lambda: t.worker is None and bool(t.result.toPlainText()), timeout=30000)
+    assert _cell(t, 0, COL_STATUS) == "fertig"
+    assert _cell(t, 1, COL_STATUS) == "Fehler: kaputt"
+    assert "1 fehlgeschlagen" in t.result.toPlainText()
+
+
+def test_inputs_locked_while_running_and_cancel(qtbot, tmp_path, fake_tle, tsa, monkeypatch):
+    w, t = _window(qtbot, fake_tle, tsa, monkeypatch, tmp_path)
+    t.add_paths(_files(tmp_path, 2))
+    _future(t)
+    release = threading.Event()
+
+    def job(cancel, progress):
+        t.row_progress.emit(1, "timestamp", 1, 2)
+        while not cancel.is_set() and not release.is_set():
+            release.wait(0.05)
+        from pytlock.tle import Cancelled
+        raise Cancelled()
+    t.start_job(job)
+    w.confirm_quit = lambda: True          # bei einem Fehlschlag nicht am Dialog hängen
+    qtbot.waitUntil(lambda: _cell(t, 0, COL_STATUS).startswith("läuft"), timeout=3000)
+    assert "Hole Zeitstempel 50 %" in _cell(t, 0, COL_STATUS)
+    assert not t.name.isEnabled() and not t.remove_btn.isEnabled()
+    w.inform = lambda text: None
+    assert not w.change_language("en")
+    t._cancel()
+    qtbot.waitUntil(lambda: t.worker is None, timeout=5000)
+    assert t.name.isEnabled() and t.result.toPlainText()
+    assert not _cell(t, 0, COL_STATUS).startswith("läuft")
+
+
+def test_language_switch_keeps_series(qtbot, tmp_path, fake_tle, tsa, monkeypatch):
+    from pytlock import strings as S
+    w, t = _window(qtbot, fake_tle, tsa, monkeypatch, tmp_path)
+    t.add_paths(_files(tmp_path, 2))
+    t.name.setText("Kurs")
+    t.items[1].label = "Spezial"
+    t.refresh()
+    try:
+        w.change_language("en")
+        t2 = w.ser
+        assert t2 is not t and t2.name.text() == "Kurs" and t2.table.rowCount() == 2
+        assert t2.table.horizontalHeaderItem(1).text() == "Date"
+        assert t2.items[1].label == "Spezial"
+        assert _cell(t2, 0, COL_STATUS) == "open"
+    finally:
+        S.set_language("de")

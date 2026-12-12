@@ -314,3 +314,31 @@ LBL_LABEL = "Label:"
 LBL_LABEL_HINT = "optional, public – visible before the release, e.g. “Exercise 4”"
 INFO_LABEL = "Label: {label}\n"
 WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+
+# --- "Series" tab (GUI)
+TAB_SERIES = "Series"
+BTN_OPEN = "Open …"
+BTN_ADD_FILES = "Files …"
+BTN_REMOVE = "Remove"
+BTN_RUN_SERIES = "Encrypt series"
+TIP_UP = "Move the selected file one date earlier"
+TIP_DOWN = "Move the selected file one date later"
+SER_LBL_FILE = "Series file:"
+SER_LBL_NAME = "Name:"
+SER_LBL_START = "First date:"
+SER_LBL_EVERY = "every"
+SER_LBL_FORMAT = "Output as:"
+SER_LBL_OUTDIR = "Output folder:"
+SER_UNITS = {"daily": "day(s)", "workdays": "workday(s) (Mon–Fri)", "weekly": "week(s)",
+             "monthly": "month(s)"}
+SER_LABEL_HINT = "optional, public, e.g. “Exercise {n}” – {n} becomes the number; editable per row in the table"
+SER_COLUMNS = ["No.", "Date", "File", "Label", "Output", "Status"]
+SER_DROP_HINT = "Drag files or folders into the list"
+SER_OPENED = "Series file loaded: {path}"
+SER_NO_FILE = "No series file given."
+SER_FILE_EXISTS_GUI = ("The series file already exists: {path} – load it with “Open …” to "
+                       "continue it, or choose a different name.")
+SER_CHECK_HEAD = "To resolve before starting:"
+SER_STATUS_WAIT = "waiting"
+SER_STATUS_RUNNING = "running: {phase} {pct} %"
+SER_STATUS_FAILED = "Error: {error}"

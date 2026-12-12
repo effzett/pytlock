@@ -312,3 +312,31 @@ LBL_LABEL = "Bezeichnung:"
 LBL_LABEL_HINT = "optional, öffentlich – vor der Freigabe sichtbar, z. B. „Aufgabe 4“"
 INFO_LABEL = "Bezeichnung: {label}\n"
 WEEKDAYS = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"]
+
+# --- Reiter „Serie“ (GUI)
+TAB_SERIES = "Serie"
+BTN_OPEN = "Öffnen …"
+BTN_ADD_FILES = "Dateien …"
+BTN_REMOVE = "Entfernen"
+BTN_RUN_SERIES = "Serie verschlüsseln"
+TIP_UP = "Ausgewählte Datei einen Termin früher"
+TIP_DOWN = "Ausgewählte Datei einen Termin später"
+SER_LBL_FILE = "Seriendatei:"
+SER_LBL_NAME = "Name:"
+SER_LBL_START = "Erster Termin:"
+SER_LBL_EVERY = "alle"
+SER_LBL_FORMAT = "Ausgabe als:"
+SER_LBL_OUTDIR = "Ausgabeordner:"
+SER_UNITS = {"daily": "Tag(e)", "workdays": "Werktag(e) (Mo–Fr)", "weekly": "Woche(n)",
+             "monthly": "Monat(e)"}
+SER_LABEL_HINT = "optional, öffentlich, z. B. „Aufgabe {n}“ – {n} wird die Nummer; einzeln in der Tabelle änderbar"
+SER_COLUMNS = ["Nr.", "Termin", "Datei", "Bezeichnung", "Ausgabe", "Status"]
+SER_DROP_HINT = "Dateien oder Ordner in die Liste ziehen"
+SER_OPENED = "Seriendatei geladen: {path}"
+SER_NO_FILE = "Keine Seriendatei angegeben."
+SER_FILE_EXISTS_GUI = ("Die Seriendatei gibt es schon: {path} – über „Öffnen …“ laden, um sie "
+                       "weiterzuführen, oder einen anderen Namen wählen.")
+SER_CHECK_HEAD = "Vor dem Start zu klären:"
+SER_STATUS_WAIT = "wartet"
+SER_STATUS_RUNNING = "läuft: {phase} {pct} %"
+SER_STATUS_FAILED = "Fehler: {error}"

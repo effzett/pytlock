@@ -35,12 +35,14 @@ wird über RFC-3161-Zeitstempel belegt.
   dem Zielzeitpunkt ohne pytlock. Bis 20 MB, weil der Browser die Datei
   vollständig im Speicher hält; für `.pytlock`-Dateien gibt es keine Grenze.
 
-- **Serien (Kommandozeile, ab 0.5.0):** mehrere Dateien auf regelmäßige Termine
+- **Serien (Reiter „Serie“ ab 0.5.2, Kommandozeile ab 0.5.0):** mehrere Dateien auf regelmäßige Termine
   (täglich, werktags, wöchentlich, monatlich, jeder n-te), einzelne Termine
   festlegbar. Die Seriendatei `.pytlock-serie` hält Plan und Zuordnung
   Quelle → Ausgabe; Ausgabenamen enthalten Nummer und Datum. Eine optionale
   öffentliche Bezeichnung („Aufgabe 3“) ist schon vor der Freigabe sichtbar.
-  Format: [docs/FORMAT.md](docs/FORMAT.md#seriendatei-pytlock-serie-ab-050).
+  In der Oberfläche: Dateien in die Liste ziehen, Regel wählen, die Vorschau
+  zeigt Termine und Ausgabenamen (gleiche Termine farbig), Fortschritt je Zeile;
+  eine vorhandene Serie lässt sich öffnen und weiterführen. Format: [docs/FORMAT.md](docs/FORMAT.md#seriendatei-pytlock-serie-ab-050).
 
 Hintergrund, Entscheidungen und Bedrohungsmodell: [docs/DESIGN.md](docs/DESIGN.md).
 
