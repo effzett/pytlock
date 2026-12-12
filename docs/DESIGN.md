@@ -209,6 +209,12 @@ Container untereinander.
   wird nie überschrieben, außer sie wurde geöffnet (dann wird sie
   weitergeführt). Fortschritt je Zeile über eigene Qt-Signale aus dem
   Hintergrund-Thread.
+- **Kalender (ab 0.5.4):** `.ics` nach RFC 5545, ein Termin je Freigabezeit
+  (gleiche Zeiten zusammengefasst), 15 Minuten lang, Zeiten in UTC. Der Titel
+  enthält nur Serienname und Bezeichnung bzw. Nummer – der Originalname der
+  Datei soll bis zur Freigabe verborgen bleiben, und Kalender werden oft geteilt.
+  UID aus Serienname, Zeit und Nummer: erneuter Import aktualisiert statt zu
+  verdoppeln, solange Name und Reihenfolge gleich bleiben.
 - **Keine Feiertage:** „Werktags“ heißt Mo–Fr. Feiertage sind regional
   verschieden; einzelne Termine lassen sich festlegen (`pinned`).
 

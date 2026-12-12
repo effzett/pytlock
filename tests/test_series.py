@@ -431,3 +431,54 @@ def test_cli_init_once(tmp_path, fake_tle, tsa, monkeypatch, capsys):
                      "--start", "2027-01-12T08:00", "--repeat", "once"]) == 0
     out = capsys.readouterr().out
     assert out.count("Di 12.01.2027 08:00") >= 3 and "[A]" not in out
+
+
+# --------------------------------------------------------------------------
+# Kalender
+# --------------------------------------------------------------------------
+
+def _unfold(ics: str) -> list[str]:
+    return ics.replace("\r\n ", "").split("\r\n")
+
+
+def test_ics_one_event_per_date_neutral_titles(tmp_path):
+    srcs = _sources(tmp_path, 3)                # „Lösung 01.txt“ … – geheim
+    s = ser.new(tmp_path / "Kurs C, Teil 1", start=datetime(2027, 3, 23, 8, 0), sources=srcs,
+                label="Aufgabe {n}", fmt="both")
+    s.items[2].pinned = datetime(2027, 3, 30, 8, 0)          # gleicher Termin wie Nr. 2
+    s.items[1].label = None                                  # ohne Bezeichnung -> Nr.
+    ics = ser.to_ics(s, now=datetime(2026, 12, 12, tzinfo=timezone.utc))
+    assert ics.endswith("END:VCALENDAR\r\n") and "\n" not in ics.replace("\r\n", "")
+    assert all(len(line.encode()) <= 75 for line in ics.split("\r\n"))
+    lines = _unfold(ics)
+    assert lines.count("BEGIN:VEVENT") == 2
+    summaries = [x for x in lines if x.startswith("SUMMARY:")]
+    assert summaries == ["SUMMARY:Kurs C\\, Teil 1: Freigabe Aufgabe 1",
+                         "SUMMARY:Kurs C\\, Teil 1: Freigabe Nr. 2\\, Aufgabe 3"]
+    assert "Lösung" not in ics                               # Originalnamen bleiben verborgen
+    starts = [x for x in lines if x.startswith("DTSTART:")]
+    want = ser.local(datetime(2027, 3, 23, 8, 0)).astimezone(timezone.utc)
+    assert starts[0] == "DTSTART:" + want.strftime("%Y%m%dT%H%M%SZ")
+    desc = [x for x in lines if x.startswith("DESCRIPTION:")][1]
+    assert "-03-20270330.pytlock" in desc and "-03-20270330.tlock.html" in desc
+    uids = [x for x in lines if x.startswith("UID:")]
+    assert len(set(uids)) == 2 and all("," not in u for u in uids)
+
+
+def test_ics_path_next_to_series_file(tmp_path):
+    s = ser.new(tmp_path / "Kurs C", start=datetime(2027, 1, 1, 8), sources=_sources(tmp_path, 1))
+    assert ser.ics_path(s) == tmp_path / "Kurs C.ics"
+
+
+def test_cli_series_ics(tmp_path, fake_tle, tsa, monkeypatch, capsys):
+    cli = _cli_settings(monkeypatch, tmp_path, fake_tle, tsa)
+    srcs = _sources(tmp_path, 3)
+    f = tmp_path / "k.pytlock-serie"
+    cli.main(["--lang", "de", "series", "init", str(f), *map(str, srcs),
+              "--start", "2027-01-12T08:00", "--repeat", "once"])
+    capsys.readouterr()
+    assert cli.main(["--lang", "de", "series", "ics", str(f)]) == 0
+    assert "(1 Termin(e))" in capsys.readouterr().out
+    assert _unfold((tmp_path / "k.ics").read_bytes().decode("utf-8")).count("BEGIN:VEVENT") == 1
+    out = tmp_path / "anders.ics"
+    assert cli.main(["--lang", "de", "series", "ics", str(f), "-o", str(out)]) == 0 and out.is_file()

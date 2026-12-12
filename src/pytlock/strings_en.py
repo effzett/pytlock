@@ -333,7 +333,7 @@ SER_UNITS = {"daily": "day(s)", "workdays": "workday(s) (Mon–Fri)", "weekly": 
              "monthly": "month(s)", "once": ""}
 SER_LABEL_HINT = "optional, public, e.g. “Exercise {n}” – {n} becomes the number; editable per row in the table"
 SER_COLUMNS = ["No.", "Date", "File", "Label", "Output", "Status"]
-SER_DROP_HINT = "Drag files or folders into the list"
+SER_DROP_HINT = "Drag files in · double-click a date to pin it"
 SER_OPENED = "Series file loaded: {path}"
 SER_NO_FILE = "No series file given."
 SER_FILE_EXISTS_GUI = ("The series file already exists: {path} – load it with “Open …” to "
@@ -342,3 +342,19 @@ SER_CHECK_HEAD = "To resolve before starting:"
 SER_STATUS_WAIT = "waiting"
 SER_STATUS_RUNNING = "running: {phase} {pct} %"
 SER_STATUS_FAILED = "Error: {error}"
+
+# --- Calendar / pin a date
+ICS_SUMMARY = "{name}: release {items}"
+ICS_DESCRIPTION = "Can now be decrypted with pytlock:\n{files}"
+ICS_SAVED = "Calendar saved: {path} ({n} event(s))"
+CLI_SERIES_ICS = "save the release dates as a calendar file (.ics)"
+CLI_ICS_OUT = "target file (default: next to the series file, extension .ics)"
+BTN_ICS = "Calendar (.ics) …"
+BTN_SAVE_AS = "Save as …"
+TIP_SAVE_AS = "Where the series file is saved (default: output folder/name.pytlock-serie)"
+TIP_PIN = "Double-click the date to pin it individually"
+PIN_TITLE = "Date for No. {n}"
+PIN_TEXT = "“{file}” is released at:"
+BTN_PIN = "Pin"
+BTN_UNPIN = "Use rule"
+PIN_DONE = "No. {n} is already encrypted; its date can no longer be changed."

@@ -6,12 +6,14 @@ series.run im Hintergrund; jede fertige Datei landet sofort in der Seriendatei.
 """
 from __future__ import annotations
 
+from datetime import datetime
 from pathlib import Path
 
 from PySide6.QtCore import QDate, QDateTime, QTime, Qt, Signal
 from PySide6.QtGui import QBrush, QColor
 from PySide6.QtWidgets import (
-    QAbstractItemView, QCheckBox, QComboBox, QDateTimeEdit, QFileDialog, QHBoxLayout,
+    QAbstractItemView, QCheckBox, QComboBox, QDateTimeEdit, QDialog, QDialogButtonBox,
+    QFileDialog, QHBoxLayout,
     QHeaderView, QLabel, QLineEdit, QMessageBox, QPushButton, QSpinBox, QTableWidget,
     QTableWidgetItem, QVBoxLayout,
 )
@@ -95,7 +97,8 @@ class SeriesTab(OpPanel):
         self.file.textEdited.connect(self._file_edited)
         open_btn = QPushButton(S.BTN_OPEN)
         open_btn.clicked.connect(self._open)
-        file_btn = QPushButton(S.BTN_CHOOSE)
+        file_btn = QPushButton(S.BTN_SAVE_AS)
+        file_btn.setToolTip(S.TIP_SAVE_AS)
         file_btn.clicked.connect(self._choose_file)
 
         self.name = QLineEdit(S.SER_DEFAULT_NAME)
@@ -144,6 +147,7 @@ class SeriesTab(OpPanel):
             hh.setSectionResizeMode(col, QHeaderView.ResizeMode.ResizeToContents)
         hh.setSectionResizeMode(COL_STATUS, QHeaderView.ResizeMode.Stretch)
         self.table.itemChanged.connect(self._cell_changed)
+        self.table.cellDoubleClicked.connect(self._cell_double_clicked)
         self.table.dropped.connect(self.add_paths)
         self.table.setMinimumHeight(180)
 
@@ -161,6 +165,8 @@ class SeriesTab(OpPanel):
         self.down_btn.setFixedWidth(44)
         self.down_btn.setToolTip(S.TIP_DOWN)
         self.down_btn.clicked.connect(lambda: self._move(1))
+        self.ics_btn = QPushButton(S.BTN_ICS)
+        self.ics_btn.clicked.connect(self._export_ics)
 
         self.check_lbl = QLabel()
         self.check_lbl.setWordWrap(True)
@@ -191,6 +197,8 @@ class SeriesTab(OpPanel):
         btns = QHBoxLayout()
         for b in (add_btn, add_dir_btn, self.remove_btn, self.up_btn, self.down_btn):
             btns.addWidget(b)
+        btns.addSpacing(12)
+        btns.addWidget(self.ics_btn)
         btns.addStretch(1)
         hint = QLabel(S.SER_DROP_HINT)
         hint.setStyleSheet("color: palette(mid);")
@@ -207,7 +215,7 @@ class SeriesTab(OpPanel):
         self._edit_widgets = [self.file, open_btn, file_btn, self.name, self.first, self.repeat,
                               self.every, self.label_tpl, self.fmt_pytlock, self.fmt_html,
                               self.outdir, out_btn, add_btn, add_dir_btn, self.remove_btn,
-                              self.up_btn, self.down_btn]
+                              self.up_btn, self.down_btn, self.ics_btn]
         self._repeat_changed()
 
     # --- Modell ---------------------------------------------------------------
@@ -344,6 +352,81 @@ class SeriesTab(OpPanel):
         self.refresh()
         self.table.selectRow(t)
 
+    # --- Termin festlegen -----------------------------------------------------
+
+    def _cell_double_clicked(self, row: int, col: int) -> None:
+        if col == COL_TIME and not self.busy():
+            self._pin_dialog(row)
+
+    def pin_row(self, row: int, when: datetime | None) -> bool:
+        """Termin einer Zeile festlegen (when) oder wieder der Regel überlassen
+        (None). Fertige Dateien behalten ihren Termin."""
+        if not (0 <= row < len(self.plan)):
+            return False
+        e = self.plan[row]
+        if e.done:
+            QMessageBox.information(self, S.APP_TITLE, S.PIN_DONE.format(n=e.index))
+            return False
+        self.items[row].pinned = when.replace(second=0, microsecond=0) if when else None
+        self.refresh()
+        return True
+
+    def _pin_dialog(self, row: int) -> None:
+        if not (0 <= row < len(self.plan)):
+            return
+        e = self.plan[row]
+        if e.done:
+            QMessageBox.information(self, S.APP_TITLE, S.PIN_DONE.format(n=e.index))
+            return
+        dlg = QDialog(self)
+        dlg.setWindowTitle(S.PIN_TITLE.format(n=e.index))
+        edit = QDateTimeEdit(QDateTime(QDate(e.time.year, e.time.month, e.time.day),
+                                       QTime(e.time.hour, e.time.minute)))
+        edit.setCalendarPopup(True)
+        edit.setDisplayFormat("dd.MM.yyyy HH:mm")
+        box = QDialogButtonBox()
+        pin = box.addButton(S.BTN_PIN, QDialogButtonBox.ButtonRole.AcceptRole)
+        unpin = box.addButton(S.BTN_UNPIN, QDialogButtonBox.ButtonRole.ResetRole)
+        unpin.setEnabled(e.pinned)
+        box.addButton(QDialogButtonBox.StandardButton.Cancel)
+        choice = {}
+        pin.clicked.connect(lambda: (choice.setdefault("when", edit.dateTime().toPython()),
+                                     dlg.accept()))
+        unpin.clicked.connect(lambda: (choice.setdefault("when", None), dlg.accept()))
+        box.rejected.connect(dlg.reject)
+        lay = QVBoxLayout(dlg)
+        lay.addWidget(QLabel(S.PIN_TEXT.format(file=e.item.source.name)))
+        lay.addWidget(edit)
+        lay.addWidget(box)
+        if dlg.exec() == QDialog.DialogCode.Accepted and "when" in choice:
+            self.pin_row(row, choice["when"])
+
+    # --- Kalender -------------------------------------------------------------
+
+    def _export_ics(self) -> None:
+        ser = self.build_series()
+        try:
+            plan = ser.plan()
+        except seriesmod.SeriesError as exc:
+            QMessageBox.warning(self, S.APP_TITLE, str(exc))
+            return
+        if not plan:
+            return
+        fn, _ = QFileDialog.getSaveFileName(self, S.BTN_ICS, str(seriesmod.ics_path(ser)),
+                                            "iCalendar (*.ics)")
+        if fn:
+            self.write_ics(Path(fn), ser, plan)
+
+    def write_ics(self, path: Path, ser=None, plan=None) -> None:
+        ser = ser or self.build_series()
+        plan = plan if plan is not None else ser.plan()
+        try:
+            seriesmod.write_ics(ser, path, plan)
+        except OSError as exc:
+            QMessageBox.warning(self, S.APP_TITLE, S.MSG_ERROR.format(detail=exc))
+            return
+        self.result.setPlainText(S.ICS_SAVED.format(path=path, n=len({e.time for e in plan})))
+
     def _choose_outdir(self):
         d = QFileDialog.getExistingDirectory(self, S.SER_LBL_OUTDIR, self.outdir.text())
         if d:
@@ -424,7 +507,9 @@ class SeriesTab(OpPanel):
                     if col == COL_LABEL and not self.busy():
                         flags |= Qt.ItemFlag.ItemIsEditable
                     cell.setFlags(flags)
-                    if col == COL_FILE:
+                    if col == COL_TIME:
+                        cell.setToolTip(S.TIP_PIN)
+                    elif col == COL_FILE:
                         cell.setToolTip(str(e.item.source))
                     elif col == COL_OUT:
                         cell.setToolTip("\n".join(str(o) for o in e.outputs))
@@ -438,6 +523,7 @@ class SeriesTab(OpPanel):
         self._show_check(ser)
 
     def _show_check(self, ser: seriesmod.Series) -> None:
+        self.ics_btn.setEnabled(bool(self.items) and not self.busy())
         if not self.items:
             self.check_lbl.setText("")
             self.check_lbl.setStyleSheet("")

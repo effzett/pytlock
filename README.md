@@ -43,7 +43,10 @@ wird über RFC-3161-Zeitstempel belegt.
   öffentliche Bezeichnung („Aufgabe 3“) ist schon vor der Freigabe sichtbar.
   In der Oberfläche: Dateien in die Liste ziehen, Regel wählen, die Vorschau
   zeigt Termine und Ausgabenamen (gleiche Termine farbig), Fortschritt je Zeile;
-  eine vorhandene Serie lässt sich öffnen und weiterführen. Format: [docs/FORMAT.md](docs/FORMAT.md#seriendatei-pytlock-serie-ab-050).
+  eine vorhandene Serie lässt sich öffnen und weiterführen. Einzelne Termine per
+  Doppelklick festlegen; die Freigabetermine als Kalender (`.ics`) exportieren
+  (Titel nur mit Serienname und Bezeichnung, nie mit dem Originalnamen; CLI:
+  `pytlock series ics`). Format: [docs/FORMAT.md](docs/FORMAT.md#seriendatei-pytlock-serie-ab-050).
 
 Hintergrund, Entscheidungen und Bedrohungsmodell: [docs/DESIGN.md](docs/DESIGN.md).
 
@@ -117,6 +120,7 @@ pytlock encrypt loesung3.pdf --at 7d --label "Aufgabe 3"   # öffentliche Bezeic
 pytlock series init "Kurs C.pytlock-serie" loesungen/*.pdf --start 2027-01-12T08:00 \
         --repeat weekly --label "Aufgabe {n}" --format both
 pytlock series show "Kurs C.pytlock-serie"    # Plan und Prüfung
+pytlock series ics  "Kurs C.pytlock-serie"    # Termine als Kalender (Kurs C.ics)
 pytlock series run  "Kurs C.pytlock-serie"    # verschlüsseln (setzt nach Abbruch fort)
 pytlock info pytlock-20270101-1100Z.pytlock
 pytlock decrypt pytlock-20270101-1100Z.pytlock

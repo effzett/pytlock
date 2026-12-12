@@ -172,6 +172,11 @@ def cmd_series(a, st: Settings) -> int:
         return 0
     ser = seriesmod.Series.load(Path(a.file))
     plan = ser.plan()
+    if a.series_cmd == "ics":
+        out = Path(a.output) if a.output else seriesmod.ics_path(ser)
+        seriesmod.write_ics(ser, out, plan)
+        print(S.ICS_SAVED.format(path=out, n=len({e.time for e in plan})))
+        return 0
     if a.series_cmd == "show":
         print(_series_table(ser))
         c = seriesmod.check(ser, plan, include_done=False)
@@ -297,6 +302,9 @@ def main(argv: list[str] | None = None) -> int:
     si.add_argument("--label", help=S.CLI_SERIES_LABEL)
     sv = ssub.add_parser("show", help=S.CLI_SERIES_SHOW, parents=[common])
     sv.add_argument("file", help=S.CLI_SERIES_FILE)
+    sc = ssub.add_parser("ics", help=S.CLI_SERIES_ICS, parents=[common])
+    sc.add_argument("file", help=S.CLI_SERIES_FILE)
+    sc.add_argument("-o", "--output", help=S.CLI_ICS_OUT)
     sr = ssub.add_parser("run", help=S.CLI_SERIES_RUN, parents=[common])
     sr.add_argument("file", help=S.CLI_SERIES_FILE)
     sr.add_argument("--overwrite", action="store_true", help=S.CLI_OVERWRITE)

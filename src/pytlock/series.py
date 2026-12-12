@@ -436,3 +436,83 @@ def _rel(base: Path, p: Path) -> str:
     except ValueError:          # anderes Laufwerk (Windows)
         return str(p)
     return Path(rel).as_posix()
+
+
+# --------------------------------------------------------------------------
+# Kalender (.ics, RFC 5545)
+# --------------------------------------------------------------------------
+
+def _ics_escape(text: str) -> str:
+    return (text.replace("\\", "\\\\").replace(";", "\\;").replace(",", "\\,")
+            .replace("\r\n", "\\n").replace("\n", "\\n"))
+
+
+def _ics_fold(line: str) -> str:
+    """Zeilen über 75 Byte falten (UTF-8-Zeichen nicht zerteilen)."""
+    out, cur = [], b""
+    for ch in line:
+        b = ch.encode("utf-8")
+        if len(cur) + len(b) > (75 if not out else 74):
+            out.append(cur.decode("utf-8"))
+            cur = b""
+        cur += b
+    out.append(cur.decode("utf-8"))
+    return "\r\n ".join(out)
+
+
+def _ics_time(dt: datetime) -> str:
+    return dt.astimezone(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+
+
+def to_ics(series: Series, plan: list["PlanEntry"] | None = None,
+           now: datetime | None = None) -> str:
+    """Ein Kalendertermin je Freigabezeitpunkt. Titel neutral: Serienname und
+    Bezeichnung bzw. Nummer – nie der Originalname, der bis zur Freigabe
+    verborgen sein soll."""
+    from . import __version__
+    plan = plan if plan is not None else series.plan()
+    stamp = _ics_time(now or datetime.now(timezone.utc))
+    base = re.sub(r"[^A-Za-z0-9.-]+", "-", slug(series.name) or "serie").strip("-") or "serie"
+    by_time: dict[datetime, list[PlanEntry]] = {}
+    for e in plan:
+        by_time.setdefault(e.time, []).append(e)
+    lines = ["BEGIN:VCALENDAR", "VERSION:2.0",
+             f"PRODID:-//pytlock//pytlock {__version__}//{S.current_language().upper()}",
+             "CALSCALE:GREGORIAN", "METHOD:PUBLISH",
+             f"X-WR-CALNAME:{_ics_escape(series.name)}"]
+    for t in sorted(by_time):
+        es = by_time[t]
+        start = local(t)
+        names = [e.item.label or S.SER_PROGRESS.format(n=e.index).rstrip(": ") for e in es]
+        files = "\n".join(o.name for e in es for o in e.outputs)
+        lines += [
+            "BEGIN:VEVENT",
+            f"UID:{base}-{start:%Y%m%dT%H%M}-{es[0].index}@pytlock",
+            f"DTSTAMP:{stamp}",
+            f"DTSTART:{_ics_time(start)}",
+            f"DTEND:{_ics_time(start + timedelta(minutes=15))}",
+            f"SUMMARY:{_ics_escape(S.ICS_SUMMARY.format(name=series.name, items=', '.join(names)))}",
+            f"DESCRIPTION:{_ics_escape(S.ICS_DESCRIPTION.format(files=files))}",
+            "TRANSP:TRANSPARENT",
+            "END:VEVENT",
+        ]
+    lines.append("END:VCALENDAR")
+    return "".join(_ics_fold(x) + "\r\n" for x in lines)
+
+
+def ics_path(series: Series) -> Path:
+    """Vorschlag: neben der Seriendatei, gleicher Name mit .ics."""
+    if series.path is not None:
+        n = series.path.name
+        stem = n[: -len(SUFFIX)] if n.endswith(SUFFIX) else series.path.stem
+        return series.path.with_name(stem + ".ics")
+    return series.output_dir() / ((slug(series.name) or "serie") + ".ics")
+
+
+def write_ics(series: Series, path: Path, plan: list["PlanEntry"] | None = None) -> Path:
+    path = Path(path)
+    data = to_ics(series, plan).encode("utf-8")
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_bytes(data)
+    os.replace(tmp, path)
+    return path

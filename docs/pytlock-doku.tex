@@ -436,7 +436,12 @@ zeigt vorab Termine und Ausgabenamen; gleiche Termine sind farbig markiert,
 Probleme (fehlende Datei, Termin in der Vergangenheit) stehen darunter und
 verhindern den Start. Während des Laufs zeigt jede Zeile ihren Fortschritt.
 Über \enquote{Öffnen …} lässt sich eine Serie später laden und um weitere
-Dateien ergänzen; schon verschlüsselte werden übersprungen.
+Dateien ergänzen; schon verschlüsselte werden übersprungen. Ein Doppelklick auf
+einen Termin legt ihn einzeln fest (etwa wegen eines Feiertags), \enquote{Regel
+verwenden} hebt das wieder auf. \enquote{Kalender (.ics) …} speichert die
+Freigabetermine für Outlook, Thunderbird oder den Apple-Kalender. Die Titel nennen
+nur Serienname und Bezeichnung, nie den Dateinamen -- so lässt sich der Kalender
+auch mit den Lernenden teilen.
 Dasselbe geht über die Kommandozeile (ab 0.5.0):
 \begin{verbatim}
 pytlock series init "Kurs C.pytlock-serie" loesungen/*.pdf \
@@ -516,6 +521,17 @@ schafft der Download im Terminal per \texttt{curl}, wie in
 \Needspace{12\baselineskip}
 \section{Versionsgeschichte}
 \newcommand{\version}[2]{\par\Needspace{6\baselineskip}\medskip\noindent{\sffamily\bfseries\color{akzent}Version #1}\hfill{\sffamily\small\color{gray}#2}\par\nobreak}
+
+\version{0.5.4}{12.\,12.\,2026}
+  \begin{itemize}[topsep=1pt,itemsep=1pt]
+    \item Neu: Termine einer Serie per Doppelklick einzeln festlegen oder wieder
+          der Regel überlassen; schon verschlüsselte Dateien behalten ihren Termin.
+    \item Neu: Freigabetermine als Kalenderdatei (\texttt{.ics}) exportieren, in der
+          Oberfläche und mit \texttt{pytlock series ics}. Ein Termin je
+          Freigabezeit, neutrale Titel ohne Dateinamen.
+    \item Der Knopf neben \enquote{Seriendatei} heißt jetzt \enquote{Speichern
+          unter …} und erklärt per Tooltip, wofür er da ist.
+  \end{itemize}
 
 \version{0.5.3}{12.\,12.\,2026}
   \begin{itemize}[topsep=1pt,itemsep=1pt]

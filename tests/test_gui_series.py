@@ -221,3 +221,50 @@ def test_once_hides_interval_and_uses_one_date(qtbot, tmp_path, fake_tle, tsa, m
     assert "mehreren Dateien" not in t.check_lbl.text()
     t.repeat.setCurrentIndex(ser.REPEATS.index("weekly"))
     assert not t.every.isHidden()
+
+
+def test_pin_row_and_save(qtbot, tmp_path, fake_tle, tsa, monkeypatch):
+    w, t = _window(qtbot, fake_tle, tsa, monkeypatch, tmp_path)
+    t.add_paths(_files(tmp_path, 3))
+    t.first.setDateTime(QDateTime(QDate(2027, 1, 12), QTime(8, 0)))
+    assert t.pin_row(1, datetime(2027, 2, 3, 10, 30, 45))
+    assert t.items[1].pinned == datetime(2027, 2, 3, 10, 30)
+    assert _cell(t, 1, 1) == "Mi 03.02.2027 10:30  (fest)"
+    assert _cell(t, 2, 1) == "Di 26.01.2027 08:00"            # Nr. 3 bleibt auf der Regel
+    assert t.pin_row(1, None) and _cell(t, 1, 1) == "Di 19.01.2027 08:00"
+
+
+def test_pin_refused_for_done_item(qtbot, tmp_path, fake_tle, tsa, monkeypatch):
+    w, t = _window(qtbot, fake_tle, tsa, monkeypatch, tmp_path)
+    files = _files(tmp_path, 2)
+    t.add_paths(files)
+    _future(t)
+    t.go.click()
+    qtbot.waitUntil(lambda: t.worker is None and bool(t.result.toPlainText()), timeout=30000)
+    told = []
+    monkeypatch.setattr("pytlock.gui.series_tab.QMessageBox.information",
+                        lambda *a: told.append(a[2]))
+    before = t.items[0].pinned
+    assert not t.pin_row(0, datetime(2030, 1, 1, 8, 0))
+    assert t.items[0].pinned == before and "schon verschlüsselt" in told[0]
+
+
+def test_export_ics_from_gui(qtbot, tmp_path, fake_tle, tsa, monkeypatch):
+    w, t = _window(qtbot, fake_tle, tsa, monkeypatch, tmp_path)
+    assert not t.ics_btn.isEnabled()
+    t.add_paths(_files(tmp_path, 2))
+    t.label_tpl.setText("Aufgabe {n}")
+    t._template_edited("Aufgabe {n}")
+    assert t.ics_btn.isEnabled()
+    out = tmp_path / "kal.ics"
+    t.write_ics(out)
+    text = out.read_text(encoding="utf-8")
+    assert text.count("BEGIN:VEVENT") == 2 and "Aufgabe 2" in text and "Lösung" not in text
+    assert "Kalender gespeichert" in t.result.toPlainText()
+
+
+def test_series_file_button_is_save_as(qtbot, tmp_path, fake_tle, tsa, monkeypatch):
+    from PySide6.QtWidgets import QPushButton
+    w, t = _window(qtbot, fake_tle, tsa, monkeypatch, tmp_path)
+    texts = [b.text() for b in t.findChildren(QPushButton)]
+    assert "Speichern unter …" in texts and "Öffnen …" in texts

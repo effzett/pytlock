@@ -81,6 +81,7 @@ pytlock encrypt solution3.pdf --at 7d --label "Exercise 3"   # public label
 pytlock series init "Course C.pytlock-serie" solutions/*.pdf --start 2027-01-12T08:00 \
         --repeat weekly --label "Exercise {n}" --format both
 pytlock series show "Course C.pytlock-serie"   # plan and checks
+pytlock series ics  "Course C.pytlock-serie"   # release dates as calendar (Course C.ics)
 pytlock series run  "Course C.pytlock-serie"   # encrypt (resumes after interruption)
 pytlock info pytlock-20270101-1100Z.pytlock
 pytlock decrypt pytlock-20270101-1100Z.pytlock
@@ -99,7 +100,9 @@ output names contain number and date. The optional public label is readable
 before the release time – leave it empty if that is not wanted. In the GUI,
 drag files into the list and choose the rule; the preview shows dates and output
 names (equal dates coloured) and progress per row. An existing series can be
-opened and continued. Format:
+opened and continued. Double-click a date to pin it; export the release dates
+as a calendar (`.ics`, titles show only series name and label, never the original
+file name; CLI: `pytlock series ics`). Format:
 [docs/FORMAT.md](docs/FORMAT.md) (German).
 
 ## Development

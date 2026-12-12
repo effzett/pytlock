@@ -331,7 +331,7 @@ SER_UNITS = {"daily": "Tag(e)", "workdays": "Werktag(e) (Mo–Fr)", "weekly": "W
              "monthly": "Monat(e)", "once": ""}
 SER_LABEL_HINT = "optional, öffentlich, z. B. „Aufgabe {n}“ – {n} wird die Nummer; einzeln in der Tabelle änderbar"
 SER_COLUMNS = ["Nr.", "Termin", "Datei", "Bezeichnung", "Ausgabe", "Status"]
-SER_DROP_HINT = "Dateien oder Ordner in die Liste ziehen"
+SER_DROP_HINT = "Dateien hineinziehen · Doppelklick auf einen Termin: einzeln festlegen"
 SER_OPENED = "Seriendatei geladen: {path}"
 SER_NO_FILE = "Keine Seriendatei angegeben."
 SER_FILE_EXISTS_GUI = ("Die Seriendatei gibt es schon: {path} – über „Öffnen …“ laden, um sie "
@@ -340,3 +340,19 @@ SER_CHECK_HEAD = "Vor dem Start zu klären:"
 SER_STATUS_WAIT = "wartet"
 SER_STATUS_RUNNING = "läuft: {phase} {pct} %"
 SER_STATUS_FAILED = "Fehler: {error}"
+
+# --- Kalender / Termin festlegen
+ICS_SUMMARY = "{name}: Freigabe {items}"
+ICS_DESCRIPTION = "Ab jetzt mit pytlock entschlüsselbar:\n{files}"
+ICS_SAVED = "Kalender gespeichert: {path} ({n} Termin(e))"
+CLI_SERIES_ICS = "Freigabetermine als Kalenderdatei (.ics) speichern"
+CLI_ICS_OUT = "Zieldatei (Standard: neben der Seriendatei, Endung .ics)"
+BTN_ICS = "Kalender (.ics) …"
+BTN_SAVE_AS = "Speichern unter …"
+TIP_SAVE_AS = "Wo die Seriendatei gespeichert wird (Standard: Ausgabeordner/Name.pytlock-serie)"
+TIP_PIN = "Doppelklick auf den Termin: einzeln festlegen"
+PIN_TITLE = "Termin für Nr. {n}"
+PIN_TEXT = "„{file}“ wird freigegeben am:"
+BTN_PIN = "Festlegen"
+BTN_UNPIN = "Regel verwenden"
+PIN_DONE = "Nr. {n} ist schon verschlüsselt; ihr Termin lässt sich nicht mehr ändern."
