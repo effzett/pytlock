@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import hashlib
 import secrets
+import socket
 import time
 import ssl
 import urllib.error
@@ -29,14 +30,34 @@ from cryptography.hazmat.primitives.asymmetric import ec, padding, rsa
 
 from . import strings as S
 
+# Reihenfolge ab 0.5.5: DigiCert zuerst (schnell, zuverlässig, Wurzel in
+# certifi und den Systemspeichern), FreeTSA als Reserve. Änderbar über
+# "tsas" in ~/.pytlock.json.
 DEFAULT_TSAS: list[dict] = [
-    {"name": "FreeTSA", "url": "https://freetsa.org/tsr"},
     {"name": "DigiCert", "url": "http://timestamp.digicert.com"},
+    {"name": "FreeTSA", "url": "https://freetsa.org/tsr"},
 ]
+
+# Eine TSA, die gerade ausgefallen ist, wird so lange übersprungen (Sekunden),
+# damit eine Serie nicht bei jeder Datei erneut auf sie wartet.
+DOWN_SECONDS = 15 * 60
+_down: dict[str, float] = {}       # URL -> Zeitpunkt (time.monotonic), bis zu dem sie ruht
 
 
 class TsaError(Exception):
-    pass
+    """Netz- oder Protokollfehler. reason ist die kurze Ursache für Meldungen."""
+
+    def __init__(self, message: str, reason: str | None = None):
+        super().__init__(message)
+        self.reason = reason or message
+
+
+class TsaHttpError(TsaError):
+    """Die TSA hat geantwortet, aber mit einem HTTP-Fehler: kein zweiter Versuch."""
+
+    def __init__(self, message: str, code: int, reason: str):
+        super().__init__(message, reason)
+        self.code = code
 
 
 class TsaVerifyError(TsaError):
@@ -89,8 +110,21 @@ def http_post(url: str, body: bytes, timeout: float = 20.0) -> bytes:
     try:
         with urllib.request.urlopen(req, timeout=timeout, context=ctx) as resp:
             return resp.read()
+    except urllib.error.HTTPError as exc:
+        reason = S.T_HTTP.format(code=exc.code, reason=exc.reason)
+        raise TsaHttpError(f"{url}: {reason}", exc.code, reason) from exc
     except (urllib.error.URLError, OSError) as exc:
-        raise TsaError(f"{url}: {exc}") from exc
+        inner = getattr(exc, "reason", exc)
+        if isinstance(inner, (TimeoutError, socket.timeout)) or isinstance(exc, TimeoutError):
+            reason = S.T_TIMEOUT.format(seconds=int(timeout))
+        else:
+            reason = str(inner)
+        raise TsaError(f"{url}: {reason}", reason) from exc
+
+
+def reset_down() -> None:
+    """Vergessen, welche TSAs ausgefallen sind (Tests, neuer Versuch)."""
+    _down.clear()
 
 
 def request_timestamp(digest: bytes, tsas: list[dict] | None = None,
@@ -104,27 +138,40 @@ def request_timestamp(digest: bytes, tsas: list[dict] | None = None,
     nächste gewechselt wird – damit Wartezeiten nicht wie ein Hänger aussehen."""
     errors = []
     tsas = list(tsas or DEFAULT_TSAS)
-    for k, tsa in enumerate(tsas):
-        if k and notify:
-            notify(S.T_NEXT.format(prev=tsas[k - 1]["name"], tsa=tsa["name"]))
+    now = time.monotonic()
+    # Gerade ausgefallene TSAs ans Ende – aber nie ganz auslassen
+    order = ([t for t in tsas if _down.get(t["url"], 0) <= now]
+             + [t for t in tsas if _down.get(t["url"], 0) > now])
+    for k, tsa in enumerate(order):
+        failed = None
         for attempt in range(retries + 1):
             body, nonce = build_request(digest)
             try:
                 der = post(tsa["url"], body)
-            except TsaError as exc:  # Netzfehler: kurz warten, erneut versuchen
+            except TsaHttpError as exc:   # Server antwortet mit Fehler: nicht wiederholen
+                failed = exc
+                break
+            except TsaError as exc:       # Netzfehler: kurz warten, erneut versuchen
                 if attempt < retries:
                     if notify:
-                        notify(S.T_RETRY.format(tsa=tsa["name"]))
+                        notify(S.T_RETRY.format(tsa=tsa["name"], reason=exc.reason))
                     time.sleep(retry_delay)
                     continue
-                errors.append(f"{tsa['name']}: {exc}")
+                failed = exc
                 break
             try:
                 info = verify_response(der, digest, nonce=nonce, anchors=anchors)
-                return der, tsa, info
             except TsaError as exc:
-                errors.append(f"{tsa['name']}: {exc}")
+                failed = exc
                 break
+            _down.pop(tsa["url"], None)
+            return der, tsa, info
+        errors.append(f"{tsa['name']}: {failed}")
+        first_failure = _down.get(tsa["url"], 0) <= now
+        _down[tsa["url"]] = time.monotonic() + DOWN_SECONDS
+        if notify and first_failure and k + 1 < len(order):
+            notify(S.T_NEXT.format(prev=tsa["name"], tsa=order[k + 1]["name"],
+                                   reason=getattr(failed, "reason", str(failed))))
     raise TsaError(S.T_NONE_VALID.format(errors="; ".join(errors)))
 
 

@@ -16,7 +16,7 @@ def test_valid_token(tsa: TestTSA):
     der, entry, info = tsamod.request_timestamp(DIGEST, post=tsa.post, anchors=tsa.anchors)
     assert info.chain_verified
     assert info.hashed_message == DIGEST
-    assert entry["name"] == "FreeTSA"
+    assert entry["name"] == "DigiCert"                 # erste Standard-TSA
 
 
 def test_wrong_digest(tsa: TestTSA):
@@ -155,7 +155,7 @@ def test_network_error_is_retried_once():
         return t.post(url, body)
 
     _, entry, _ = tsamod.request_timestamp(DIGEST, post=post, anchors=t.anchors, retry_delay=0)
-    assert entry["name"] == "FreeTSA" and len(calls) == 2
+    assert entry["name"] == "DigiCert" and len(calls) == 2
 
 
 def test_load_anchors_skips_appledouble_and_garbage(tmp_path, monkeypatch):
@@ -186,7 +186,8 @@ def test_notify_on_retry_and_fallback():
     _, entry, _ = tsamod.request_timestamp(DIGEST, tsas, post=post, anchors=t.anchors,
                                            retry_delay=0, notify=notes.append)
     assert entry["name"] == "B" and len(calls) == 3
-    assert notes == ["A antwortet nicht – neuer Versuch …", "A nicht erreichbar – versuche B …"]
+    assert notes == ["A antwortet nicht (nicht erreichbar) – neuer Versuch …",
+                     "A ist gestört (nicht erreichbar) – nehme B"]
 
 
 def test_no_notify_when_first_tsa_answers():
@@ -194,3 +195,82 @@ def test_no_notify_when_first_tsa_answers():
     notes = []
     tsamod.request_timestamp(DIGEST, post=t.post, anchors=t.anchors, notify=notes.append)
     assert notes == []
+
+
+def test_default_order_digicert_first():
+    assert [t["name"] for t in tsamod.DEFAULT_TSAS] == ["DigiCert", "FreeTSA"]
+
+
+def _http500(url, body):
+    raise tsamod.TsaHttpError(f"{url}: x", 500, "Serverfehler HTTP 500 Internal Server Error")
+
+
+def test_http_error_switches_without_retry_and_is_remembered():
+    t = TestTSA()
+    calls, notes = [], []
+
+    def post(url, body):
+        calls.append(url)
+        return _http500(url, body) if "first" in url else t.post(url, body)
+
+    tsas = [{"name": "A", "url": "https://first.invalid"}, {"name": "B", "url": "https://second.invalid"}]
+    for _ in range(3):                                   # z. B. drei Stempel einer Serie
+        _, entry, _ = tsamod.request_timestamp(DIGEST, tsas, post=post, anchors=t.anchors,
+                                               retry_delay=0, notify=notes.append)
+        assert entry["name"] == "B"
+    # A nur beim ersten Mal gefragt, nie wiederholt; danach gleich B
+    assert calls == ["https://first.invalid", "https://second.invalid",
+                     "https://second.invalid", "https://second.invalid"]
+    assert notes == ["A ist gestört (Serverfehler HTTP 500 Internal Server Error) – nehme B"]
+
+
+def test_down_tsa_is_still_tried_last(monkeypatch):
+    t = TestTSA()
+    calls = []
+
+    def post(url, body):
+        calls.append(url)
+        if "second" in url:
+            raise tsamod.TsaHttpError("x", 503, "Serverfehler HTTP 503")
+        return t.post(url, body)
+
+    tsas = [{"name": "A", "url": "https://first.invalid"}, {"name": "B", "url": "https://second.invalid"}]
+    tsamod._down["https://first.invalid"] = tsamod.time.monotonic() + 999   # A gilt als ausgefallen
+    _, entry, _ = tsamod.request_timestamp(DIGEST, tsas, post=post, anchors=t.anchors, retry_delay=0)
+    assert entry["name"] == "A" and calls == ["https://second.invalid", "https://first.invalid"]
+    assert "https://first.invalid" not in tsamod._down       # wieder als gesund vermerkt
+
+
+def test_down_expires(monkeypatch):
+    tsamod._down["https://x.invalid"] = tsamod.time.monotonic() - 1
+    t = TestTSA()
+    calls = []
+    tsas = [{"name": "X", "url": "https://x.invalid"}]
+    tsamod.request_timestamp(DIGEST, tsas, post=lambda u, b: calls.append(u) or t.post(u, b),
+                             anchors=t.anchors)
+    assert calls == ["https://x.invalid"]
+
+
+def test_http_post_reports_http_status(monkeypatch):
+    import io
+    import urllib.error
+
+    def fake(req, timeout, context):
+        raise urllib.error.HTTPError(req.full_url, 500, "Internal Server Error", {}, io.BytesIO())
+    monkeypatch.setattr(tsamod.urllib.request, "urlopen", fake)
+    with pytest.raises(tsamod.TsaHttpError) as ei:
+        tsamod.http_post("https://freetsa.org/tsr", b"x")
+    assert ei.value.code == 500 and ei.value.reason == "Serverfehler HTTP 500 Internal Server Error"
+
+
+def test_http_post_reports_timeout(monkeypatch):
+    import socket
+    import urllib.error
+
+    def fake(req, timeout, context):
+        raise urllib.error.URLError(socket.timeout("timed out"))
+    monkeypatch.setattr(tsamod.urllib.request, "urlopen", fake)
+    with pytest.raises(tsamod.TsaError) as ei:
+        tsamod.http_post("https://freetsa.org/tsr", b"x", timeout=20)
+    assert ei.value.reason == "keine Antwort nach 20 s"
+    assert not isinstance(ei.value, tsamod.TsaHttpError)

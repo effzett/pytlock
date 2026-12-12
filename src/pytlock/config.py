@@ -1,7 +1,7 @@
 """Einstellungen. Optional überschreibbar per JSON-Datei ~/.pytlock.json:
 
     {"relays": ["https://api.drand.sh/"],
-     "tsas": [{"name": "FreeTSA", "url": "https://freetsa.org/tsr"}],
+     "tsas": [{"name": "DigiCert", "url": "http://timestamp.digicert.com"}],
      "language": "de"}
 
 "language" ("de" oder "en") schreibt die Oberfläche beim Umschalten selbst;

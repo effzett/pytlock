@@ -239,7 +239,7 @@ Inhalt verschlüsseln & age-Format, ChaCha20-Poly1305 in 64-KiB-Blöcken
 Dateischlüssel zeitsperren & Boneh--Franklin-IBE auf der Kurve BLS12-381,
   Identität = drand-Runde \\
 Zeittakt & drand \emph{quicknet}, BLS-Threshold-Signatur, 3~s pro Runde \\
-Einlieferung belegen & RFC-3161-Zeitstempel (z.\,B.\ FreeTSA) über SHA-256 \\
+Einlieferung belegen & RFC-3161-Zeitstempel (DigiCert, ersatzweise FreeTSA) über SHA-256 \\
 \bottomrule
 \end{tabularx}
 \end{center}
@@ -249,7 +249,8 @@ Das Zeitschloss beantwortet die Frage \enquote{ab wann darf man öffnen}. Für v
 Anwendungen ist auch die umgekehrte Frage wichtig: \enquote{Seit wann existiert der
 Inhalt?} Dafür sendet pytlock den SHA-256-Hash an einen Zeitstempeldienst (Time
 Stamp Authority, TSA). Die TSA signiert den Hash zusammen mit der aktuellen Zeit.
-Der Inhalt selbst verlässt den Rechner dabei nicht.
+Der Inhalt selbst verlässt den Rechner dabei nicht. Voreingestellt ist DigiCert,
+ersatzweise FreeTSA; fällt ein Dienst aus, wechselt pytlock sofort zum anderen.
 
 Gestempelt werden zwei Werte: der Hash des Chiffrats und ein gesalzener Hash des
 Klartexts. Das Salz liegt mit im Zeitschloss. So lässt sich nach dem Öffnen
@@ -521,6 +522,19 @@ schafft der Download im Terminal per \texttt{curl}, wie in
 \Needspace{12\baselineskip}
 \section{Versionsgeschichte}
 \newcommand{\version}[2]{\par\Needspace{6\baselineskip}\medskip\noindent{\sffamily\bfseries\color{akzent}Version #1}\hfill{\sffamily\small\color{gray}#2}\par\nobreak}
+
+\version{0.5.5}{12.\,12.\,2026}
+  \begin{itemize}[topsep=1pt,itemsep=1pt]
+    \item Zeitstempel: DigiCert ist jetzt die erste TSA, FreeTSA die Reserve.
+          FreeTSA beantwortete zuletzt jede Anfrage mit einem Serverfehler
+          (HTTP 500), was bei jeder Datei Wartezeit und Warnungen kostete.
+    \item Bei einer Fehlerantwort wechselt pytlock sofort zur nächsten TSA, ohne
+          zweiten Versuch, und lässt die gestörte für 15 Minuten aus. Der Hinweis
+          nennt die Ursache (z.\,B.\ \enquote{Serverfehler HTTP 500} oder
+          \enquote{keine Antwort nach 20\,s}) und erscheint einmal statt bei jeder
+          Datei. Eigene Einstellungen in \texttt{\textasciitilde/.pytlock.json}
+          bleiben unberührt.
+  \end{itemize}
 
 \version{0.5.4}{12.\,12.\,2026}
   \begin{itemize}[topsep=1pt,itemsep=1pt]

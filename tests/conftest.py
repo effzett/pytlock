@@ -48,3 +48,11 @@ def _language_reset():
     strings.set_language("de")
     yield
     strings.set_language("de")
+
+
+@pytest.fixture(autouse=True)
+def _tsa_down_reset():
+    from pytlock import tsa as _tsa
+    _tsa.reset_down()
+    yield
+    _tsa.reset_down()

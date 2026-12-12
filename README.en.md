@@ -22,7 +22,9 @@ proven with RFC 3161 timestamps.
   English); switch via the menu “Sprache / Language”, on the command line with
   `--lang de|en`. The self-decrypting page follows the recipient's browser
   language.
-- **Proof of submission:** FreeTSA, with DigiCert as fallback. Both the
+- **Proof of submission:** DigiCert, with FreeTSA as fallback (from 0.5.5;
+  reversed before). If a TSA fails, pytlock switches at once and skips it for
+  15 minutes. Both the
   ciphertext and a salted plaintext commitment are timestamped.
 - **Self-decrypting (optional):** “Self-decrypting file (.tlock.html)” (CLI:
   `--format html`, short `--html`) produces a `.tlock.html` file, either instead
@@ -171,8 +173,8 @@ Optional in `~/.pytlock.json`:
 {
   "relays": ["https://api.drand.sh/", "https://drand.cloudflare.com/"],
   "tsas": [
-    {"name": "FreeTSA", "url": "https://freetsa.org/tsr"},
-    {"name": "DigiCert", "url": "http://timestamp.digicert.com"}
+    {"name": "DigiCert", "url": "http://timestamp.digicert.com"},
+    {"name": "FreeTSA", "url": "https://freetsa.org/tsr"}
   ],
   "language": "en"
 }

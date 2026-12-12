@@ -25,7 +25,9 @@ wird über RFC-3161-Zeitstempel belegt.
   sonst Englisch); umschalten über das Menü „Sprache / Language“, auf der
   Kommandozeile mit `--lang de|en`. Die selbstentschlüsselnde Seite richtet
   sich nach der Browsersprache des Empfängers.
-- **Einlieferungsnachweis:** FreeTSA, ersatzweise DigiCert. Gestempelt werden
+- **Einlieferungsnachweis:** DigiCert, ersatzweise FreeTSA (ab 0.5.5; vorher
+  umgekehrt). Fällt eine TSA aus, wechselt pytlock sofort und lässt sie für
+  15 Minuten aus. Gestempelt werden
   das Chiffrat und ein gesalzenes Klartext-Commitment.
 - **Selbstentschlüsselnd (optional):** Mit „Selbstentschlüsselnde Datei
   (.tlock.html)“ (CLI: `--format html`, kurz `--html`) entsteht eine `.tlock.html`-Datei,
@@ -148,8 +150,8 @@ vergleichen und committen:
 python scripts/fetch_tsa_certs.py
 ```
 
-Ohne diese Datei lässt sich die Kette von FreeTSA nicht prüfen. pytlock weicht
-dann automatisch auf DigiCert aus, dessen Wurzel im certifi-Bundle enthalten ist.
+Ohne diese Datei lässt sich die Kette von FreeTSA nicht prüfen. DigiCert, die
+erste Standard-TSA, braucht sie nicht: Ihre Wurzel ist im certifi-Bundle enthalten.
 
 ## Release
 
@@ -171,8 +173,8 @@ Optional in `~/.pytlock.json`:
 {
   "relays": ["https://api.drand.sh/", "https://drand.cloudflare.com/"],
   "tsas": [
-    {"name": "FreeTSA", "url": "https://freetsa.org/tsr"},
-    {"name": "DigiCert", "url": "http://timestamp.digicert.com"}
+    {"name": "DigiCert", "url": "http://timestamp.digicert.com"},
+    {"name": "FreeTSA", "url": "https://freetsa.org/tsr"}
   ],
   "language": "de"
 }

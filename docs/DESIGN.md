@@ -41,8 +41,19 @@ bleibt unabhängig von der Dateigröße.
 
 ## Einlieferungszeitstempel: RFC 3161
 
-Standard ist FreeTSA, Fallback DigiCert (beide konfigurierbar in
-`~/.pytlock.json`). Pro Container werden zwei Tokens geholt: einer über das
+Standard ist DigiCert, Fallback FreeTSA (beide konfigurierbar in
+`~/.pytlock.json`). Bis 0.5.4 war es umgekehrt; im Dezember 2026 beantwortete
+FreeTSA über längere Zeit jede Anfrage mit HTTP 500 – auch von openssl gebaute,
+mit und ohne Nonce. FreeTSA wird von einer Einzelperson ohne Verfügbarkeitszusage
+betrieben, DigiCert ist der übliche Dienst beim Code-Signing; seine Wurzel steckt
+in certifi und den Systemspeichern, was die Prüfung durch Dritte vereinfacht.
+
+Fehlerbehandlung (ab 0.5.5): Antwortet eine TSA mit einem HTTP-Fehler, wechselt
+pytlock sofort zur nächsten; nur echte Netzfehler werden einmal wiederholt. Eine
+ausgefallene TSA rückt für 15 Minuten ans Ende der Liste (je Prozess), damit eine
+Serie nicht bei jeder Datei erneut auf sie wartet; ausgelassen wird sie nie, falls
+die anderen auch versagen. Hinweise nennen die Ursache (HTTP-Status,
+Zeitüberschreitung) und erscheinen einmal je Ausfall statt je Anfrage. Pro Container werden zwei Tokens geholt: einer über das
 Chiffrat und einer über das gesalzene Klartext-Commitment (Begründung in
 FORMAT.md). pytlock prüft jedes Token vollständig:
 
