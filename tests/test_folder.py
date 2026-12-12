@@ -450,7 +450,9 @@ def test_extract_rejects_path_traversal(tmp_path, target):
     assert _all_inside(r.path, out)
     assert not list(tmp_path.glob("boese*"))
     assert not list(out.glob("boese*"))
-    assert len(r.skipped) == 2                          # die beiden ".."-Einträge
+    # Die beiden ".."-Einträge. Unter Windows wandelt zipfile "\\" in Namen in
+    # "/" um, dann ist auch "..\\..\\boese4.txt" ein Ausbruchsversuch.
+    assert len(r.skipped) == (3 if os.name == "nt" else 2)
     # keine gemeinsame oberste Ebene -> "Top" bleibt Unterordner
     assert (r.path / "Top" / "ok.txt").read_bytes() == b"ok"
 
