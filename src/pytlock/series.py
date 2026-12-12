@@ -427,6 +427,8 @@ def slug(name: str) -> str:
     """Dateinamen-Anteil aus dem Seriennamen: Kleinbuchstaben, Bindestriche,
     auf allen Systemen gültig."""
     s = foldermod.sanitize_component(name.strip(), "windows").lower()
+    # nur Buchstaben, Ziffern, . _ - (kein &, #, ' … – stört in Shell, URL, Mail)
+    s = re.sub(r"[^\w.-]+", "-", s)
     s = re.sub(r"[\s_]+", "-", s)
     s = re.sub(r"-{2,}", "-", s).strip("-.")
     return s[:60]

@@ -22,6 +22,10 @@ proven with RFC 3161 timestamps.
   English); switch via the menu “Sprache / Language”, on the command line with
   `--lang de|en`. The self-decrypting page follows the recipient's browser
   language.
+- **Submission receipt (PDF, from 0.5.7):** after encrypting, “Receipt (PDF) …”
+  records which original file is in which container – with checksums, release
+  time and timestamps. For the creator only; do not pass it on with the files.
+  The series tab has “List (PDF) …” for the whole series.
 - **Proof of submission:** DigiCert, with FreeTSA as fallback (from 0.5.5;
   reversed before). If a TSA fails, pytlock switches at once and skips it for
   15 minutes. Both the

@@ -168,6 +168,9 @@ class SeriesTab(OpPanel):
         self.down_btn.clicked.connect(lambda: self._move(1))
         self.ics_btn = QPushButton(S.BTN_ICS)
         self.ics_btn.clicked.connect(self._export_ics)
+        self.list_btn = QPushButton(S.BTN_SERIES_LIST)
+        self.list_btn.setToolTip(S.RPT_PRIVATE)
+        self.list_btn.clicked.connect(self._export_list)
 
         self.check_lbl = QLabel()
         self.check_lbl.setWordWrap(True)
@@ -200,6 +203,7 @@ class SeriesTab(OpPanel):
             btns.addWidget(b)
         btns.addSpacing(12)
         btns.addWidget(self.ics_btn)
+        btns.addWidget(self.list_btn)
         btns.addStretch(1)
         hint = QLabel(S.SER_DROP_HINT)
         hint.setStyleSheet("color: palette(mid);")
@@ -216,7 +220,7 @@ class SeriesTab(OpPanel):
         self._edit_widgets = [self.file, open_btn, file_btn, self.name, self.first, self.repeat,
                               self.every, self.label_tpl, self.fmt_pytlock, self.fmt_html,
                               self.outdir, out_btn, add_btn, add_dir_btn, self.remove_btn,
-                              self.up_btn, self.down_btn, self.ics_btn]
+                              self.up_btn, self.down_btn, self.ics_btn, self.list_btn]
         self._repeat_changed()
 
     # --- Modell ---------------------------------------------------------------
@@ -428,6 +432,30 @@ class SeriesTab(OpPanel):
             return
         self.result.setPlainText(S.ICS_SAVED.format(path=path, n=len({e.time for e in plan})))
 
+    # --- Serienliste (PDF) ----------------------------------------------------
+
+    def list_path(self, ser) -> Path:
+        ics = seriesmod.ics_path(ser)
+        return ics.with_name(ics.stem + S.RPT_SERIES_SUFFIX)
+
+    def _export_list(self) -> None:
+        ser = self.build_series()
+        fn, _ = QFileDialog.getSaveFileName(self, S.BTN_SERIES_LIST, str(self.list_path(ser)),
+                                            "PDF (*.pdf)")
+        if fn:
+            self.write_list(Path(fn))
+
+    def write_list(self, path: Path) -> None:
+        from .. import report
+        from .report_pdf import write_pdf
+        try:
+            write_pdf(report.series_html(self.build_series()), path,
+                      title=S.RPT_SERIES_TITLE, landscape=True)
+        except (OSError, seriesmod.SeriesError) as exc:
+            QMessageBox.warning(self, S.APP_TITLE, S.MSG_ERROR.format(detail=exc))
+            return
+        self.result.setPlainText(S.RPT_SAVED.format(path=path))
+
     def _choose_outdir(self):
         d = QFileDialog.getExistingDirectory(self, S.SER_LBL_OUTDIR, self.outdir.text())
         if d:
@@ -525,6 +553,7 @@ class SeriesTab(OpPanel):
 
     def _show_check(self, ser: seriesmod.Series) -> None:
         self.ics_btn.setEnabled(bool(self.items) and not self.busy())
+        self.list_btn.setEnabled(bool(self.items) and not self.busy())
         if not self.items:
             self.check_lbl.setText("")
             self.check_lbl.setStyleSheet("")

@@ -178,6 +178,13 @@ class EncryptResult:
     kind: str = foldermod.KIND_FILE
     plan: foldermod.PackPlan | None = None   # nur bei Ordnern
     html_output: Path | None = None          # zusätzliche .tlock.html
+    # Für den Einlieferungsbeleg (nur beim Ersteller bekannt):
+    source: Path | None = None
+    name: str = ""                           # Originalname (bei Ordnern: Ordnername)
+    plain_sha256: str = ""                   # SHA-256 des Klartext-Datenstroms
+    plain_size: int = 0
+    payload_sha256: str = ""                 # SHA-256 des Chiffrats (payload.age)
+    label: str | None = None
 
     @property
     def outputs(self) -> list[Path]:
@@ -424,7 +431,10 @@ def encrypt_file(src: Path, dst: Path, target: datetime, *,
         raise
     return EncryptResult(dst, round_no, unlock_time, stamps,
                          kind=foldermod.KIND_FOLDER if plan else foldermod.KIND_FILE,
-                         plan=plan)
+                         plan=plan, source=Path(os.path.abspath(src)),
+                         name=plan.top if plan is not None else src.name,
+                         plain_sha256=h_plain.hexdigest(), plain_size=plain_size,
+                         payload_sha256=h_payload.hexdigest(), label=label)
 
 
 def _check_sfx_size(src: Path) -> None:

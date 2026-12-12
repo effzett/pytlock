@@ -286,6 +286,11 @@ class EncryptTab(OpPanel):
 
         self.go = QPushButton(S.BTN_ENCRYPT)
         self.go.clicked.connect(self._run)
+        self.last_result: core.EncryptResult | None = None
+        self.receipt_btn = QPushButton(S.BTN_RECEIPT)
+        self.receipt_btn.setToolTip(S.TIP_RECEIPT)
+        self.receipt_btn.setEnabled(False)
+        self.receipt_btn.clicked.connect(self._save_receipt)
         hint = QLabel(S.MSG_SOURCE_WARNING)
         hint.setWordWrap(True)
         hint.setStyleSheet("color: palette(mid);")
@@ -304,7 +309,10 @@ class EncryptTab(OpPanel):
         lay = QVBoxLayout(self)
         lay.addLayout(form)
         lay.addWidget(hint)
-        lay.addWidget(self.go)
+        go_row = QHBoxLayout()
+        go_row.addWidget(self.go, 1)
+        go_row.addWidget(self.receipt_btn)
+        lay.addLayout(go_row)
         lay.addLayout(self.progress_row())
         lay.addWidget(self.result, 1)
         self._update_sfx_state()
@@ -479,6 +487,8 @@ class EncryptTab(OpPanel):
         self.start(job, self._done, [self.go])
 
     def _done(self, res: core.EncryptResult):
+        self.last_result = res
+        self.receipt_btn.setEnabled(True)
         first = min(res.stamps, key=lambda s: s.info.gen_time)
         text = S.MSG_DONE_ENCRYPT.format(
             output=res.output, unlock=_local(res.unlock_time), round=res.round,
@@ -494,6 +504,26 @@ class EncryptTab(OpPanel):
         out = _user_path(self.out.text())
         if out is not None and (out.exists() or (self.both() and core.html_sibling(out).exists())):
             self.out.setText(str(core.unique_outputs(out, with_html=self.both())))
+
+    def _save_receipt(self) -> None:
+        res = self.last_result
+        if res is None:
+            return
+        from .. import report
+        suggestion = Path(res.output).parent / report.receipt_name(res.output)
+        fn, _ = QFileDialog.getSaveFileName(self, S.BTN_RECEIPT, str(suggestion), "PDF (*.pdf)")
+        if fn:
+            self.write_receipt(Path(fn))
+
+    def write_receipt(self, path: Path) -> None:
+        from .. import report
+        from .report_pdf import write_pdf
+        try:
+            write_pdf(report.receipt_html(self.last_result), path, title=S.RPT_RECEIPT_TITLE)
+        except OSError as exc:
+            QMessageBox.warning(self, S.APP_TITLE, S.MSG_ERROR.format(detail=exc))
+            return
+        self.result.appendPlainText("\n" + S.RPT_SAVED.format(path=path))
 
     def confirm_overwrite(self, path: Path) -> bool:
         return QMessageBox.question(self, S.APP_TITLE, S.ASK_OVERWRITE.format(path=path)) == \
@@ -727,7 +757,8 @@ class MainWindow(QMainWindow):
             "tab": self.tabs.currentIndex(),
             "enc_src": e.src.text(), "enc_when": e.when.dateTime(), "enc_out": e.out.text(),
             "enc_sfx": e.sfx.isChecked(), "enc_pytlock": e.fmt_pytlock.isChecked(),
-            "enc_label": e.label.text(),
+            "enc_label": e.label.text(), "enc_last": e.last_result,
+            "enc_result": e.result.toPlainText(),
             "dec_src": d.src.text(), "dec_outdir": d.outdir.text(),
             "dec_info": d.info, "dec_inspected": d._inspected,
             "ser": self.ser.get_state(),
@@ -753,6 +784,10 @@ class MainWindow(QMainWindow):
             e.fmt_pytlock.setChecked(False)
         e.out.setText(st["enc_out"])          # Formatwechsel kann die Endung ändern
         e.label.setText(st["enc_label"])
+        if st["enc_last"] is not None:
+            e.last_result = st["enc_last"]
+            e.receipt_btn.setEnabled(True)
+            e.result.setPlainText(st["enc_result"])
         if st["dec_info"] is not None:
             d.info = st["dec_info"]
             d._inspected = st["dec_inspected"]

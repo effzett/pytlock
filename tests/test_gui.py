@@ -605,3 +605,22 @@ def test_html_comes_back_after_large_file(qtbot, tmp_path, fake_tle, tsa, monkey
     w.enc.src.setText(str(big)); w.enc._update_sfx_state()
     w.enc.src.setText(str(small)); w.enc._update_sfx_state()
     assert not w.enc.sfx.isChecked()
+
+
+def test_receipt_button(qtbot, tmp_path, fake_tle, tsa):
+    w = MainWindow(TestSettings(fake_tle, tsa, LATEST))
+    qtbot.addWidget(w)
+    assert not w.enc.receipt_btn.isEnabled()
+    src = tmp_path / "a.txt"
+    src.write_text("x")
+    target = QUICKNET.round_time(LATEST + 50) - timedelta(seconds=1)
+    w.enc.src.setText(str(src))
+    w.enc.when.setDateTime(QDateTime.fromSecsSinceEpoch(int(target.timestamp())))
+    w.enc._suggest_output(force=True)
+    w.enc.go.click()
+    qtbot.waitUntil(lambda: w.enc.worker is None and "Fertig" in w.enc.result.toPlainText(),
+                    timeout=20000)
+    assert w.enc.receipt_btn.isEnabled() and w.enc.last_result.name == "a.txt"
+    out = tmp_path / "beleg.pdf"
+    w.enc.write_receipt(out)
+    assert out.read_bytes().startswith(b"%PDF") and "Gespeichert" in w.enc.result.toPlainText()

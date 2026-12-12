@@ -495,3 +495,9 @@ def test_check_refuses_html_for_large_source(tmp_path, monkeypatch):
                     "„.tlock.html“ abwählen oder die Datei entfernen."]
     s.fmt = "pytlock"
     assert ser.check(s, now=datetime(2026, 1, 1, tzinfo=timezone.utc)).errors == []
+
+
+def test_slug_drops_awkward_characters():
+    assert ser.slug("Kurs & C") == "kurs-c"
+    assert ser.slug("Frank's #1") == "frank-s-1"
+    assert ser.slug("Übung (Teil 2)") == "übung-teil-2"

@@ -25,6 +25,10 @@ wird über RFC-3161-Zeitstempel belegt.
   sonst Englisch); umschalten über das Menü „Sprache / Language“, auf der
   Kommandozeile mit `--lang de|en`. Die selbstentschlüsselnde Seite richtet
   sich nach der Browsersprache des Empfängers.
+- **Einlieferungsbeleg (PDF, ab 0.5.7):** Nach dem Verschlüsseln hält „Beleg
+  (PDF) …“ fest, welche Originaldatei in welchem Container steckt – mit
+  Prüfsummen, Freigabe und Zeitstempeln. Nur für den Ersteller, nicht mit den
+  Dateien weitergeben.
 - **Einlieferungsnachweis:** DigiCert, ersatzweise FreeTSA (ab 0.5.5; vorher
   umgekehrt). Fällt eine TSA aus, wechselt pytlock sofort und lässt sie für
   15 Minuten aus. Gestempelt werden
@@ -50,7 +54,8 @@ wird über RFC-3161-Zeitstempel belegt.
   eine vorhandene Serie lässt sich öffnen und weiterführen. Einzelne Termine per
   Doppelklick festlegen; die Freigabetermine als Kalender (`.ics`) exportieren
   (Titel nur mit Serienname und Bezeichnung, nie mit dem Originalnamen; CLI:
-  `pytlock series ics`). Format: [docs/FORMAT.md](docs/FORMAT.md#seriendatei-pytlock-serie-ab-050).
+  `pytlock series ics`). „Liste (PDF) …“ druckt die Zuordnung Original →
+  Ausgabe. Format: [docs/FORMAT.md](docs/FORMAT.md#seriendatei-pytlock-serie-ab-050).
 
 Hintergrund, Entscheidungen und Bedrohungsmodell: [docs/DESIGN.md](docs/DESIGN.md).
 

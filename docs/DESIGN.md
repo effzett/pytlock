@@ -125,7 +125,10 @@ Anforderung: Empfänger sollen ohne pytlock entschlüsseln können.
   „Anderes drand-Relay angeben“ (nur HTTPS, wegen der CSP). Gefahrlos, weil
   jede Antwort gegen den eingebauten öffentlichen Schlüssel geprüft wird. Der
   Live-Test im Release-Lauf meldet für jedes Relay, ob es quicknet liefert und
-  den CORS-Header für lokal geöffnete Dateien (`Origin: null`) setzt.
+  den CORS-Header für lokal geöffnete Dateien (`Origin: null`) setzt. Stand
+  12/2026: api, api2, api3.drand.sh und Cloudflare liefern beides; StorSwift
+  antwortete von keinem GitHub-Runner (Zeitüberschreitung) und steht deshalb
+  zuletzt – parallel kostet es die Seite nichts.
 - **Vorauswahl (ab 0.5.6):** In der Oberfläche sind beide Formate
   vorgewählt. Ist die Quelle zu groß, fällt HTML weg und kommt automatisch
   zurück, sobald eine passende Quelle gewählt ist – außer man hat es selbst
@@ -244,6 +247,33 @@ Container untereinander.
   verdoppeln, solange Name und Reihenfolge gleich bleiben.
 - **Keine Feiertage:** „Werktags“ heißt Mo–Fr. Feiertage sind regional
   verschieden; einzelne Termine lassen sich festlegen (`pinned`).
+
+## Einlieferungsbeleg und Serienliste (ab 0.5.7)
+
+Zwei PDF-Dokumente für den Ersteller, kein Nachweis für Dritte:
+
+- **Einlieferungsbeleg** (Knopf „Beleg (PDF) …“ nach dem Verschlüsseln):
+  Originalname und Pfad, SHA-256 des Inhalts, Name und SHA-256 jeder Ausgabe,
+  Bezeichnung, Freigabe mit drand-Runde, SHA-256 des Chiffrats, beide
+  Zeitstempel. Nur in diesem Moment möglich – danach ist der Originalname bis
+  zur Freigabe im Container verborgen.
+- **Serienliste** („Liste (PDF) …“ im Serien-Reiter): Nr., Termin,
+  Bezeichnung, Original, Ausgaben, Status (fertig mit Kurz-Prüfsumme).
+- Beide tragen deutlich „Nur für den Ersteller“: Originalname und
+  unverschlüsselter Hash verraten Inhalte (eine erratene Lösung ließe sich per
+  Hash bestätigen). Der Beleg sagt ausdrücklich, dass Container und Zeitstempel
+  der Nachweis sind, nicht das Blatt.
+- **Kein PDF auf der HTML-Seite:** Die Seite prüft die Zeitstempel nicht
+  vollständig; ein PDF von dort sähe amtlicher aus, als es ist. Wer festhalten
+  will, was die Seite zeigt, nutzt die Druckfunktion des Browsers.
+- Ein **Prüfbericht nach dem Entschlüsseln** (vollständig geprüfte Stempel,
+  Commitment) ist zurückgestellt; sinnvoll zusammen mit „nur stempeln“.
+- **Technik:** `report.py` erzeugt HTML ohne Qt (testbar); `gui/report_pdf.py`
+  druckt es mit `QTextDocument` + `QPdfWriter`. Qt-Richtext beachtet Breiten
+  und Abstände nur als HTML-Attribute. Qt 6.8.0 schließt das Info-Wörterbuch
+  des PDFs nicht ab (strenge Leser wie poppler melden „Dictionary key must be a
+  name object“); pytlock ersetzt die Stelle längengleich, sodass die
+  xref-Offsets stimmen.
 
 ## Zweisprachigkeit Deutsch/Englisch (ab 0.4.0)
 

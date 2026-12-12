@@ -268,3 +268,15 @@ def test_series_file_button_is_save_as(qtbot, tmp_path, fake_tle, tsa, monkeypat
     w, t = _window(qtbot, fake_tle, tsa, monkeypatch, tmp_path)
     texts = [b.text() for b in t.findChildren(QPushButton)]
     assert "Speichern unter …" in texts and "Öffnen …" in texts
+
+
+def test_series_list_pdf(qtbot, tmp_path, fake_tle, tsa, monkeypatch):
+    w, t = _window(qtbot, fake_tle, tsa, monkeypatch, tmp_path)
+    assert not t.list_btn.isEnabled()
+    t.add_paths(_files(tmp_path, 2))
+    t.name.setText("Kurs")
+    assert t.list_btn.isEnabled()
+    assert t.list_path(t.build_series()).name == "Kurs-liste.pdf"
+    out = tmp_path / "liste.pdf"
+    t.write_list(out)
+    assert out.read_bytes().startswith(b"%PDF") and "Gespeichert" in t.result.toPlainText()
