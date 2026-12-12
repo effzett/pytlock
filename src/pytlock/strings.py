@@ -103,6 +103,8 @@ MSG_QUIT_WAIT = (
     "Der Vorgang wird abgebrochen. Er wartet gerade noch (z. B. auf eine Antwort aus dem "
     "Netz); pytlock schließt sich, sobald er beendet ist."
 )
+STATUS_READY = "Bereit"
+STATUS_BUSY = "Läuft: {phase}"
 MSG_CANCELLED = "Abgebrochen. Es wurde keine Ausgabedatei angelegt."
 MSG_SOURCE_WARNING = (
     "Hinweis: Das Original (Datei oder Ordner) bleibt unverändert liegen. Wer es vor dem "

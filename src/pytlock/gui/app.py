@@ -132,6 +132,7 @@ class OpPanel(QWidget):
             b.setEnabled(False)
         w = Worker(fn, self)
         w.progress.connect(self._on_progress)
+        w.finished.connect(w.deleteLater)
 
         def finish():
             self.bar.setVisible(False)
@@ -352,8 +353,11 @@ class DecryptTab(OpPanel):
         self.timer.setInterval(1000)
         self.timer.timeout.connect(self._tick)
 
+        self._inspected: tuple[str, float] | None = None
         self.src = DropLineEdit(S.DROP_HINT)
-        self.src.editingFinished.connect(self._inspect)
+        # editingFinished kommt auch, wenn das Feld nur den Fokus verliert, etwa
+        # beim Beenden. Dann nicht erneut prüfen, sondern nur bei geänderter Datei.
+        self.src.editingFinished.connect(lambda: self._inspect(force=False))
         src_btn = QPushButton(S.BTN_CHOOSE)
         src_btn.clicked.connect(self._choose_src)
         self.details = QLabel()
@@ -389,12 +393,24 @@ class DecryptTab(OpPanel):
         if d:
             self.outdir.setText(d)
 
-    def _inspect(self):
+    def _inspect(self, force: bool = True):
         p = Path(self.src.text().strip())
+        try:
+            key = (str(p.resolve()), p.stat().st_mtime) if p.is_file() else None
+        except OSError:
+            key = None
+        if not force:
+            win = self.window()
+            if self.busy() or getattr(win, "_closing", False) or not win.isVisible():
+                return
+            if key is not None and key == self._inspected:
+                return
         self.timer.stop()
         self.go.setEnabled(False)
-        if not p.is_file():
+        if key is None:
+            self._inspected = None
             return
+        self._inspected = key
         if not self.outdir.text():
             self.outdir.setText(str(p.parent))
 
@@ -460,6 +476,27 @@ class MainWindow(QMainWindow):
         self.setCentralWidget(tabs)
         self.resize(960, 600)
         self._closing = False
+        self.light = QLabel()
+        self.light.setFixedSize(12, 12)
+        self.status_text = QLabel()
+        self.statusBar().addWidget(self.light)
+        self.statusBar().addWidget(self.status_text, 1)
+        # Zeigt den tatsächlichen Thread-Zustand, nicht nur den der Anzeige.
+        self.status_timer = QTimer(self)
+        self.status_timer.setInterval(250)
+        self.status_timer.timeout.connect(self.update_status)
+        self.status_timer.start()
+        self.update_status()
+
+    def update_status(self) -> None:
+        busy = [p for p in self.panels() if p.busy()]
+        color = "#d93025" if busy else "#1e8e3e"   # rot: läuft, grün: bereit
+        self.light.setStyleSheet(f"background-color: {color}; border-radius: 6px;")
+        if busy:
+            phase = busy[0].phase.text() or S.PH_CONNECT
+            self.status_text.setText(S.STATUS_BUSY.format(phase=phase.rstrip(" …")))
+        else:
+            self.status_text.setText(S.STATUS_READY)
 
     def panels(self) -> list[OpPanel]:
         return [self.enc, self.dec]

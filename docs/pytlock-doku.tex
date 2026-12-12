@@ -330,7 +330,10 @@ vorher. Schlägt das Auspacken trotzdem fehl, bleibt das ZIP im Zielordner liege
 sodass nichts verloren geht. Wer eine Ordner-Datei ohne pytlock öffnet (mit
 \texttt{tle}, einer älteren pytlock-Version oder als selbstentschlüsselnde Datei im
 Browser), erhält ein gewöhnliches ZIP-Archiv.
-Beide Schritte brauchen eine Internetverbindung. Ohne Netz meldet das Programm
+Während eines Vorgangs zeigen Fortschrittsbalken und Schritt (z.\,B.
+\enquote{Verschlüssele …}) den Stand; \enquote{Abbrechen} beendet ihn ohne Reste. Die
+Statusleuchte unten im Fenster ist rot, solange etwas läuft, und grün, wenn pytlock
+bereit ist. Beide Schritte brauchen eine Internetverbindung. Ohne Netz meldet das Programm
 das verständlich.
 
 \subsection{Selbstentschlüsselnde Datei}
@@ -457,9 +460,15 @@ schafft der Download im Terminal per \texttt{curl}, wie in
 
 \version{0.3.1}{12.\,12.\,2026}
   \begin{itemize}[topsep=1pt,itemsep=1pt]
-    \item Behoben: Absturz beim Beenden, während noch ein Vorgang lief (macOS meldete
-          \enquote{pytlock wurde unerwartet beendet}). pytlock fragt jetzt nach,
-          bricht den Vorgang sauber ab und schließt erst danach.
+    \item Behoben: Absturz beim Beenden (macOS meldete \enquote{pytlock wurde
+          unerwartet beendet}). Ursache: Verlor das Dateifeld im Reiter
+          \enquote{Entschlüsseln} beim Schließen den Fokus, startete pytlock die
+          Prüfung der Datei neu, und das Fenster wurde mitten darin zerstört.
+          Geprüft wird jetzt nur noch, wenn sich die Datei geändert hat. Läuft beim
+          Beenden tatsächlich ein Vorgang, fragt pytlock nach, bricht ihn sauber ab
+          und schließt erst danach.
+    \item Neu: Statusleuchte unten im Fenster -- grün \enquote{Bereit}, rot
+          \enquote{Läuft} mit dem aktuellen Schritt.
     \item Auch die Prüfung einer pytlock-Datei lässt sich abbrechen.
   \end{itemize}
 \version{0.3.0}{12.\,12.\,2026}

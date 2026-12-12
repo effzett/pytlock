@@ -216,3 +216,45 @@ def test_close_while_running_can_be_declined(qtbot, fake_tle, tsa):
     release.set()
     qtbot.waitUntil(lambda: w.enc.worker is None, timeout=5000)
     assert w.close()
+
+
+def test_status_light_follows_worker(qtbot, fake_tle, tsa):
+    import threading
+    w = MainWindow(TestSettings(fake_tle, tsa, LATEST))
+    qtbot.addWidget(w)
+    assert w.status_text.text() == "Bereit"
+    assert "#1e8e3e" in w.light.styleSheet()
+    release = threading.Event()
+    w.dec.start(_hanging_job(release), lambda r: None, [w.dec.go])
+    qtbot.waitUntil(lambda: w.status_text.text().startswith("Läuft"), timeout=3000)
+    assert "#d93025" in w.light.styleSheet()
+    release.set()
+    qtbot.waitUntil(lambda: w.status_text.text() == "Bereit", timeout=5000)
+
+
+def test_focus_loss_does_not_reinspect(qtbot, tmp_path, fake_tle, tsa, monkeypatch):
+    """Beim Beenden verliert das Feld den Fokus (editingFinished). Das darf
+    keine neue Prüfung starten – das war die Ursache des Absturzes in 0.3.0."""
+    from pytlock import core
+    calls = []
+    real = core.inspect
+    monkeypatch.setattr(core, "inspect", lambda *a, **k: (calls.append(1), real(*a, **k))[1])
+    st = TestSettings(fake_tle, tsa, LATEST)
+    w = MainWindow(st)
+    qtbot.addWidget(w)
+    w.show()
+    src = tmp_path / "a.txt"
+    src.write_text("x")
+    target = QUICKNET.round_time(LATEST + 50) - timedelta(seconds=1)
+    from pytlock import core as c
+    dst = tmp_path / "a.pytlock"
+    c.encrypt_file(src, dst, target, drand=st.drand(), tle=fake_tle, post=tsa.post,
+                   anchors=tsa.anchors)
+    w.dec.src.setText(str(dst))
+    w.dec.src.editingFinished.emit()
+    qtbot.waitUntil(lambda: w.dec.go.isEnabled(), timeout=10000)
+    assert len(calls) == 1
+    w.dec.src.editingFinished.emit()          # nur Fokuswechsel, gleiche Datei
+    assert len(calls) == 1 and not w.dec.busy()
+    w.dec._inspect()                          # ausdrücklich (Auswählen …)
+    qtbot.waitUntil(lambda: len(calls) == 2, timeout=10000)
