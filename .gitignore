@@ -17,3 +17,4 @@ diag/
 dist-installer/
 out/
 node_modules/
+docs/version.tex

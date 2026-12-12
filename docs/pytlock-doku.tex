@@ -55,7 +55,9 @@
 \title{pytlock}
 \subtitle{Dateien verschlüsseln, die sich erst zu einem festen Zeitpunkt öffnen lassen}
 \author{fz@zenmeister.de}
-\date{Version 0.2.0 -- Dezember 2026}
+% Version kommt aus src/pytlock/__init__.py (docs/build-doku.sh schreibt version.tex)
+\IfFileExists{version.tex}{\input{version.tex}}{\newcommand{\pytlockversion}{?}}
+\date{Version \pytlockversion{} -- Dezember 2026}
 
 \begin{document}
 \maketitle
