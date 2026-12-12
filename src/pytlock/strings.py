@@ -5,15 +5,17 @@ APP_CONTACT = "fz@zenmeister.de"
 TAB_ENCRYPT = "Verschlüsseln"
 TAB_DECRYPT = "Entschlüsseln"
 
-LBL_SOURCE = "Datei:"
+LBL_SOURCE = "Datei oder Ordner:"
 LBL_TARGET = "Entschlüsselbar ab:"
 LBL_TARGET_UTC = "entspricht {utc} UTC"
 LBL_OUTPUT = "Ausgabe:"
 LBL_CONTAINER = "pytlock-Datei:"
 LBL_OUTDIR = "Zielordner:"
-DROP_HINT = "Datei hierher ziehen oder „Auswählen …“ klicken"
+DROP_HINT = "Datei oder Ordner hierher ziehen oder auswählen"
 
 BTN_CHOOSE = "Auswählen …"
+BTN_CHOOSE_FILE = "Datei …"
+BTN_CHOOSE_DIR = "Ordner …"
 BTN_ENCRYPT = "Zeitgesperrt verschlüsseln"
 BTN_DECRYPT = "Entschlüsseln"
 BTN_CHECK = "Prüfen"
@@ -23,6 +25,7 @@ PH_ENCRYPT = "Verschlüssele …"
 PH_DECRYPT = "Entschlüssele …"
 PH_TIMESTAMP = "Hole Zeitstempel …"
 PH_HASH = "Prüfe Chiffrat …"
+PH_EXTRACT = "Packe aus …"
 PH_CONNECT = "Verbinde mit drand …"
 
 MSG_DONE_ENCRYPT = (
@@ -44,6 +47,10 @@ LBL_SFX_TOO_BIG = (
     "(der Browser müsste sie vollständig im Speicher halten). Als pytlock-Datei gibt es "
     "keine Größengrenze."
 )
+LBL_SFX_TOO_BIG_DIR = (
+    "Nicht möglich: Der Ordner enthält mehr als {max_mb} MB (der Browser müsste alles "
+    "vollständig im Speicher halten). Als pytlock-Datei gibt es keine Größengrenze."
+)
 MSG_DONE_SFX = (
     "\n\nDie Datei lässt sich ab dem Zielzeitpunkt in jedem Browser öffnen und "
     "entschlüsseln – auch ohne pytlock."
@@ -52,6 +59,28 @@ FILTER_PYTLOCK = "pytlock (*.pytlock)"
 FILTER_SFX = "Selbstentschlüsselnd (*.tlock.html)"
 FILTER_OPEN = "pytlock (*.pytlock *.tlock.html);;Alle Dateien (*)"
 MSG_DONE_DECRYPT = "Entschlüsselt nach:\n{output}\n\nGröße: {size} Bytes"
+MSG_DONE_DECRYPT_DIR = (
+    "Entschlüsselt nach:\n{output}\n\n{files} Dateien in {dirs} Unterordnern, {size} Bytes"
+)
+MSG_FOLDER_CONTENT = "\nInhalt: Ordner „{name}“ mit {files} Dateien in {dirs} Unterordnern"
+MSG_RENAMED = (
+    "\n\nUmbenannt, weil der Name auf diesem System nicht erlaubt ist oder doppelt "
+    "vorkäme ({n}):\n{items}"
+)
+MSG_SKIPPED = "\n\nNicht übernommen ({n}):\n{items}"
+MSG_IGNORED = "\n\nSystemdateien weggelassen (z. B. .DS_Store, Thumbs.db): {n}"
+MSG_PORTABILITY = (
+    "\n\nHinweis – diese Namen werden beim Entschlüsseln auf einem anderen System "
+    "angepasst ({n}):\n{items}"
+)
+MORE_ITEMS = "… und {n} weitere"
+
+
+def fmt_items(items: list[str], limit: int = 15) -> str:
+    lines = [f"  {x}" for x in items[:limit]]
+    if len(items) > limit:
+        lines.append("  " + MORE_ITEMS.format(n=len(items) - limit))
+    return "\n".join(lines)
 MSG_NOT_YET = (
     "Noch gesperrt.\n\nEntschlüsselbar ab {unlock}.\n"
     "Restzeit laut drand-Netz: {remaining}"
@@ -68,8 +97,8 @@ MSG_NO_TLE = "Das Hilfsprogramm „tle“ fehlt.\n\n{detail}"
 MSG_ERROR = "Fehler:\n\n{detail}"
 MSG_CANCELLED = "Abgebrochen. Es wurde keine Ausgabedatei angelegt."
 MSG_SOURCE_WARNING = (
-    "Hinweis: Die Originaldatei bleibt unverändert liegen. Wer sie vor dem Zielzeitpunkt "
-    "nicht lesen können soll, muss sie selbst entfernen – auf SSDs, in APFS-Snapshots "
+    "Hinweis: Das Original (Datei oder Ordner) bleibt unverändert liegen. Wer es vor dem "
+    "Zielzeitpunkt nicht lesen können soll, muss es selbst entfernen – auf SSDs, in APFS-Snapshots "
     "und Backups ist das nicht zuverlässig möglich."
 )
 

@@ -117,3 +117,51 @@ def test_self_decrypting_switch_locked_for_large_files(qtbot, tmp_path, fake_tle
     assert "pytlock-Datei" in w.enc.sfx_info.text()
     w.enc.src.setText(str(small))
     assert w.enc.sfx.isEnabled()
+
+
+def test_encrypt_folder_via_gui(qtbot, tmp_path, fake_tle, tsa):
+    st = TestSettings(fake_tle, tsa, LATEST)
+    w = MainWindow(st)
+    qtbot.addWidget(w)
+    src = tmp_path / "Lösungen"
+    (src / "Teil 1").mkdir(parents=True)
+    (src / "Teil 1" / "a.txt").write_text("A")
+    (src / "b.txt").write_text("B")
+    target = QUICKNET.round_time(LATEST + 50) - timedelta(seconds=1)
+    w.enc.src.setText(str(src))
+    w.enc.src.editingFinished.emit()
+    w.enc.when.setDateTime(QDateTime.fromSecsSinceEpoch(int(target.timestamp())))
+    w.enc._suggest_output(force=True)
+    out = w.enc.out.text()
+    assert out.endswith(".pytlock") and "Lösungen" not in out
+    w.enc.go.click()
+    qtbot.waitUntil(lambda: w.enc.worker is None and bool(w.enc.result.toPlainText()), timeout=20000)
+    text = w.enc.result.toPlainText()
+    assert "Fertig" in text and "Ordner „Lösungen“ mit 2 Dateien" in text, text
+
+    st.latest = LATEST + 60
+    fake_tle.set_latest(LATEST + 60)
+    w.dec.src.setText(out)
+    w.dec._inspect()
+    qtbot.waitUntil(lambda: w.dec.go.isEnabled(), timeout=20000)
+    (tmp_path / "o").mkdir()
+    w.dec.outdir.setText(str(tmp_path / "o"))
+    w.dec.go.click()
+    qtbot.waitUntil(lambda: "Entschlüsselt" in w.dec.result.toPlainText(), timeout=20000)
+    assert (tmp_path / "o" / "Lösungen" / "Teil 1" / "a.txt").read_text() == "A"
+    assert "2 Dateien" in w.dec.result.toPlainText()
+
+
+def test_self_decrypting_locked_for_large_folder(qtbot, tmp_path, fake_tle, tsa, monkeypatch):
+    from pytlock import sfx
+    monkeypatch.setattr(sfx, "MAX_SOURCE_SIZE", 100)
+    w = MainWindow(TestSettings(fake_tle, tsa, LATEST))
+    qtbot.addWidget(w)
+    d = tmp_path / "Gross"
+    d.mkdir()
+    (d / "a.bin").write_bytes(b"x" * 80)
+    (d / "b.bin").write_bytes(b"x" * 80)
+    w.enc.src.setText(str(d))
+    w.enc.src.editingFinished.emit()
+    assert not w.enc.sfx.isEnabled()
+    assert "Ordner" in w.enc.sfx_info.text()

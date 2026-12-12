@@ -57,6 +57,56 @@ nicht gebraucht.
 { "version": 1, "salt": "<64 hex>", "filename": "brief.txt", "size": 1234, "sha256": "<hex>" }
 ```
 
+Bei einem verschlüsselten **Ordner** (ab pytlock 0.3.0) kommen zwei Felder hinzu:
+
+```json
+{ "version": 1, "salt": "…", "filename": "Aufgaben.zip", "size": 52311, "sha256": "…",
+  "kind": "folder", "folder": "Aufgaben" }
+```
+
+- `kind`: `"folder"`; fehlt das Feld, ist der Inhalt eine einzelne Datei.
+- `folder`: Name des Ordners (NFC).
+- `filename`, `size` und `sha256` beziehen sich auf das ZIP, also genau auf
+  den Klartext in `payload.age`.
+
+## Ordner als Inhalt
+
+Der Klartext ist dann ein ZIP mit diesen Eigenschaften:
+
+- alle Einträge unkomprimiert (`STORED`), ZIP64, Datendeskriptoren (das
+  Archiv wird als Datenstrom erzeugt)
+- Namen in UTF-8 (Flag 0x800), Unicode-NFC, `/` als Trenner, der
+  Ordnername als oberste Ebene (`Aufgaben/…`), leere Ordner als eigene
+  Einträge
+- Unix-Rechte in `external_attr` (nur das Ausführbar-Bit ist von Bedeutung),
+  Änderungszeit zusätzlich als UTC im Extra-Feld 0x5455
+- nicht enthalten: Symlinks/Junctions, Sonderdateien und Systemdateien wie
+  `.DS_Store`, `._*`, `Thumbs.db`, `desktop.ini`, `__MACOSX/`
+
+`tle -d` und pytlock vor 0.3.0 liefern dieses ZIP unverändert als
+`Aufgaben.zip`; es lässt sich mit jedem Entpacker öffnen. Die Formatversion
+bleibt deshalb 1.
+
+pytlock packt das ZIP nach der Hash-Prüfung in einen neuen Ordner aus und
+passt Namen an das Zielsystem an:
+
+| Fall | Behandlung |
+|---|---|
+| unter Windows unzulässige Zeichen `< > : " \ \| ? *` | durch `_` ersetzt (nur unter Windows) |
+| reservierte Namen `CON`, `PRN`, `AUX`, `NUL`, `COM1`–`9`, `LPT1`–`9` (auch mit Endung) | `_` vorangestellt (nur unter Windows) |
+| Punkt oder Leerzeichen am Namensende | durch `_` ersetzt (nur unter Windows) |
+| Steuerzeichen | überall durch `_` ersetzt |
+| Name über 255 Zeichen (Windows) bzw. 255 Bytes | gekürzt, Endung bleibt |
+| Namen, die sich nur in Groß-/Kleinschreibung oder Unicode-Form unterscheiden | zweiter Name bekommt ` (2)` usw. |
+| Pfad mit `..`, absolute Pfade | Eintrag wird nicht ausgepackt |
+| Symlink-Einträge | werden nicht angelegt |
+| Pfade über 260 Zeichen unter Windows | werden über das Präfix `\\?\` geschrieben |
+
+Jede Umbenennung und jeder übersprungene Eintrag wird angezeigt. Ein schon
+vorhandener Ordner gleichen Namens wird nie überschrieben, das Ergebnis heißt
+dann `Aufgaben (2)`. Schlägt das Auspacken fehl (z. B. Platte voll), bleibt
+das geprüfte ZIP als `Aufgaben.zip` im Zielordner liegen.
+
 ## Warum Salt und Commitment?
 
 Ein offener `SHA-256(Klartext)` würde das Zeitschloss bei kurzen oder

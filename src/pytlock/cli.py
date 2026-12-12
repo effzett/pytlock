@@ -30,6 +30,34 @@ def _local(dt: datetime) -> str:
     return dt.astimezone().strftime("%d.%m.%Y %H:%M:%S %Z")
 
 
+def encrypt_details(res: core.EncryptResult) -> str:
+    """Zusatztext bei Ordnern: Inhalt, Weggelassenes, Portabilitätshinweise."""
+    plan = res.plan
+    if plan is None:
+        return ""
+    text = S.MSG_FOLDER_CONTENT.format(name=plan.top, files=plan.files, dirs=plan.dirs)
+    if plan.skipped:
+        text += S.MSG_SKIPPED.format(n=len(plan.skipped), items=S.fmt_items(plan.skipped))
+    if plan.ignored:
+        text += S.MSG_IGNORED.format(n=len(plan.ignored))
+    if plan.warnings:
+        text += S.MSG_PORTABILITY.format(n=len(plan.warnings), items=S.fmt_items(plan.warnings))
+    return text
+
+
+def decrypt_text(r: core.DecryptResult) -> str:
+    x = r.extracted
+    if x is None:
+        return S.MSG_DONE_DECRYPT.format(output=r.output, size=r.size)
+    text = S.MSG_DONE_DECRYPT_DIR.format(output=r.output, files=x.files, dirs=x.dirs,
+                                         size=x.size)
+    if x.renamed:
+        text += S.MSG_RENAMED.format(n=len(x.renamed), items=S.fmt_items(x.renamed))
+    if x.skipped:
+        text += S.MSG_SKIPPED.format(n=len(x.skipped), items=S.fmt_items(x.skipped))
+    return text
+
+
 def _progress(phase: str, done: int, total: int) -> None:
     if total:
         print(f"\r{phase}: {100 * done // max(total, 1):3d} %", end="", file=sys.stderr)
@@ -47,7 +75,7 @@ def cmd_encrypt(a, st: Settings) -> int:
     first = min(res.stamps, key=lambda s: s.info.gen_time)
     print(S.MSG_DONE_ENCRYPT.format(output=res.output, unlock=_local(res.unlock_time),
                                     round=res.round, submitted=_local(first.info.gen_time),
-                                    tsa=first.tsa_name))
+                                    tsa=first.tsa_name) + encrypt_details(res))
     if a.html:
         print(S.MSG_DONE_SFX.strip())
     print("\n" + S.MSG_SOURCE_WARNING)
@@ -83,7 +111,7 @@ def cmd_decrypt(a, st: Settings) -> int:
                                    remaining=S.fmt_duration(e.remaining_seconds)))
         return 2
     print(file=sys.stderr)
-    print(S.MSG_DONE_DECRYPT.format(output=r.output, size=r.size))
+    print(decrypt_text(r))
     return 0
 
 
@@ -91,8 +119,8 @@ def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="pytlock", description=S.APP_TITLE)
     p.add_argument("--version", action="version", version=f"pytlock {__version__}")
     sub = p.add_subparsers(dest="cmd", required=True)
-    e = sub.add_parser("encrypt", help="Datei zeitgesperrt verschlüsseln")
-    e.add_argument("file")
+    e = sub.add_parser("encrypt", help="Datei oder Ordner zeitgesperrt verschlüsseln")
+    e.add_argument("file", help="Datei oder Ordner")
     e.add_argument("--at", required=True,
                    help="Zielzeit: ISO-8601 (z. B. 2027-01-01T12:00) oder Dauer (30m, 12h, 7d)")
     e.add_argument("-o", "--output")

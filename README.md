@@ -1,7 +1,8 @@
 # pytlock
 
-Zeitschloss für Dateien: pytlock verschlüsselt eine Datei so, dass sie erst ab
-einem gewählten Zeitpunkt wieder entschlüsselt werden kann. Die Einlieferungszeit
+Zeitschloss für Dateien: pytlock verschlüsselt eine Datei oder einen ganzen
+Ordner so, dass sie erst ab einem gewählten Zeitpunkt wieder entschlüsselt
+werden können. Die Einlieferungszeit
 wird über RFC-3161-Zeitstempel belegt.
 
 - **Zeitschloss ohne lokalen Schlüssel:** [drand/tlock](https://github.com/drand/tlock)
@@ -10,6 +11,12 @@ wird über RFC-3161-Zeitstempel belegt.
 - **Offenes Format:** Die `.pytlock`-Datei ist ein ZIP. Der Inhalt lässt sich
   auch ohne pytlock mit `tle` entschlüsseln, die Zeitstempel lassen sich mit
   `openssl ts -verify` prüfen ([docs/FORMAT.md](docs/FORMAT.md)).
+- **Ordner:** Ein Ordner wird mit allen Unterordnern als ein Container
+  verschlüsselt. Beim Entschlüsseln entsteht er neu; Namen, die auf dem
+  jeweiligen System nicht erlaubt sind (z. B. `:` oder `CON` unter Windows),
+  werden angepasst und angezeigt. Verschlüsseln auf dem Mac und entschlüsseln
+  unter Windows (oder umgekehrt) funktioniert. Details:
+  [docs/FORMAT.md](docs/FORMAT.md#ordner-als-inhalt).
 - **Einlieferungsnachweis:** FreeTSA, ersatzweise DigiCert. Gestempelt werden
   das Chiffrat und ein gesalzenes Klartext-Commitment.
 - **Selbstentschlüsselnd (optional):** Mit dem Format „Selbstentschlüsselnde

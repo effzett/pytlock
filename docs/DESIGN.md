@@ -123,3 +123,46 @@ PyInstaller, onedir, mit `tle` unter `bin/`. Daraus entstehen:
 Vorerst ohne Signatur. Signierung und Notarisierung lassen sich später über
 GitHub Secrets nachrüsten. Ein DMG ändert nichts am Startproblem nicht
 notarisierter Apps nach Browser-Download unter macOS 27.
+
+## Ordner verschlüsseln (ab 0.3.0)
+
+Ein Ordner wird als ZIP verschlüsselt, nicht als eine Sammlung einzelner
+Container: ein Zielzeitpunkt, ein Paar Zeitstempel, eine Datei. Für
+unterschiedliche Freigabezeitpunkte verschlüsselt man mehrere Ordner.
+
+- **Kein neues Format.** Das ZIP ist einfach der Klartext. Kennzeichen und
+  Ordnername stehen nur im zeitgesperrten `secret.age`, damit vor dem
+  Zielzeitpunkt weder Datei- noch Ordnernamen sichtbar sind. Ältere
+  pytlock-Versionen und `tle -d` liefern ein normales ZIP.
+- **ZIP statt tar:** Explorer und Finder öffnen ZIP ohne Zusatzprogramm. Das
+  zählt bei der selbstentschlüsselnden Datei, die unter Windows im Browser
+  ein `Ordner.zip` speichert.
+- **Datenstrom:** Ein Hintergrundthread schreibt das ZIP in eine begrenzte
+  Warteschlange, `tle` liest daraus. Das Ausgabeobjekt hat bewusst kein
+  `tell()`, damit `zipfile` Datendeskriptoren schreibt und nie zurückspult
+  (unter Windows liefert `tell()` auf Pipes keine verlässliche
+  Fehlermeldung). Es entsteht keine Klartext-Zwischendatei.
+- **Entschlüsseln:** Erst entsteht das ZIP als versteckte Datei im Zielordner,
+  dann werden alle Hashes geprüft, danach wird ausgepackt. Kurzzeitig wird
+  also der doppelte Platz gebraucht. Ausgepackt wird in `<Name>.part`, das
+  am Ende umbenannt wird; bei Abbruch bleibt nichts Halbes zurück.
+- **Plattformen:** Namen werden beim Packen nach NFC normalisiert (macOS
+  liefert oft NFD) und beim Auspacken für das System bereinigt, auf dem
+  pytlock läuft (Tabelle in FORMAT.md). Unter Windows gelten immer die
+  Windows-Regeln, auch wenn ein anderer Zielwert übergeben wird: `:` würde
+  sonst einen NTFS-Datenstrom anlegen, `\` wäre ein Pfadtrenner.
+  Kollisionen werden zusätzlich am Dateisystem selbst geprüft, damit auch
+  exFAT-Sticks unter Linux oder groß-/kleinschreibungsempfindliches APFS
+  richtig behandelt werden. Beim Packen meldet pytlock Namen, die auf einem
+  anderen System angepasst würden, als Hinweis.
+- **Nicht übernommen** werden Symlinks und Junctions (sie könnten auf Dateien
+  außerhalb des Ordners zeigen), Sonderdateien sowie Systemdateien wie
+  `.DS_Store` oder `Thumbs.db`. Unlesbare Dateien brechen das Verschlüsseln
+  ab, statt ein unvollständiges Archiv zu erzeugen.
+- **Sicherheit beim Auspacken:** `..`, absolute Pfade und Symlink-Einträge
+  werden abgewiesen, zusätzlich wird jeder Zielpfad gegen den Zielordner
+  geprüft. Das gilt auch, wenn der Container von jemand anderem stammt.
+- **Tests:** Die Namensregeln aller drei Systeme laufen auf jedem Runner
+  (simuliertes Zielsystem), die Roundtrips zusätzlich echt auf macOS,
+  Windows und Linux in der CI-Matrix.
+

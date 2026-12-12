@@ -17,6 +17,7 @@ Das Salt liegt deshalb ebenfalls zeitgesperrt in secret.age.
 """
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import io
 import json
@@ -34,6 +35,7 @@ from typing import BinaryIO, Callable
 from . import __version__
 from .drand import ChainInfo, DrandClient, QUICKNET
 from .tle import TLE_VERSION, Cancelled, Tle, TooEarly
+from . import folder as foldermod
 from . import sfx as sfxmod
 from . import tsa as tsamod
 
@@ -139,6 +141,8 @@ class EncryptResult:
     round: int
     unlock_time: datetime
     stamps: list[StampResult]
+    kind: str = foldermod.KIND_FILE
+    plan: foldermod.PackPlan | None = None   # nur bei Ordnern
 
 
 @dataclass
@@ -164,6 +168,8 @@ class DecryptResult:
     original_name: str
     size: int
     info: ContainerInfo
+    kind: str = foldermod.KIND_FILE
+    extracted: foldermod.ExtractResult | None = None   # nur bei Ordnern
 
 
 # --------------------------------------------------------------------------
@@ -179,13 +185,17 @@ def encrypt_file(src: Path, dst: Path, target: datetime, *,
                  cancel: threading.Event | None = None,
                  allow_past: bool = False,
                  self_decrypting: bool = False) -> EncryptResult:
-    """Verschlüsselt src nach dst. Mit self_decrypting=True wird dst eine
-    selbstentschlüsselnde HTML-Datei, die den Container enthält."""
+    """Verschlüsselt src (Datei oder Ordner) nach dst. Ein Ordner wird als
+    ZIP-Datenstrom verschlüsselt (siehe folder.py). Mit self_decrypting=True
+    wird dst eine selbstentschlüsselnde HTML-Datei, die den Container enthält."""
     src = Path(src)
     dst = Path(dst)
     if self_decrypting:
         try:
-            sfxmod.check_size(src.stat().st_size)
+            if src.is_dir():
+                sfxmod.check_size(foldermod.quick_size(src, sfxmod.MAX_SOURCE_SIZE))
+            else:
+                sfxmod.check_size(src.stat().st_size)
         except sfxmod.SfxError as exc:
             raise PytlockError(str(exc)) from exc
         tmp_container = dst.with_name(dst.name + ".container.part")
@@ -217,35 +227,63 @@ def encrypt_file(src: Path, dst: Path, target: datetime, *,
     tle.network = drand.active_relay or tle.network
     tle.chain_hash = chain.chain_hash
 
-    total = src.stat().st_size
+    plan: foldermod.PackPlan | None = None
+    if src.is_dir():
+        try:
+            # Ausgabe (und ihre .part-Dateien) nie in das eigene Archiv packen
+            plan = foldermod.scan(src, exclude=[dst])
+        except foldermod.FolderError as exc:
+            raise PytlockError(str(exc)) from exc
+        total = plan.estimated_zip_size
+        name = plan.archive_name
+    elif src.is_file():
+        total = src.stat().st_size
+        name = src.name
+    else:
+        raise PytlockError(f"Nicht gefunden: {src}")
     salt = secrets.token_bytes(32)
     h_plain = hashlib.sha256()
     h_commit = hashlib.sha256(salt)
     h_payload = hashlib.sha256()
     payload_size = 0
+    plain_size = 0
 
     def count(b: bytes) -> None:
         nonlocal payload_size
         payload_size += len(b)
 
+    def count_plain(b: bytes) -> None:
+        nonlocal plain_size
+        plain_size += len(b)
+
     part = dst.with_name(dst.name + ".part")
     try:
         with zipfile.ZipFile(part, "w", compression=zipfile.ZIP_STORED, allowZip64=True) as zf:
-            with open(src, "rb") as fin, zf.open(PAYLOAD, "w", force_zip64=True) as zout:
-                tle.run_stream(
-                    tle.encrypt_args(round_no, force=allow_past), fin, zout,
-                    in_hooks=[h_plain.update, h_commit.update],
-                    out_hooks=[h_payload.update, count],
-                    progress=(lambda d: progress("encrypt", d, total)) if progress else None,
-                    cancel=cancel,
-                )
+            source = (foldermod.ZipStream(plan, cancel) if plan is not None
+                      else open(src, "rb"))
+            with contextlib.closing(source) as fin, \
+                    zf.open(PAYLOAD, "w", force_zip64=True) as zout:
+                try:
+                    tle.run_stream(
+                        tle.encrypt_args(round_no, force=allow_past), fin, zout,
+                        in_hooks=[h_plain.update, h_commit.update, count_plain],
+                        out_hooks=[h_payload.update, count],
+                        progress=(lambda d: progress("encrypt", d, total)) if progress else None,
+                        cancel=cancel,
+                    )
+                except foldermod.FolderError as exc:
+                    raise PytlockError(str(exc)) from exc
             secret = {
                 "version": 1,
                 "salt": salt.hex(),
-                "filename": src.name,
-                "size": total,
+                "filename": name,
+                "size": plain_size,
                 "sha256": h_plain.hexdigest(),
             }
+            if plan is not None:
+                # Ältere pytlock-Versionen ignorieren "kind" und liefern das ZIP.
+                secret["kind"] = foldermod.KIND_FOLDER
+                secret["folder"] = plan.top
             secret_ct = tle.encrypt_bytes(json.dumps(secret).encode("utf-8"), round_no,
                                           force=allow_past)
             zf.writestr(SECRET, secret_ct)
@@ -301,7 +339,9 @@ def encrypt_file(src: Path, dst: Path, target: datetime, *,
         except FileNotFoundError:
             pass
         raise
-    return EncryptResult(dst, round_no, unlock_time, stamps)
+    return EncryptResult(dst, round_no, unlock_time, stamps,
+                         kind=foldermod.KIND_FOLDER if plan else foldermod.KIND_FILE,
+                         plan=plan)
 
 
 def _readme_text(meta: dict) -> str:
@@ -459,8 +499,16 @@ def decrypt_file(path: Path, out_dir: Path, *, drand: DrandClient, tle: Tle,
             raise IntegrityError(f"secret.age fehlerhaft: {exc}") from exc
 
         original = safe_filename(secret.get("filename", ""))
-        target = unique_path(out_dir / original)
-        part = target.with_name(target.name + ".part")
+        is_folder = secret.get("kind") == foldermod.KIND_FOLDER
+        if is_folder:
+            # Erst das ZIP (unsichtbar, neben dem Ziel), dann auspacken.
+            fd, tmp = tempfile.mkstemp(dir=out_dir, prefix=".pytlock-", suffix=".zip.part")
+            os.close(fd)
+            part = Path(tmp)
+            target = part
+        else:
+            target = unique_path(out_dir / original)
+            part = target.with_name(target.name + ".part")
         h_payload = hashlib.sha256()
         h_plain = hashlib.sha256()
         h_commit = hashlib.sha256(salt)
@@ -486,7 +534,8 @@ def decrypt_file(path: Path, out_dir: Path, *, drand: DrandClient, tle: Tle,
                 raise IntegrityError("SHA-256 des Klartexts weicht ab")
             if h_commit.hexdigest() != info.meta["commitment"]["sha256"]:
                 raise IntegrityError("Commitment passt nicht zum Klartext")
-            os.replace(part, target)
+            if not is_folder:
+                os.replace(part, target)
         except BaseException:
             try:
                 part.unlink()
@@ -494,4 +543,35 @@ def decrypt_file(path: Path, out_dir: Path, *, drand: DrandClient, tle: Tle,
                 pass
             raise
     info.payload_hash_ok = True
-    return DecryptResult(target, original, size, info)
+    if not is_folder:
+        return DecryptResult(target, original, size, info)
+    return _unpack_folder(part, out_dir, secret, original, size, info, progress, cancel)
+
+
+def _unpack_folder(part: Path, out_dir: Path, secret: dict, original: str, size: int,
+                   info: ContainerInfo, progress: Progress | None,
+                   cancel: threading.Event | None) -> DecryptResult:
+    """Packt das geprüfte ZIP aus. Scheitert das (z. B. Platte voll), bleibt
+    das entschlüsselte ZIP unter seinem Originalnamen erhalten."""
+    name = secret.get("folder") or Path(original).stem
+    try:
+        res = foldermod.extract(
+            part, out_dir, name,
+            progress=(lambda d, t: progress("extract", d, t)) if progress else None,
+            cancel=cancel)
+    except Cancelled:
+        part.unlink(missing_ok=True)
+        raise
+    except (foldermod.FolderError, zipfile.BadZipFile, OSError) as exc:
+        keep = unique_path(out_dir / original)
+        try:
+            os.replace(part, keep)
+        except OSError:
+            part.unlink(missing_ok=True)
+            raise PytlockError(f"Auspacken fehlgeschlagen: {exc}") from exc
+        raise PytlockError(
+            f"Auspacken fehlgeschlagen: {exc}\n\nDas entschlüsselte Archiv wurde "
+            f"aufbewahrt: {keep}") from exc
+    part.unlink(missing_ok=True)
+    return DecryptResult(res.path, res.path.name, size, info,
+                         kind=foldermod.KIND_FOLDER, extracted=res)

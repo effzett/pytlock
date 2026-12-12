@@ -17,15 +17,15 @@ from PySide6.QtWidgets import (
     QRadioButton, QTabWidget, QVBoxLayout, QWidget,
 )
 
-from .. import __version__, core, sfx, strings as S
-from ..cli import _local, format_info
+from .. import __version__, core, folder, sfx, strings as S
+from ..cli import _local, decrypt_text, encrypt_details, format_info
 from ..config import Settings
 from ..drand import DrandError
 from ..tle import Cancelled, TleError, TleNotFound
 from ..tsa import TsaError
 
 PHASES = {"encrypt": S.PH_ENCRYPT, "decrypt": S.PH_DECRYPT,
-          "timestamp": S.PH_TIMESTAMP, "hash": S.PH_HASH}
+          "timestamp": S.PH_TIMESTAMP, "hash": S.PH_HASH, "extract": S.PH_EXTRACT}
 
 
 def describe_error(exc: BaseException) -> str:
@@ -149,8 +149,11 @@ class EncryptTab(OpPanel):
         self.settings = settings
         self.src = DropLineEdit(S.DROP_HINT)
         self.src.editingFinished.connect(self._suggest_output)
-        src_btn = QPushButton(S.BTN_CHOOSE)
+        self.src.editingFinished.connect(lambda: self._update_sfx_state(check_dirs=True))
+        src_btn = QPushButton(S.BTN_CHOOSE_FILE)
         src_btn.clicked.connect(self._choose_src)
+        dir_btn = QPushButton(S.BTN_CHOOSE_DIR)
+        dir_btn.clicked.connect(self._choose_dir)
 
         self.when = QDateTimeEdit(QDateTime.currentDateTime().addDays(1))
         self.when.setCalendarPopup(True)
@@ -183,7 +186,7 @@ class EncryptTab(OpPanel):
         g.addWidget(self.sfx, 2, 0, 1, 2)
         g.addWidget(self.sfx_info, 3, 1)
         self.sfx.toggled.connect(self._sfx_toggled)
-        self.src.textChanged.connect(self._update_sfx_state)
+        self.src.textChanged.connect(lambda *_: self._update_sfx_state())
 
         self.go = QPushButton(S.BTN_ENCRYPT)
         self.go.clicked.connect(self._run)
@@ -192,7 +195,7 @@ class EncryptTab(OpPanel):
         hint.setStyleSheet("color: palette(mid);")
 
         form = QFormLayout()
-        r1 = QHBoxLayout(); r1.addWidget(self.src, 1); r1.addWidget(src_btn)
+        r1 = QHBoxLayout(); r1.addWidget(self.src, 1); r1.addWidget(src_btn); r1.addWidget(dir_btn)
         form.addRow(S.LBL_SOURCE, r1)
         r2 = QHBoxLayout(); r2.addWidget(self.when); r2.addWidget(self.utc, 1)
         form.addRow(S.LBL_TARGET, r2)
@@ -223,6 +226,13 @@ class EncryptTab(OpPanel):
             self.src.setText(fn)
             self._suggest_output(force=True)
 
+    def _choose_dir(self):
+        d = QFileDialog.getExistingDirectory(self, S.LBL_SOURCE)
+        if d:
+            self.src.setText(d)
+            self._suggest_output(force=True)
+            self._update_sfx_state(check_dirs=True)
+
     def _suggest_output(self, force: bool = True):
         src = self.src.text().strip()
         if not src:
@@ -232,10 +242,21 @@ class EncryptTab(OpPanel):
             name = core.default_output_name(self.target(), self.sfx.isChecked())
             self.out.setText(str(Path(src).with_name(name)))
 
-    def _update_sfx_state(self, *_):
+    def _update_sfx_state(self, check_dirs: bool = False):
         max_mb = sfx.MAX_SOURCE_SIZE // 1048576
         p = Path(self.src.text().strip())
-        size = p.stat().st_size if p.is_file() else 0
+        size = 0
+        if p.is_file():
+            size = p.stat().st_size
+        elif p.is_dir() and check_dirs:
+            # Nur nach abgeschlossener Eingabe: beim Tippen kämen Ordner wie "/"
+            # vorbei, deren Durchlauf ewig dauern würde.
+            size = folder.quick_size(p, sfx.MAX_SOURCE_SIZE)
+            if size > sfx.MAX_SOURCE_SIZE:
+                self.fmt_pytlock.setChecked(True)
+                self.sfx.setEnabled(False)
+                self.sfx_info.setText(S.LBL_SFX_TOO_BIG_DIR.format(max_mb=max_mb))
+                return
         if size > sfx.MAX_SOURCE_SIZE:
             self.fmt_pytlock.setChecked(True)
             self.sfx.setEnabled(False)
@@ -246,7 +267,7 @@ class EncryptTab(OpPanel):
         self.sfx_info.setText(S.DESC_SFX.format(max_mb=max_mb))
 
     def _sfx_toggled(self, on: bool):
-        self._update_sfx_state()
+        self._update_sfx_state(check_dirs=True)
         cur = self.out.text().strip()
         if not cur:
             return
@@ -264,8 +285,8 @@ class EncryptTab(OpPanel):
     def _run(self):
         src = Path(self.src.text().strip())
         out = Path(self.out.text().strip())
-        if not src.is_file():
-            self.result.setPlainText(S.MSG_ERROR.format(detail=f"Datei nicht gefunden: {src}"))
+        if not (src.is_file() or src.is_dir()):
+            self.result.setPlainText(S.MSG_ERROR.format(detail=f"Nicht gefunden: {src}"))
             return
         target = self.target()
         st = self.settings
@@ -283,7 +304,7 @@ class EncryptTab(OpPanel):
         first = min(res.stamps, key=lambda s: s.info.gen_time)
         text = S.MSG_DONE_ENCRYPT.format(
             output=res.output, unlock=_local(res.unlock_time), round=res.round,
-            submitted=_local(first.info.gen_time), tsa=first.tsa_name)
+            submitted=_local(first.info.gen_time), tsa=first.tsa_name) + encrypt_details(res)
         if str(res.output).endswith(sfx.SUFFIX):
             text += S.MSG_DONE_SFX
         self.result.setPlainText(text)
@@ -391,7 +412,7 @@ class DecryptTab(OpPanel):
             self.timer.stop()
 
     def _done(self, r: core.DecryptResult):
-        self.result.setPlainText(S.MSG_DONE_DECRYPT.format(output=r.output, size=r.size))
+        self.result.setPlainText(decrypt_text(r))
 
 
 class MainWindow(QMainWindow):

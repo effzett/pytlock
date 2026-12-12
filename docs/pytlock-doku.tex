@@ -287,7 +287,8 @@ MIT-Lizenz auf GitHub (\texttt{effzett/pytlock}).
 
 \subsection{Verschlüsseln}
 \begin{enumerate}
-  \item Datei in das Fenster ziehen oder auswählen.
+  \item Datei oder Ordner in das Fenster ziehen oder über \enquote{Datei …}
+        bzw. \enquote{Ordner …} auswählen.
   \item Zeitpunkt wählen, ab dem sie lesbar sein soll. Das Programm zeigt den
         Zeitpunkt zusätzlich in UTC an und rechnet ihn in die passende drand-Runde um.
   \item \enquote{Zeitgesperrt verschlüsseln}: pytlock verschlüsselt die Datei,
@@ -295,6 +296,12 @@ MIT-Lizenz auf GitHub (\texttt{effzett/pytlock}).
 \end{enumerate}
 Das Original bleibt unverändert liegen. Wer es vor dem Stichtag nicht mehr lesen
 können soll, muss es selbst entfernen.
+
+Ein Ordner wird mit allen Unterordnern als ZIP verschlüsselt und landet in
+\emph{einer} \texttt{.pytlock}-Datei. Der Ordnername ist wie der Dateiname bis zum
+Freigabezeitpunkt verborgen. Verknüpfungen (Symlinks) und Systemdateien wie
+\texttt{.DS\_Store} oder \texttt{Thumbs.db} werden nicht aufgenommen; Namen, die auf
+einem anderen Betriebssystem nicht erlaubt wären, zeigt pytlock als Hinweis an.
 
 \subsection{Entschlüsseln}
 \begin{enumerate}
@@ -306,6 +313,14 @@ können soll, muss es selbst entfernen.
         Originaldatei mit ihrem ursprünglichen Namen wiederhergestellt und gegen
         die gespeicherten Hashes geprüft.
 \end{enumerate}
+Ein Ordner entsteht neu im Zielordner, ein vorhandener gleichen Namens wird nie
+überschrieben. Weil die Betriebssysteme unterschiedliche Regeln für Dateinamen
+haben, passt pytlock Namen bei Bedarf an und zeigt jede Änderung an: Unter
+Windows werden etwa \texttt{:} und \texttt{?} durch \texttt{\_} ersetzt und
+reservierte Namen wie \texttt{CON} oder \texttt{AUX} entschärft. Namen, die sich nur
+in der Groß-/Kleinschreibung unterscheiden, bekommen unter Windows und macOS
+einen Zusatz wie \enquote{(2)}. So lässt sich auf dem Mac verschlüsseln und unter
+Windows entschlüsseln und umgekehrt.
 Beide Schritte brauchen eine Internetverbindung. Ohne Netz meldet das Programm
 das verständlich.
 
@@ -362,7 +377,8 @@ Eine \texttt{.pytlock}-Datei ist ein gewöhnliches ZIP-Archiv:
 \textbf{Eintrag} & \textbf{Inhalt} \\
 \midrule
 \texttt{payload.age}    & zeitgesperrtes Chiffrat (tlock/age-Format) \\
-\texttt{secret.age}     & zeitgesperrt: Originalname, Salz, Klartext-Hash \\
+\texttt{secret.age}     & zeitgesperrt: Originalname, Salz, Klartext-Hash;
+                          bei Ordnern zusätzlich der Ordnername \\
 \texttt{payload.tsr}    & RFC-3161-Zeitstempel über das Chiffrat \\
 \texttt{commitment.tsr} & RFC-3161-Zeitstempel über den gesalzenen Klartext-Hash \\
 \texttt{pytlock.json}   & Metadaten: Formatversion, Zielzeit, drand-Runde, Hashes \\
@@ -429,6 +445,20 @@ schafft der Download im Terminal per \texttt{curl}, wie in
 \section{Versionsgeschichte}
 \newcommand{\version}[2]{\par\Needspace{6\baselineskip}\medskip\noindent{\sffamily\bfseries\color{akzent}Version #1}\hfill{\sffamily\small\color{gray}#2}\par\nobreak}
 
+\version{0.3.0}{12.\,12.\,2026}
+  \begin{itemize}[topsep=1pt,itemsep=1pt]
+    \item Neu: ganze Ordner verschlüsseln (Schaltfläche \enquote{Ordner …}, Ordner
+          ins Fenster ziehen oder auf der Kommandozeile angeben). Der Ordner wird
+          als ZIP-Datenstrom verschlüsselt, ohne Klartext-Zwischendatei.
+    \item Plattformfestes Auspacken: Unicode-Normalisierung, Windows-Namensregeln,
+          Groß-/Kleinschreibung, lange Pfade unter Windows; jede Umbenennung wird
+          angezeigt. Schutz gegen Pfade, die aus dem Zielordner herausführen.
+    \item Auch als selbstentschlüsselnde Datei (bis 20\,MB); der Browser speichert
+          dann ein ZIP.
+    \item Format unverändert (Version 1): Ältere pytlock-Versionen und \texttt{tle}
+          liefern bei Ordnern ein normales ZIP.
+    \item Tests laufen bei jedem Push auf macOS, Windows und Linux.
+  \end{itemize}
 \version{0.2.0}{11.\,12.\,2026}
   \begin{itemize}[topsep=1pt,itemsep=1pt]
     \item Neu: selbstentschlüsselnde HTML-Datei (Format
