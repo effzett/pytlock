@@ -345,11 +345,13 @@ Browsersprache des Empfängers, die Anleitung im Container ist immer zweisprachi
 das verständlich.
 
 \subsection{Selbstentschlüsselnde Datei}
-Im Reiter \enquote{Verschlüsseln} stehen unter \enquote{Format} zwei
-Alternativen zur Wahl: \enquote{pytlock-Datei (.pytlock)} für Empfänger mit
-pytlock und \enquote{Selbstentschlüsselnde Datei (.tlock.html)}. Mit der zweiten
-erzeugt pytlock statt der \texttt{.pytlock}-Datei eine einzelne HTML-Datei. Der
-Empfänger braucht kein pytlock: Er öffnet die Datei per Doppelklick in einem
+Im Reiter \enquote{Verschlüsseln} lassen sich unter \enquote{Ausgabe als} zwei
+Formate ankreuzen, einzeln oder beide: \enquote{pytlock-Datei (.pytlock)} für
+Empfänger mit pytlock und \enquote{Selbstentschlüsselnde Datei (.tlock.html)}.
+Sind beide angekreuzt, entstehen aus demselben Container zwei gleichnamige
+Dateien mit denselben Zeitstempeln -- etwa die \texttt{.pytlock}-Datei als
+vollständig prüfbarer Nachweis und die HTML-Datei zum Weitergeben. Der
+Empfänger der HTML-Datei braucht kein pytlock: Er öffnet die Datei per Doppelklick in einem
 beliebigen aktuellen Browser -- unter Windows, macOS, Linux oder auf dem Tablet.
 
 \begin{itemize}
@@ -378,8 +380,9 @@ Tablets und Handys. Bei 20\,MB bleibt es bei etwa 1\,GB.
 
 Für das Programm pytlock selbst gilt diese Grenze nicht. Es reicht die Daten
 in Blöcken an \texttt{tle} weiter; normale \texttt{.pytlock}-Dateien dürfen
-mehrere Gigabyte groß sein. Bei zu großen Dateien sperrt pytlock die
-Auswahl \enquote{Selbstentschlüsselnde Datei} und nennt den Grund.
+mehrere Gigabyte groß sein. Bei zu großen Dateien sperrt pytlock das
+Kästchen \enquote{Selbstentschlüsselnde Datei} und nennt den Grund; die
+pytlock-Datei bleibt immer möglich.
 \end{achtung}
 
 Ein selbstentpackendes Programm (\texttt{.exe}) wäre die naheliegende Alternative
@@ -483,6 +486,11 @@ schafft der Download im Terminal per \texttt{curl}, wie in
           Rückfrage; auf der Kommandozeile nur mit \texttt{--overwrite}.
     \item Hinweis: Der Name einer pytlock-Datei ist frei wählbar und darf geändert
           werden; der Originalname steckt verschlüsselt im Container.
+    \item Neu: Beide Formate auf einmal. Unter \enquote{Ausgabe als} lassen sich
+          pytlock-Datei und selbstentschlüsselnde Datei einzeln oder zusammen
+          ankreuzen; zusammen entstehen beide aus demselben Container mit
+          denselben Zeitstempeln. Kommandozeile: \texttt{--format pytlock|html|both}
+          (\texttt{--html} bleibt als Kurzform).
   \end{itemize}
 \version{0.4.0}{12.\,12.\,2026}
   \begin{itemize}[topsep=1pt,itemsep=1pt]

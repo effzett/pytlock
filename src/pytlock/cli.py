@@ -66,20 +66,26 @@ def _progress(phase: str, done: int, total: int) -> None:
 def cmd_encrypt(a, st: Settings) -> int:
     target = parse_when(a.at)
     src = Path(a.file)
+    fmt = a.format or ("html" if a.html else "pytlock")
+    only_html = fmt == "html"
     if a.output:
         out = Path(a.output)
     else:
         # Vorschlag: neutraler Name, bei Gleichstand "(1)", "(2)" … – nie überschreiben
-        out = core.unique_path(src.with_name(core.default_output_name(target, a.html)))
+        out = core.unique_outputs(src.with_name(core.default_output_name(target, only_html)),
+                                  with_html=fmt == "both")
     res = core.encrypt_file(src, out, target, drand=st.drand(), tle=st.tle(), tsas=st.tsas,
                             post=st.post, anchors=st.anchors, progress=_progress,
-                            self_decrypting=a.html, overwrite=a.overwrite)
+                            self_decrypting=only_html, overwrite=a.overwrite,
+                            html_copy=core.html_sibling(out) if fmt == "both" else None)
     print(file=sys.stderr)
     first = min(res.stamps, key=lambda s: s.info.gen_time)
     print(S.MSG_DONE_ENCRYPT.format(output=res.output, unlock=_local(res.unlock_time),
                                     round=res.round, submitted=_local(first.info.gen_time),
                                     tsa=first.tsa_name) + encrypt_details(res))
-    if a.html:
+    if res.html_output:
+        print(S.MSG_ALSO.format(path=res.html_output).strip())
+    if fmt != "pytlock":
         print(S.MSG_DONE_SFX.strip())
     print("\n" + S.MSG_SOURCE_WARNING)
     return 0
@@ -145,6 +151,7 @@ def main(argv: list[str] | None = None) -> int:
     e.add_argument("--at", required=True, help=S.CLI_AT)
     e.add_argument("-o", "--output")
     e.add_argument("--overwrite", action="store_true", help=S.CLI_OVERWRITE)
+    e.add_argument("--format", choices=["pytlock", "html", "both"], help=S.CLI_FORMAT)
     e.add_argument("--html", action="store_true", help=S.CLI_HTML)
     d = sub.add_parser("decrypt", help=S.CLI_DECRYPT, parents=[common])
     d.add_argument("file")

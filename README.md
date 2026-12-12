@@ -27,8 +27,10 @@ wird über RFC-3161-Zeitstempel belegt.
   sich nach der Browsersprache des Empfängers.
 - **Einlieferungsnachweis:** FreeTSA, ersatzweise DigiCert. Gestempelt werden
   das Chiffrat und ein gesalzenes Klartext-Commitment.
-- **Selbstentschlüsselnd (optional):** Mit dem Format „Selbstentschlüsselnde
-  Datei (.tlock.html)“ (CLI: `--html`) entsteht statt der `.pytlock`-Datei eine `.tlock.html`-Datei.
+- **Selbstentschlüsselnd (optional):** Mit „Selbstentschlüsselnde Datei
+  (.tlock.html)“ (CLI: `--format html`, kurz `--html`) entsteht eine `.tlock.html`-Datei,
+  wahlweise statt der `.pytlock`-Datei oder zusätzlich aus demselben Container
+  (beide Kästchen ankreuzen, CLI: `--format both`).
   Der Empfänger öffnet sie in einem beliebigen Browser und entschlüsselt sie ab
   dem Zielzeitpunkt ohne pytlock. Bis 20 MB, weil der Browser die Datei
   vollständig im Speicher hält; für `.pytlock`-Dateien gibt es keine Grenze.
@@ -89,6 +91,7 @@ pytest -m live
 python -m pytlock
 pytlock encrypt brief.txt --at 2027-01-01T12:00
 pytlock encrypt Loesungen/ --at 7d --html    # ganzer Ordner, selbstentschlüsselnd
+pytlock encrypt brief.txt --at 30d --format both   # .pytlock und .tlock.html
 pytlock info pytlock-20270101-1100Z.pytlock
 pytlock decrypt pytlock-20270101-1100Z.pytlock
 ```

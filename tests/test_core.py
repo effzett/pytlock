@@ -243,3 +243,53 @@ def test_unique_path_keeps_double_suffix(tmp_path):
     q = tmp_path / "y.pytlock"
     q.write_text("")
     assert core.unique_path(q).name == "y (1).pytlock"
+
+
+def test_html_copy_same_container(tmp_path, fake_tle, tsa):
+    from pytlock import sfx
+    src = tmp_path / "a.txt"
+    src.write_bytes(b"inhalt")
+    dst = tmp_path / "a.pytlock"
+    html = core.html_sibling(dst)
+    assert html.name == "a.tlock.html"
+    res = core.encrypt_file(src, dst, _target(), drand=FakeDrand(LATEST), tle=fake_tle,
+                            post=tsa.post, anchors=tsa.anchors, html_copy=html)
+    assert res.outputs == [dst, html] and sfx.is_sfx(html)
+    import io
+    buf = io.BytesIO()
+    sfx.extract(html, buf)
+    assert buf.getvalue() == dst.read_bytes()
+
+
+def test_html_copy_all_or_nothing(tmp_path, fake_tle, tsa, monkeypatch):
+    from pytlock import sfx
+    src = tmp_path / "a.txt"
+    src.write_bytes(b"x")
+    dst = tmp_path / "a.pytlock"
+
+    def broken(*a, **k):
+        raise OSError("Platte voll")
+    monkeypatch.setattr(sfx, "wrap", broken)
+    with pytest.raises(OSError):
+        core.encrypt_file(src, dst, _target(), drand=FakeDrand(LATEST), tle=fake_tle,
+                          post=tsa.post, anchors=tsa.anchors, html_copy=core.html_sibling(dst))
+    assert not dst.exists() and not list(tmp_path.glob("*.part"))
+
+
+def test_html_copy_existing_refused(tmp_path, fake_tle, tsa):
+    src = tmp_path / "a.txt"
+    src.write_bytes(b"x")
+    dst = tmp_path / "a.pytlock"
+    html = core.html_sibling(dst)
+    html.write_text("alt")
+    with pytest.raises(core.OutputExists):
+        core.encrypt_file(src, dst, _target(), drand=FakeDrand(LATEST), tle=fake_tle,
+                          post=tsa.post, anchors=tsa.anchors, html_copy=html)
+    assert not dst.exists() and html.read_text() == "alt"
+
+
+def test_unique_outputs_keeps_pair_together(tmp_path):
+    p = tmp_path / "x.pytlock"
+    core.html_sibling(p).write_text("")          # nur die HTML gibt es schon
+    assert core.unique_outputs(p, with_html=False) == p
+    assert core.unique_outputs(p, with_html=True).name == "x (1).pytlock"

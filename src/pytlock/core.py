@@ -90,6 +90,29 @@ def _parse_iso(s: str) -> datetime:
     return datetime.fromisoformat(s.replace("Z", "+00:00"))
 
 
+def html_sibling(path: Path) -> Path:
+    """Gleichnamige selbstentschlüsselnde Datei: x.pytlock -> x.tlock.html."""
+    name = path.name
+    if name.lower().endswith(".pytlock"):
+        name = name[: -len(".pytlock")]
+    return path.with_name(name + sfxmod.SUFFIX)
+
+
+def unique_outputs(primary: Path, with_html: bool) -> Path:
+    """Wie unique_path, aber so, dass bei with_html auch die gleichnamige
+    .tlock.html frei ist – beide Dateien behalten denselben Namen."""
+    if not with_html:
+        return unique_path(primary)
+    if not primary.exists() and not html_sibling(primary).exists():
+        return primary
+    stem = primary.name[: -len(primary.suffix)] if primary.suffix else primary.name
+    for i in range(1, 10000):
+        cand = primary.with_name(f"{stem} ({i}){primary.suffix}")
+        if not cand.exists() and not html_sibling(cand).exists():
+            return cand
+    raise PytlockError(S.E_NO_FREE_NAME.format(path=primary))
+
+
 def default_output_name(target: datetime, self_decrypting: bool = False) -> str:
     # bewusst neutral: der Originaldateiname liegt verschlüsselt im Container
     suffix = sfxmod.SUFFIX if self_decrypting else ".pytlock"
@@ -154,6 +177,11 @@ class EncryptResult:
     stamps: list[StampResult]
     kind: str = foldermod.KIND_FILE
     plan: foldermod.PackPlan | None = None   # nur bei Ordnern
+    html_output: Path | None = None          # zusätzliche .tlock.html
+
+    @property
+    def outputs(self) -> list[Path]:
+        return [self.output] + ([self.html_output] if self.html_output else [])
 
 
 @dataclass
@@ -196,12 +224,16 @@ def encrypt_file(src: Path, dst: Path, target: datetime, *,
                  cancel: threading.Event | None = None,
                  allow_past: bool = False,
                  self_decrypting: bool = False,
-                 overwrite: bool = False) -> EncryptResult:
+                 overwrite: bool = False,
+                 html_copy: Path | None = None) -> EncryptResult:
     """Verschlüsselt src (Datei oder Ordner) nach dst. Ein Ordner wird als
     ZIP-Datenstrom verschlüsselt (siehe folder.py). Mit self_decrypting=True
     wird dst eine selbstentschlüsselnde HTML-Datei, die den Container enthält.
     Eine vorhandene Ausgabe wird nur mit overwrite=True ersetzt – sonst
-    OutputExists, damit nie still ein früherer Container verloren geht."""
+    OutputExists, damit nie still ein früherer Container verloren geht.
+    Mit html_copy entsteht aus demselben Container zusätzlich eine
+    selbstentschlüsselnde Datei (gleiche Zeitstempel, gleicher Inhalt);
+    entweder entstehen beide Dateien oder keine."""
     src = Path(src)
     dst = Path(dst)
     try:
@@ -212,14 +244,29 @@ def encrypt_file(src: Path, dst: Path, target: datetime, *,
         raise PytlockError(S.E_OUTPUT_IS_SOURCE.format(path=dst))   # auch mit overwrite
     if dst.exists() and not dst.is_dir() and not overwrite:
         raise OutputExists(S.E_OUTPUT_EXISTS.format(path=dst))
-    if self_decrypting:
+    if html_copy is not None and not self_decrypting:
+        html_copy = Path(html_copy)
+        if os.path.abspath(html_copy) in (os.path.abspath(src), os.path.abspath(dst)):
+            raise PytlockError(S.E_OUTPUT_IS_SOURCE.format(path=html_copy))
+        if html_copy.exists() and (html_copy.is_dir() or not overwrite):
+            raise OutputExists(S.E_OUTPUT_EXISTS.format(path=html_copy))
+        _check_sfx_size(src)
+        res = encrypt_file(src, dst, target, drand=drand, tle=tle, tsas=tsas, post=post,
+                           anchors=anchors, progress=progress, cancel=cancel,
+                           allow_past=allow_past, overwrite=overwrite)
+        part = html_copy.with_name(html_copy.name + ".part")
         try:
-            if src.is_dir():
-                sfxmod.check_size(foldermod.quick_size(src, sfxmod.MAX_SOURCE_SIZE))
-            else:
-                sfxmod.check_size(src.stat().st_size)
-        except sfxmod.SfxError as exc:
-            raise PytlockError(str(exc)) from exc
+            sfxmod.wrap(dst, part)
+            os.replace(part, html_copy)
+        except BaseException:
+            # alles oder nichts: den eben geschriebenen Container wieder entfernen
+            part.unlink(missing_ok=True)
+            dst.unlink(missing_ok=True)
+            raise
+        res.html_output = html_copy
+        return res
+    if self_decrypting:
+        _check_sfx_size(src)
         tmp_container = dst.with_name(dst.name + ".container.part")
         try:
             res = encrypt_file(src, tmp_container, target, drand=drand, tle=tle, tsas=tsas,
@@ -370,6 +417,16 @@ def encrypt_file(src: Path, dst: Path, target: datetime, *,
     return EncryptResult(dst, round_no, unlock_time, stamps,
                          kind=foldermod.KIND_FOLDER if plan else foldermod.KIND_FILE,
                          plan=plan)
+
+
+def _check_sfx_size(src: Path) -> None:
+    try:
+        if src.is_dir():
+            sfxmod.check_size(foldermod.quick_size(src, sfxmod.MAX_SOURCE_SIZE))
+        else:
+            sfxmod.check_size(src.stat().st_size)
+    except sfxmod.SfxError as exc:
+        raise PytlockError(str(exc)) from exc
 
 
 def _readme_text(meta: dict) -> str:

@@ -15,9 +15,9 @@ from PySide6.QtCore import (
 )
 from PySide6.QtGui import QAction, QActionGroup, QIcon, QPixmap
 from PySide6.QtWidgets import (
-    QApplication, QButtonGroup, QDateTimeEdit, QGridLayout, QGroupBox, QFileDialog, QFormLayout, QHBoxLayout, QLabel,
+    QApplication, QCheckBox, QDateTimeEdit, QGridLayout, QGroupBox, QFileDialog, QFormLayout, QHBoxLayout, QLabel,
     QLineEdit, QMainWindow, QPlainTextEdit, QProgressBar, QPushButton,
-    QMessageBox, QRadioButton, QSizePolicy, QTabWidget, QVBoxLayout, QWidget,
+    QMessageBox, QSizePolicy, QTabWidget, QVBoxLayout, QWidget,
 )
 
 from .. import __version__, core, folder, sfx, strings as S
@@ -251,16 +251,16 @@ class EncryptTab(OpPanel):
         out_btn = QPushButton(S.BTN_CHOOSE)
         out_btn.clicked.connect(self._choose_out)
 
-        # Ausgabeformat: zwei klar benannte Alternativen
-        self.fmt_pytlock = QRadioButton(S.RB_PYTLOCK)
+        # Ausgabeformat: eine oder beide Dateien aus demselben Container
+        self._fmt_busy = False
+        self.fmt_pytlock = QCheckBox(S.RB_PYTLOCK)
         self.fmt_pytlock.setChecked(True)
-        self.sfx = QRadioButton(S.RB_SFX)
-        self.fmt_group = QButtonGroup(self)
-        self.fmt_group.addButton(self.fmt_pytlock)
-        self.fmt_group.addButton(self.sfx)
+        self.sfx = QCheckBox(S.RB_SFX)
         pytlock_info = QLabel(S.DESC_PYTLOCK)
         self.sfx_info = QLabel()
-        for lbl in (pytlock_info, self.sfx_info):
+        self.also_lbl = QLabel()
+        self.also_lbl.setVisible(False)
+        for lbl in (pytlock_info, self.sfx_info, self.also_lbl):
             lbl.setWordWrap(True)
             lbl.setStyleSheet("color: palette(mid);")
         fmt_box = QGroupBox(S.GRP_FORMAT)
@@ -271,7 +271,9 @@ class EncryptTab(OpPanel):
         g.addWidget(pytlock_info, 1, 1)
         g.addWidget(self.sfx, 2, 0, 1, 2)
         g.addWidget(self.sfx_info, 3, 1)
-        self.sfx.toggled.connect(self._sfx_toggled)
+        self.fmt_pytlock.toggled.connect(lambda on: self._format_changed(self.fmt_pytlock, on))
+        self.sfx.toggled.connect(lambda on: self._format_changed(self.sfx, on))
+        self.out.textChanged.connect(lambda *_: self._update_also())
         self.src.textChanged.connect(lambda *_: self._update_sfx_state())
 
         self.go = QPushButton(S.BTN_ENCRYPT)
@@ -288,6 +290,7 @@ class EncryptTab(OpPanel):
         form.addRow(fmt_box)
         r3 = QHBoxLayout(); r3.addWidget(self.out, 1); r3.addWidget(out_btn)
         form.addRow(S.LBL_OUTPUT, r3)
+        form.addRow("", self.also_lbl)
 
         lay = QVBoxLayout(self)
         lay.addLayout(form)
@@ -326,9 +329,49 @@ class EncryptTab(OpPanel):
         src = str(p)
         cur = self.out.text()
         if force or not cur or cur.endswith((".pytlock", sfx.SUFFIX)):
-            name = core.default_output_name(self.target(), self.sfx.isChecked())
-            # freier Name: zwei Dateien mit gleichem Zeitpunkt -> "… (1).pytlock"
-            self.out.setText(str(core.unique_path(Path(src).with_name(name))))
+            name = core.default_output_name(self.target(), self.only_html())
+            # freier Name: zwei Dateien mit gleichem Zeitpunkt -> "… (1).pytlock";
+            # bei beiden Formaten müssen beide Namen frei sein
+            self.out.setText(str(core.unique_outputs(Path(src).with_name(name),
+                                                     with_html=self.both())))
+
+    # --- Format ---------------------------------------------------------------
+
+    def both(self) -> bool:
+        return self.fmt_pytlock.isChecked() and self.sfx.isChecked()
+
+    def only_html(self) -> bool:
+        return self.sfx.isChecked() and not self.fmt_pytlock.isChecked()
+
+    def _format_changed(self, box: QCheckBox, on: bool) -> None:
+        if self._fmt_busy:
+            return
+        self._fmt_busy = True
+        try:
+            if not self.fmt_pytlock.isChecked() and not self.sfx.isChecked():
+                # mindestens ein Format; ist HTML gesperrt, bleibt pytlock
+                (box if box.isEnabled() else self.fmt_pytlock).setChecked(True)
+            if box is self.sfx and on:
+                self._update_sfx_state(check_dirs=True)
+            self._sync_output_suffix()
+        finally:
+            self._fmt_busy = False
+        self._update_also()
+
+    def _sync_output_suffix(self) -> None:
+        cur = self.out.text().strip()
+        want = sfx.SUFFIX if self.only_html() else ".pytlock"
+        for suf in (sfx.SUFFIX, ".pytlock"):
+            if cur.endswith(suf) and suf != want:
+                self.out.setText(cur[: -len(suf)] + want)
+                return
+
+    def _update_also(self) -> None:
+        out = _user_path(self.out.text())
+        show = self.both() and out is not None
+        self.also_lbl.setVisible(show)
+        if show:
+            self.also_lbl.setText(S.LBL_ALSO.format(path=core.html_sibling(out).name))
 
     def _update_sfx_state(self, check_dirs: bool = False):
         max_mb = sfx.MAX_SOURCE_SIZE // 1048576
@@ -343,31 +386,31 @@ class EncryptTab(OpPanel):
             # vorbei, deren Durchlauf ewig dauern würde.
             size = folder.quick_size(p, sfx.MAX_SOURCE_SIZE)
             if size > sfx.MAX_SOURCE_SIZE:
-                self.fmt_pytlock.setChecked(True)
-                self.sfx.setEnabled(False)
+                self._lock_sfx()
                 self.sfx_info.setText(S.LBL_SFX_TOO_BIG_DIR.format(max_mb=max_mb))
                 return
         if size > sfx.MAX_SOURCE_SIZE:
-            self.fmt_pytlock.setChecked(True)
-            self.sfx.setEnabled(False)
+            self._lock_sfx()
             self.sfx_info.setText(S.LBL_SFX_TOO_BIG.format(
                 size_mb=_decimal(size / 1048576), max_mb=max_mb))
             return
         self.sfx.setEnabled(True)
         self.sfx_info.setText(S.DESC_SFX.format(max_mb=max_mb))
 
-    def _sfx_toggled(self, on: bool):
-        self._update_sfx_state(check_dirs=True)
-        cur = self.out.text().strip()
-        if not cur:
-            return
-        if on and cur.endswith(".pytlock"):
-            self.out.setText(cur[: -len(".pytlock")] + sfx.SUFFIX)
-        elif not on and cur.endswith(sfx.SUFFIX):
-            self.out.setText(cur[: -len(sfx.SUFFIX)] + ".pytlock")
+    def _lock_sfx(self) -> None:
+        """HTML nicht möglich (zu groß): pytlock-Datei bleibt bzw. wird gewählt."""
+        busy, self._fmt_busy = self._fmt_busy, True
+        try:
+            self.fmt_pytlock.setChecked(True)
+            self.sfx.setChecked(False)
+            self.sfx.setEnabled(False)
+            self._sync_output_suffix()
+        finally:
+            self._fmt_busy = busy
+        self._update_also()
 
     def _choose_out(self):
-        flt = S.FILTER_SFX if self.sfx.isChecked() else S.FILTER_PYTLOCK
+        flt = S.FILTER_SFX if self.only_html() else S.FILTER_PYTLOCK
         fn, _ = QFileDialog.getSaveFileName(self, S.LBL_OUTPUT, self.out.text(), flt)
         if fn:
             self.out.setText(fn)
@@ -393,20 +436,24 @@ class EncryptTab(OpPanel):
         if problem:
             self.result.setPlainText(S.MSG_ERROR.format(detail=problem))
             return
+        html_copy = core.html_sibling(out) if self.both() else None
+        existing = [p for p in (out, html_copy) if p is not None and p.exists()]
         overwrite = False
-        if out.exists():
-            if not self.confirm_overwrite(out):
+        if existing:
+            shown = existing[0] if len(existing) == 1 else "\n".join(map(str, existing))
+            if not self.confirm_overwrite(shown):
                 return
             overwrite = True
         target = self.target()
         st = self.settings
-        self_decrypting = self.sfx.isChecked()
+        self_decrypting = self.only_html()
 
         def job(cancel, progress):
             return core.encrypt_file(src, out, target, drand=st.drand(), tle=st.tle(),
                                      tsas=st.tsas, post=st.post, anchors=st.anchors,
                                      progress=progress, cancel=cancel,
-                                     self_decrypting=self_decrypting, overwrite=overwrite)
+                                     self_decrypting=self_decrypting, overwrite=overwrite,
+                                     html_copy=html_copy)
 
         self.start(job, self._done, [self.go])
 
@@ -415,15 +462,17 @@ class EncryptTab(OpPanel):
         text = S.MSG_DONE_ENCRYPT.format(
             output=res.output, unlock=_local(res.unlock_time), round=res.round,
             submitted=_local(first.info.gen_time), tsa=first.tsa_name) + encrypt_details(res)
-        if str(res.output).endswith(sfx.SUFFIX):
+        if res.html_output:
+            text += S.MSG_ALSO.format(path=res.html_output)
+        if any(str(o).endswith(sfx.SUFFIX) for o in res.outputs):
             text += S.MSG_DONE_SFX
         self.result.setPlainText(text)
         # Ausgabefeld auf den nächsten freien Namen setzen (gewählter Name
         # bleibt, bekommt nur "(1)"), damit ein weiterer Lauf mit gleichem
         # Zeitpunkt nicht dieselbe Datei trifft
         out = _user_path(self.out.text())
-        if out is not None and out.exists():
-            self.out.setText(str(core.unique_path(out)))
+        if out is not None and (out.exists() or (self.both() and core.html_sibling(out).exists())):
+            self.out.setText(str(core.unique_outputs(out, with_html=self.both())))
 
     def confirm_overwrite(self, path: Path) -> bool:
         return QMessageBox.question(self, S.APP_TITLE, S.ASK_OVERWRITE.format(path=path)) == \
@@ -652,7 +701,7 @@ class MainWindow(QMainWindow):
         return {
             "tab": self.tabs.currentIndex(),
             "enc_src": e.src.text(), "enc_when": e.when.dateTime(), "enc_out": e.out.text(),
-            "enc_sfx": e.sfx.isChecked(),
+            "enc_sfx": e.sfx.isChecked(), "enc_pytlock": e.fmt_pytlock.isChecked(),
             "dec_src": d.src.text(), "dec_outdir": d.outdir.text(),
             "dec_info": d.info, "dec_inspected": d._inspected,
         }
@@ -673,7 +722,9 @@ class MainWindow(QMainWindow):
         e._update_sfx_state(check_dirs=True)
         if st["enc_sfx"] and e.sfx.isEnabled():
             e.sfx.setChecked(True)
-        e.out.setText(st["enc_out"])          # _sfx_toggled kann die Endung ändern
+        if not st["enc_pytlock"] and e.sfx.isChecked():
+            e.fmt_pytlock.setChecked(False)
+        e.out.setText(st["enc_out"])          # Formatwechsel kann die Endung ändern
         if st["dec_info"] is not None:
             d.info = st["dec_info"]
             d._inspected = st["dec_inspected"]

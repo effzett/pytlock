@@ -34,7 +34,9 @@ MSG_DONE_ENCRYPT = (
     "Fertig.\n\nDatei: {output}\nEntschlüsselbar ab: {unlock} (drand-Runde {round})\n"
     "Einlieferung bestätigt: {submitted} ({tsa})"
 )
-GRP_FORMAT = "Format"
+GRP_FORMAT = "Ausgabe als (eine oder beide)"
+LBL_ALSO = "zusätzlich: {path}"
+MSG_ALSO = "\nZusätzlich: {path}"
 RB_PYTLOCK = "pytlock-Datei (.pytlock)"
 DESC_PYTLOCK = (
     "Für Empfänger mit pytlock. Keine Größengrenze; Zeitstempel vollständig prüfbar."
@@ -152,7 +154,9 @@ DEFAULT_FOLDER_NAME = "Ordner"
 CLI_ENCRYPT = "Datei oder Ordner zeitgesperrt verschlüsseln"
 CLI_FILE_OR_DIR = "Datei oder Ordner"
 CLI_AT = "Zielzeit: ISO-8601 (z. B. 2027-01-01T12:00) oder Dauer (30m, 12h, 7d)"
-CLI_HTML = "selbstentschlüsselnde HTML-Datei erzeugen (im Browser zu öffnen)"
+CLI_HTML = "Kurzform für --format html"
+CLI_FORMAT = ("Ausgabe: pytlock (Standard), html (selbstentschlüsselnd, im Browser zu öffnen) "
+              "oder both (beide aus demselben Container)")
 CLI_DECRYPT = "pytlock-Datei (.pytlock oder .tlock.html) entschlüsseln"
 CLI_DIR = "Zielordner (Standard: neben der Eingabe)"
 CLI_INFO = "Metadaten und Zeitstempel anzeigen"

@@ -1,4 +1,5 @@
 import os
+from pathlib import Path
 from datetime import timedelta
 
 import pytest
@@ -77,12 +78,19 @@ def test_self_decrypting_switch(qtbot, tmp_path, fake_tle, tsa):
     w.enc.src.setText(str(src))
     w.enc.when.setDateTime(QDateTime.fromSecsSinceEpoch(int(target.timestamp())))
     w.enc._suggest_output(force=True)
+    assert w.enc.out.text().endswith(".pytlock") and not w.enc.also_lbl.isVisibleTo(w)
+    w.enc.sfx.setChecked(True)                      # beide
     assert w.enc.out.text().endswith(".pytlock")
-    w.enc.sfx.setChecked(True)
-    assert w.enc.out.text().endswith(".tlock.html")
+    assert w.enc.also_lbl.isVisibleTo(w) and ".tlock.html" in w.enc.also_lbl.text()
+    w.enc.fmt_pytlock.setChecked(False)             # nur HTML
+    assert w.enc.out.text().endswith(".tlock.html") and not w.enc.also_lbl.isVisibleTo(w)
+    w.enc.sfx.setChecked(False)                     # letztes Kästchen bleibt an
+    assert w.enc.sfx.isChecked()
     w.enc.fmt_pytlock.setChecked(True)
+    w.enc.sfx.setChecked(False)                     # nur pytlock
     assert w.enc.out.text().endswith(".pytlock")
     w.enc.sfx.setChecked(True)
+    w.enc.fmt_pytlock.setChecked(False)             # wieder nur HTML
     out = w.enc.out.text()
     w.enc.go.click()
     qtbot.waitUntil(lambda: w.enc.worker is None and bool(w.enc.result.toPlainText()), timeout=20000)
@@ -490,3 +498,49 @@ def test_same_time_twice_gets_free_name_and_asks_before_overwrite(qtbot, tmp_pat
     w.enc.go.click()
     assert asked and asked[0] == type(asked[0])(outs[0])
     assert w.enc.worker is None and open(outs[0], "rb").read() == before
+
+
+def test_both_formats_from_one_run(qtbot, tmp_path, fake_tle, tsa):
+    import zipfile
+    from pytlock import core, sfx
+    st = TestSettings(fake_tle, tsa, LATEST)
+    w = MainWindow(st)
+    qtbot.addWidget(w)
+    src = tmp_path / "loesung.txt"
+    src.write_text("42")
+    target = QUICKNET.round_time(LATEST + 50) - timedelta(seconds=1)
+    w.enc.when.setDateTime(QDateTime.fromSecsSinceEpoch(int(target.timestamp())))
+    w.enc.src.setText(str(src))
+    w.enc._suggest_output(force=True)
+    w.enc.sfx.setChecked(True)
+    out = Path(w.enc.out.text())
+    html = core.html_sibling(out)
+    w.enc.go.click()
+    qtbot.waitUntil(lambda: w.enc.worker is None and bool(w.enc.result.toPlainText()), timeout=20000)
+    text = w.enc.result.toPlainText()
+    assert "Fertig" in text and str(html) in text, text
+    assert out.is_file() and sfx.is_sfx(html)
+    # derselbe Container: identische Zeitstempel
+    a = core.inspect(out, anchors=tsa.anchors)
+    b = core.inspect(html, anchors=tsa.anchors)
+    assert a.meta == b.meta
+    # nächster Lauf: beide Namen frei
+    nxt = Path(w.enc.out.text())
+    assert nxt.name.endswith(" (1).pytlock") and not core.html_sibling(nxt).exists()
+
+
+def test_html_locked_keeps_pytlock_when_both(qtbot, tmp_path, fake_tle, tsa, monkeypatch):
+    from pytlock import sfx
+    monkeypatch.setattr(sfx, "MAX_SOURCE_SIZE", 100)
+    w = MainWindow(TestSettings(fake_tle, tsa, LATEST))
+    qtbot.addWidget(w)
+    small = tmp_path / "k.txt"
+    small.write_bytes(b"x")
+    big = tmp_path / "g.bin"
+    big.write_bytes(b"x" * 200)
+    w.enc.src.setText(str(small))
+    w.enc.sfx.setChecked(True)
+    w.enc.fmt_pytlock.setChecked(False)              # nur HTML
+    w.enc.src.setText(str(big))                      # zu groß
+    assert w.enc.fmt_pytlock.isChecked() and not w.enc.sfx.isChecked()
+    assert not w.enc.sfx.isEnabled()

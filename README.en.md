@@ -24,9 +24,10 @@ proven with RFC 3161 timestamps.
   language.
 - **Proof of submission:** FreeTSA, with DigiCert as fallback. Both the
   ciphertext and a salted plaintext commitment are timestamped.
-- **Self-decrypting (optional):** the format “Self-decrypting file
-  (.tlock.html)” (CLI: `--html`) produces a `.tlock.html` file instead of the
-  `.pytlock` file. The recipient opens it in any browser and decrypts it from the
+- **Self-decrypting (optional):** “Self-decrypting file (.tlock.html)” (CLI:
+  `--format html`, short `--html`) produces a `.tlock.html` file, either instead
+  of the `.pytlock` file or in addition, from the same container (tick both
+  boxes, CLI: `--format both`). The recipient opens it in any browser and decrypts it from the
   target time on without pytlock. Up to 20 MB, because the browser keeps the
   whole file in memory; `.pytlock` files have no limit.
 
@@ -64,6 +65,7 @@ Command line:
 ```sh
 pytlock encrypt letter.txt --at 2027-01-01T12:00
 pytlock encrypt solutions/ --at 7d --html     # whole folder, self-decrypting
+pytlock encrypt letter.txt --at 30d --format both   # .pytlock and .tlock.html
 pytlock info pytlock-20270101-1100Z.pytlock
 pytlock decrypt pytlock-20270101-1100Z.pytlock
 pytlock --lang en --help

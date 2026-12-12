@@ -34,7 +34,9 @@ MSG_DONE_ENCRYPT = (
     "Done.\n\nFile: {output}\nDecryptable from: {unlock} (drand round {round})\n"
     "Submission confirmed: {submitted} ({tsa})"
 )
-GRP_FORMAT = "Format"
+GRP_FORMAT = "Output as (one or both)"
+LBL_ALSO = "also: {path}"
+MSG_ALSO = "\nAlso: {path}"
 RB_PYTLOCK = "pytlock file (.pytlock)"
 DESC_PYTLOCK = (
     "For recipients who have pytlock. No size limit; timestamps fully verifiable."
@@ -154,7 +156,9 @@ DEFAULT_FOLDER_NAME = "Folder"
 CLI_ENCRYPT = "encrypt a file or folder with a time lock"
 CLI_FILE_OR_DIR = "file or folder"
 CLI_AT = "target time: ISO 8601 (e.g. 2027-01-01T12:00) or duration (30m, 12h, 7d)"
-CLI_HTML = "create a self-decrypting HTML file (opens in a browser)"
+CLI_HTML = "short for --format html"
+CLI_FORMAT = ("output: pytlock (default), html (self-decrypting, opens in a browser) "
+              "or both (both from the same container)")
 CLI_DECRYPT = "decrypt a pytlock file (.pytlock or .tlock.html)"
 CLI_DIR = "target folder (default: next to the input)"
 CLI_INFO = "show metadata and timestamps"

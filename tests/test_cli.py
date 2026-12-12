@@ -47,3 +47,30 @@ def test_cli_default_output_is_free_name_and_overwrite_flag(tmp_path, monkeypatc
     with pytest.raises(Stop):
         cli.main(["encrypt", str(src), "--at", when, "-o", str(taken), "--overwrite"])
     assert seen[-1] == (taken, True)
+
+
+def test_cli_format_both_and_html_alias(tmp_path, monkeypatch):
+    import pytest
+    from pytlock import cli, core
+    monkeypatch.setenv("PYTLOCK_CONFIG", str(tmp_path / "none.json"))
+    seen = []
+
+    class Stop(Exception):
+        pass
+
+    def fake_encrypt(src, out, target, **kw):
+        seen.append((out, kw.get("self_decrypting"), kw.get("html_copy")))
+        raise Stop()
+
+    monkeypatch.setattr(core, "encrypt_file", fake_encrypt)
+    src = tmp_path / "a.txt"
+    src.write_text("x")
+    when = "2030-01-01T12:00Z"
+    with pytest.raises(Stop):
+        cli.main(["encrypt", str(src), "--at", when, "--format", "both"])
+    out, only_html, html = seen[-1]
+    assert out.suffix == ".pytlock" and not only_html and html == core.html_sibling(out)
+    with pytest.raises(Stop):
+        cli.main(["encrypt", str(src), "--at", when, "--html"])
+    out, only_html, html = seen[-1]
+    assert out.name.endswith(".tlock.html") and only_html and html is None
