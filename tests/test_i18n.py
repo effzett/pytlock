@@ -189,8 +189,10 @@ needs_node = pytest.mark.skipif(NODE is None, reason="node nicht installiert")
 def _js_object(src: str, var: str) -> dict:
     m = re.search(r"var " + var + r" = (\{[\s\S]*?\n  \});", src)
     assert m, var
-    out = subprocess.run([NODE, "-e", "process.stdout.write(JSON.stringify(" + m.group(1) + "))"],
-                         capture_output=True, text=True, check=True)
+    # Code über stdin und Ausgabe ausdrücklich als UTF-8: unter Windows wären
+    # Kommandozeile und Ausgabe sonst im ANSI-Zeichensatz (cp1252).
+    out = subprocess.run([NODE], input="process.stdout.write(JSON.stringify(" + m.group(1) + "))",
+                         capture_output=True, encoding="utf-8", check=True)
     return json.loads(out.stdout)
 
 
@@ -223,7 +225,7 @@ def test_page_runs_in_browser_language(tmp_path, fake_tle, tsa, lang, expect):
                       drand=FakeDrand(LATEST), tle=fake_tle, post=tsa.post, anchors=tsa.anchors,
                       self_decrypting=True)
     out = subprocess.run([NODE, str(ROOT / "tests" / "js" / "run_page.cjs"), str(dst), lang],
-                         capture_output=True, text=True, timeout=60)
+                         capture_output=True, encoding="utf-8", timeout=60)
     assert out.returncode == 0, out.stderr
     r = json.loads(out.stdout)
     assert r["errors"] == []
