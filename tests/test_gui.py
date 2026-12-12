@@ -176,3 +176,43 @@ def test_path_fields_use_available_width(qtbot, fake_tle, tsa):
         assert edit.width() >= 460
     w.resize(1400, 600)
     qtbot.waitUntil(lambda: w.enc.src.width() > 800, timeout=3000)
+
+
+def _hanging_job(release):
+    def job(cancel, progress):
+        # wartet auf Abbruch (oder Freigabe), wie ein laufender Vorgang
+        while not cancel.is_set() and not release.is_set():
+            cancel.wait(0.05)
+        if cancel.is_set():
+            from pytlock.tle import Cancelled
+            raise Cancelled()
+        return None
+    return job
+
+
+def test_close_while_running_cancels_and_waits(qtbot, fake_tle, tsa):
+    import threading
+    w = MainWindow(TestSettings(fake_tle, tsa, LATEST))
+    qtbot.addWidget(w)
+    w.show()
+    w.confirm_quit = lambda: True
+    w.enc.start(_hanging_job(threading.Event()), lambda r: None, [w.enc.go])
+    qtbot.waitUntil(lambda: w.enc.busy(), timeout=3000)
+    assert w.close()
+    assert not w.enc.busy()
+
+
+def test_close_while_running_can_be_declined(qtbot, fake_tle, tsa):
+    import threading
+    w = MainWindow(TestSettings(fake_tle, tsa, LATEST))
+    qtbot.addWidget(w)
+    w.show()
+    w.confirm_quit = lambda: False
+    release = threading.Event()
+    w.enc.start(_hanging_job(release), lambda r: None, [w.enc.go])
+    qtbot.waitUntil(lambda: w.enc.busy(), timeout=3000)
+    assert not w.close()
+    assert w.enc.busy()
+    release.set()
+    qtbot.waitUntil(lambda: w.enc.worker is None, timeout=5000)
+    assert w.close()

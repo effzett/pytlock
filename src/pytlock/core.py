@@ -426,7 +426,8 @@ def read_meta(zf: zipfile.ZipFile) -> dict:
 
 
 def inspect(path: Path, *, anchors=None, check_payload_hash: bool = True,
-            progress: Progress | None = None) -> ContainerInfo:
+            progress: Progress | None = None,
+            cancel: threading.Event | None = None) -> ContainerInfo:
     path = Path(path)
     with _open(path) as zf:
         meta = read_meta(zf)
@@ -439,6 +440,8 @@ def inspect(path: Path, *, anchors=None, check_payload_hash: bool = True,
                 r = _ProgressReader(fh, (lambda d: progress("hash", d, total)) if progress else None)
                 while block := r.read(1024 * 1024):
                     h.update(block)
+                    if cancel is not None and cancel.is_set():
+                        raise Cancelled()
             payload_ok = h.hexdigest() == meta["payload"]["sha256"]
         stamps: list[StampResult] = []
         errors: list[str] = []

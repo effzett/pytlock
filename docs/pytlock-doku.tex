@@ -455,6 +455,13 @@ schafft der Download im Terminal per \texttt{curl}, wie in
 \section{Versionsgeschichte}
 \newcommand{\version}[2]{\par\Needspace{6\baselineskip}\medskip\noindent{\sffamily\bfseries\color{akzent}Version #1}\hfill{\sffamily\small\color{gray}#2}\par\nobreak}
 
+\version{0.3.1}{12.\,12.\,2026}
+  \begin{itemize}[topsep=1pt,itemsep=1pt]
+    \item Behoben: Absturz beim Beenden, während noch ein Vorgang lief (macOS meldete
+          \enquote{pytlock wurde unerwartet beendet}). pytlock fragt jetzt nach,
+          bricht den Vorgang sauber ab und schließt erst danach.
+    \item Auch die Prüfung einer pytlock-Datei lässt sich abbrechen.
+  \end{itemize}
 \version{0.3.0}{12.\,12.\,2026}
   \begin{itemize}[topsep=1pt,itemsep=1pt]
     \item Neu: ganze Ordner verschlüsseln (Schaltfläche \enquote{Ordner …}, Ordner

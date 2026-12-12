@@ -95,6 +95,14 @@ MSG_TSA = (
 )
 MSG_NO_TLE = "Das Hilfsprogramm „tle“ fehlt.\n\n{detail}"
 MSG_ERROR = "Fehler:\n\n{detail}"
+ASK_QUIT_RUNNING = (
+    "Es läuft noch ein Vorgang.\n\nAbbrechen und pytlock beenden? Angefangene "
+    "Ausgabedateien werden entfernt, das Original bleibt unverändert."
+)
+MSG_QUIT_WAIT = (
+    "Der Vorgang wird abgebrochen. Er wartet gerade noch (z. B. auf eine Antwort aus dem "
+    "Netz); pytlock schließt sich, sobald er beendet ist."
+)
 MSG_CANCELLED = "Abgebrochen. Es wurde keine Ausgabedatei angelegt."
 MSG_SOURCE_WARNING = (
     "Hinweis: Das Original (Datei oder Ordner) bleibt unverändert liegen. Wer es vor dem "

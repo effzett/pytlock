@@ -1,6 +1,7 @@
 """Qt6-Oberfläche (PySide6)."""
 from __future__ import annotations
 
+import os
 import sys
 import threading
 import traceback
@@ -14,7 +15,7 @@ from PySide6.QtGui import QIcon, QPixmap
 from PySide6.QtWidgets import (
     QApplication, QButtonGroup, QDateTimeEdit, QGridLayout, QGroupBox, QFileDialog, QFormLayout, QHBoxLayout, QLabel,
     QLineEdit, QMainWindow, QPlainTextEdit, QProgressBar, QPushButton,
-    QRadioButton, QSizePolicy, QTabWidget, QVBoxLayout, QWidget,
+    QMessageBox, QRadioButton, QSizePolicy, QTabWidget, QVBoxLayout, QWidget,
 )
 
 from .. import __version__, core, folder, sfx, strings as S
@@ -147,6 +148,18 @@ class OpPanel(QWidget):
 
     def on_failed(self, exc: BaseException) -> None:
         self.result.setPlainText(describe_error(exc))
+
+    def busy(self) -> bool:
+        return self.worker is not None and self.worker.isRunning()
+
+    def stop(self, timeout_ms: int) -> bool:
+        """Bricht einen laufenden Vorgang ab und wartet höchstens timeout_ms.
+        True, wenn danach kein Thread mehr läuft."""
+        w = self.worker
+        if w is None:
+            return True
+        w.cancel.set()
+        return w.wait(timeout_ms)
 
     def _on_progress(self, phase: str, done: int, total: int) -> None:
         self.phase.setText(PHASES.get(phase, phase))
@@ -386,7 +399,8 @@ class DecryptTab(OpPanel):
             self.outdir.setText(str(p.parent))
 
         def job(cancel, progress):
-            return core.inspect(p, anchors=self.settings.anchors, progress=progress)
+            return core.inspect(p, anchors=self.settings.anchors, progress=progress,
+                                cancel=cancel)
 
         def done(info: core.ContainerInfo):
             self.info = info
@@ -445,6 +459,40 @@ class MainWindow(QMainWindow):
         tabs.addTab(self.dec, S.TAB_DECRYPT)
         self.setCentralWidget(tabs)
         self.resize(960, 600)
+        self._closing = False
+
+    def panels(self) -> list[OpPanel]:
+        return [self.enc, self.dec]
+
+    def confirm_quit(self) -> bool:
+        return QMessageBox.question(self, S.APP_TITLE, S.ASK_QUIT_RUNNING) == \
+            QMessageBox.StandardButton.Yes
+
+    def closeEvent(self, e):  # noqa: N802
+        # Ein QThread darf nicht zerstört werden, solange er läuft (sonst bricht
+        # Qt das Programm mit abort() ab). Deshalb erst abbrechen und warten.
+        running = [p for p in self.panels() if p.busy()]
+        if not running:
+            e.accept()
+            return
+        if not self._closing and not self.confirm_quit():
+            e.ignore()
+            return
+        self._closing = True
+        QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
+        try:
+            stopped = all([p.stop(10000) for p in running])
+        finally:
+            QApplication.restoreOverrideCursor()
+        if stopped:
+            e.accept()
+            return
+        # Hängt z. B. noch in einem Netz-Timeout: Fenster bleibt, bis er fertig ist.
+        e.ignore()
+        for p in running:
+            if p.worker is not None:
+                p.worker.finished.connect(self.close)
+            p.result.setPlainText(S.MSG_QUIT_WAIT)
 
 
 def _app_icon() -> QIcon:
@@ -464,7 +512,14 @@ def main() -> int:
     app.setWindowIcon(_app_icon())
     w = MainWindow()
     w.show()
-    return app.exec()
+    rc = app.exec()
+    # Letzte Sicherung, falls die Anwendung ohne closeEvent endet: keinen
+    # laufenden QThread zerstören.
+    for p in w.panels():
+        p.stop(30000)
+    if any(p.busy() for p in w.panels()):
+        os._exit(rc)
+    return rc
 
 
 if __name__ == "__main__":
