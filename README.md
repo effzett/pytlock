@@ -15,7 +15,8 @@ wird über RFC-3161-Zeitstempel belegt.
   verschlüsselt. Beim Entschlüsseln entsteht er neu; Namen, die auf dem
   jeweiligen System nicht erlaubt sind (z. B. `:` oder `CON` unter Windows),
   werden angepasst und angezeigt. Verschlüsseln auf dem Mac und entschlüsseln
-  unter Windows (oder umgekehrt) funktioniert. Details:
+  unter Windows (oder umgekehrt) funktioniert. Beim Entschlüsseln wird kurzzeitig
+  der doppelte Platz gebraucht (erst das ZIP, dann der ausgepackte Ordner). Details:
   [docs/FORMAT.md](docs/FORMAT.md#ordner-als-inhalt).
 - **Einlieferungsnachweis:** FreeTSA, ersatzweise DigiCert. Gestempelt werden
   das Chiffrat und ein gesalzenes Klartext-Commitment.
@@ -80,6 +81,7 @@ pytest
 pytest -m live
 python -m pytlock
 pytlock encrypt brief.txt --at 2027-01-01T12:00
+pytlock encrypt Loesungen/ --at 7d --html    # ganzer Ordner, selbstentschlüsselnd
 pytlock info pytlock-20270101-1100Z.pytlock
 pytlock decrypt pytlock-20270101-1100Z.pytlock
 ```

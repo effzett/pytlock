@@ -321,6 +321,13 @@ reservierte Namen wie \texttt{CON} oder \texttt{AUX} entschärft. Namen, die sic
 in der Groß-/Kleinschreibung unterscheiden, bekommen unter Windows und macOS
 einen Zusatz wie \enquote{(2)}. So lässt sich auf dem Mac verschlüsseln und unter
 Windows entschlüsseln und umgekehrt.
+
+Beim Entschlüsseln eines Ordners entsteht zuerst das geprüfte ZIP, danach wird es
+ausgepackt; kurzzeitig wird also der doppelte Platz gebraucht. pytlock prüft das
+vorher. Schlägt das Auspacken trotzdem fehl, bleibt das ZIP im Zielordner liegen,
+sodass nichts verloren geht. Wer eine Ordner-Datei ohne pytlock öffnet (mit
+\texttt{tle}, einer älteren pytlock-Version oder als selbstentschlüsselnde Datei im
+Browser), erhält ein gewöhnliches ZIP-Archiv.
 Beide Schritte brauchen eine Internetverbindung. Ohne Netz meldet das Programm
 das verständlich.
 
@@ -390,7 +397,8 @@ Eine \texttt{.pytlock}-Datei ist ein gewöhnliches ZIP-Archiv:
 \subsection{Einsatz in der Ausbildung}
 Für Übungsaufgaben bietet sich folgender Ablauf an:
 \begin{enumerate}
-  \item Lösungen mit pytlock auf den Besprechungstermin verschlüsseln.
+  \item Lösungen mit pytlock auf den Besprechungstermin verschlüsseln, einzeln oder
+        als ganzen Ordner (z.\,B. \texttt{loesungen-woche-3/} mit Quelltexten und PDF).
   \item Nur die \texttt{.pytlock}-Dateien zusammen mit den Aufgaben ins Repository
         stellen. Die Klartext-Lösungen per \texttt{.gitignore} ausschließen.
   \item Ab dem Termin öffnen die Lernenden die Lösungen selbst.
@@ -457,6 +465,8 @@ schafft der Download im Terminal per \texttt{curl}, wie in
           dann ein ZIP.
     \item Format unverändert (Version 1): Ältere pytlock-Versionen und \texttt{tle}
           liefern bei Ordnern ein normales ZIP.
+    \item Oberfläche: Pfadfelder nutzen die volle Fensterbreite (unter macOS blieben
+          sie bisher schmal), Fenster größer.
     \item Tests laufen bei jedem Push auf macOS, Windows und Linux.
   \end{itemize}
 \version{0.2.0}{11.\,12.\,2026}
