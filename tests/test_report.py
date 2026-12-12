@@ -12,7 +12,7 @@ from pytlock.drand import QUICKNET
 
 
 def _encrypt(tmp_path, fake_tle, tsa, **kw):
-    src = tmp_path / "Lösung <1> & Co.pdf"
+    src = tmp_path / "Lösung 1 & Co.pdf"        # unter Windows sind < > in Namen verboten
     src.write_bytes(b"geheime Loesung\n")
     latest = QUICKNET.round_at(datetime.now(timezone.utc))
     fake_tle.set_latest(latest)
@@ -35,8 +35,8 @@ def test_receipt_html(tmp_path, fake_tle, tsa):
                         html_copy=tmp_path / "k.tlock.html")
     h = report.receipt_html(res)
     assert "Nur für den Ersteller." in h
-    assert "Lösung &lt;1&gt; &amp; Co.pdf" in h and "<1>" not in h       # maskiert
-    assert "Aufgabe &lt;b&gt;1&lt;/b&gt;" in h
+    assert "Lösung 1 &amp; Co.pdf" in h                                   # maskiert
+    assert "Aufgabe &lt;b&gt;1&lt;/b&gt;" in h and "<b>1</b>" not in h
     assert res.plain_sha256 in h
     for o in res.outputs:                                                # Prüfsummen der Ausgaben
         assert o.name in h and report.file_sha256(o) in h
