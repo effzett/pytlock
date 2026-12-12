@@ -165,3 +165,14 @@ def test_self_decrypting_locked_for_large_folder(qtbot, tmp_path, fake_tle, tsa,
     w.enc.src.editingFinished.emit()
     assert not w.enc.sfx.isEnabled()
     assert "Ordner" in w.enc.sfx_info.text()
+
+
+def test_path_fields_use_available_width(qtbot, fake_tle, tsa):
+    w = MainWindow(TestSettings(fake_tle, tsa, LATEST))
+    qtbot.addWidget(w)
+    w.show()
+    qtbot.waitExposed(w)
+    for edit in (w.enc.src, w.enc.out):
+        assert edit.width() >= 460
+    w.resize(1400, 600)
+    qtbot.waitUntil(lambda: w.enc.src.width() > 800, timeout=3000)

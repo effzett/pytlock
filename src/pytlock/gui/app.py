@@ -14,7 +14,7 @@ from PySide6.QtGui import QIcon, QPixmap
 from PySide6.QtWidgets import (
     QApplication, QButtonGroup, QDateTimeEdit, QGridLayout, QGroupBox, QFileDialog, QFormLayout, QHBoxLayout, QLabel,
     QLineEdit, QMainWindow, QPlainTextEdit, QProgressBar, QPushButton,
-    QRadioButton, QTabWidget, QVBoxLayout, QWidget,
+    QRadioButton, QSizePolicy, QTabWidget, QVBoxLayout, QWidget,
 )
 
 from .. import __version__, core, folder, sfx, strings as S
@@ -64,11 +64,29 @@ class Worker(QThread):
             self.done.emit(res)
 
 
+PATH_MIN_WIDTH = 460
+
+
+def _form() -> QFormLayout:
+    """Formular, dessen Felder die volle Breite nutzen. Unter macOS bleiben
+    Felder sonst auf ihrer Mindestgröße (FieldsStayAtSizeHint)."""
+    form = QFormLayout()
+    form.setFieldGrowthPolicy(QFormLayout.FieldGrowthPolicy.AllNonFixedFieldsGrow)
+    return form
+
+
+def _path_edit(edit: QLineEdit) -> QLineEdit:
+    edit.setMinimumWidth(PATH_MIN_WIDTH)
+    edit.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+    return edit
+
+
 class DropLineEdit(QLineEdit):
     def __init__(self, placeholder: str = ""):
         super().__init__()
         self.setPlaceholderText(placeholder)
         self.setAcceptDrops(True)
+        _path_edit(self)
 
     def dragEnterEvent(self, e):  # noqa: N802
         if e.mimeData().hasUrls():
@@ -161,7 +179,7 @@ class EncryptTab(OpPanel):
         self.when.dateTimeChanged.connect(self._update_utc)
         self.utc = QLabel()
 
-        self.out = QLineEdit()
+        self.out = _path_edit(QLineEdit())
         out_btn = QPushButton(S.BTN_CHOOSE)
         out_btn.clicked.connect(self._choose_out)
 
@@ -194,7 +212,7 @@ class EncryptTab(OpPanel):
         hint.setWordWrap(True)
         hint.setStyleSheet("color: palette(mid);")
 
-        form = QFormLayout()
+        form = _form()
         r1 = QHBoxLayout(); r1.addWidget(self.src, 1); r1.addWidget(src_btn); r1.addWidget(dir_btn)
         form.addRow(S.LBL_SOURCE, r1)
         r2 = QHBoxLayout(); r2.addWidget(self.when); r2.addWidget(self.utc, 1)
@@ -328,14 +346,14 @@ class DecryptTab(OpPanel):
         self.details = QLabel()
         self.details.setWordWrap(True)
         self.details.setTextInteractionFlags(Qt.TextSelectableByMouse)
-        self.outdir = QLineEdit()
+        self.outdir = _path_edit(QLineEdit())
         out_btn = QPushButton(S.BTN_CHOOSE)
         out_btn.clicked.connect(self._choose_dir)
         self.go = QPushButton(S.BTN_DECRYPT)
         self.go.clicked.connect(self._run)
         self.go.setEnabled(False)
 
-        form = QFormLayout()
+        form = _form()
         r1 = QHBoxLayout(); r1.addWidget(self.src, 1); r1.addWidget(src_btn)
         form.addRow(S.LBL_CONTAINER, r1)
         r2 = QHBoxLayout(); r2.addWidget(self.outdir, 1); r2.addWidget(out_btn)
@@ -426,7 +444,7 @@ class MainWindow(QMainWindow):
         tabs.addTab(self.enc, S.TAB_ENCRYPT)
         tabs.addTab(self.dec, S.TAB_DECRYPT)
         self.setCentralWidget(tabs)
-        self.resize(720, 520)
+        self.resize(960, 600)
 
 
 def _app_icon() -> QIcon:
