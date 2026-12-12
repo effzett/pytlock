@@ -171,6 +171,10 @@ E_NOT_ABSOLUTE = "Bitte einen vollständigen Pfad angeben, am einfachsten über 
 E_OUTPUT_IS_DIR = "Die Ausgabe ist ein Ordner, erwartet wird ein Dateiname: {path}"
 E_OUTPUT_IS_SOURCE = "Die Ausgabe darf nicht die Quelle selbst sein, sonst würde das Original überschrieben: {path}"
 E_OUTDIR_MISSING = "Zielordner nicht gefunden: {path}"
+E_OUTPUT_EXISTS = "Die Ausgabedatei gibt es schon und wird nicht überschrieben: {path}"
+ASK_OVERWRITE = ("Die Ausgabedatei gibt es schon:\n{path}\n\nÜberschreiben? Ihr bisheriger "
+                 "Inhalt geht dabei verloren.")
+CLI_OVERWRITE = "eine vorhandene Ausgabedatei überschreiben (sonst Abbruch)"
 E_NOT_CONTAINER = "Keine pytlock-Datei: {detail}"
 E_INCOMPLETE = "Container unvollständig, es fehlt: {missing}"
 E_META_UNREADABLE = "Metadaten unlesbar: {detail}"

@@ -83,15 +83,17 @@ def test_self_decrypting_switch(qtbot, tmp_path, fake_tle, tsa):
     w.enc.fmt_pytlock.setChecked(True)
     assert w.enc.out.text().endswith(".pytlock")
     w.enc.sfx.setChecked(True)
+    out = w.enc.out.text()
     w.enc.go.click()
     qtbot.waitUntil(lambda: w.enc.worker is None and bool(w.enc.result.toPlainText()), timeout=20000)
     text = w.enc.result.toPlainText()
     assert "Browser" in text, text
     from pytlock import sfx
-    assert sfx.is_sfx(w.enc.out.text())
+    assert sfx.is_sfx(out)
+    assert w.enc.out.text().endswith(" (1).tlock.html")     # nächster freier Name
 
     # Die HTML-Datei lässt sich im Entschlüsseln-Reiter öffnen
-    w.dec.src.setText(w.enc.out.text())
+    w.dec.src.setText(out)
     w.dec._inspect()
     qtbot.waitUntil(lambda: w.dec.worker is None and w.dec.go.isEnabled(), timeout=20000)
     assert "drand-Runde" in w.dec.details.text()
@@ -460,3 +462,31 @@ def test_decrypt_missing_target_folder(qtbot, tmp_path, fake_tle, tsa):
     w.dec.go.click()
     assert "Zielordner nicht gefunden" in w.dec.result.toPlainText()
     assert w.dec.worker is None
+
+
+def test_same_time_twice_gets_free_name_and_asks_before_overwrite(qtbot, tmp_path, fake_tle, tsa):
+    w = MainWindow(TestSettings(fake_tle, tsa, LATEST))
+    qtbot.addWidget(w)
+    target = QUICKNET.round_time(LATEST + 50) - timedelta(seconds=1)
+    w.enc.when.setDateTime(QDateTime.fromSecsSinceEpoch(int(target.timestamp())))
+    asked = []
+    w.enc.confirm_overwrite = lambda p: (asked.append(p), False)[1]
+    outs = []
+    for name in ("a.txt", "b.txt"):
+        src = tmp_path / name
+        src.write_text(name)
+        w.enc.src.setText(str(src))
+        w.enc._suggest_output(force=True)
+        outs.append(w.enc.out.text())
+        w.enc.go.click()
+        qtbot.waitUntil(lambda: w.enc.worker is None and "Fertig" in w.enc.result.toPlainText(),
+                        timeout=20000)
+        w.enc.result.clear()
+    assert outs[0] != outs[1] and outs[1].endswith(" (1).pytlock")
+    assert not asked
+    # ausdrücklich eine vorhandene Datei als Ausgabe: Nachfrage, bei Nein nichts
+    w.enc.out.setText(outs[0])
+    before = open(outs[0], "rb").read()
+    w.enc.go.click()
+    assert asked and asked[0] == type(asked[0])(outs[0])
+    assert w.enc.worker is None and open(outs[0], "rb").read() == before

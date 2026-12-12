@@ -476,6 +476,13 @@ schafft der Download im Terminal per \texttt{curl}, wie in
           ein Ordner als Ausgabe, ein fehlender Zielordner und eine Ausgabe, die
           die Quelle selbst ist und das Original überschreiben würde. Bei leerer
           Ausgabe nimmt pytlock den vorgeschlagenen Namen.
+    \item Behoben: Zwei Dateien mit gleichem Freigabezeitpunkt im selben Ordner
+          bekamen denselben Ausgabenamen, und der zweite Lauf überschrieb still den
+          ersten Container. Jetzt schlägt pytlock einen freien Namen vor
+          (\enquote{… (1).pytlock}) und überschreibt eine vorhandene Datei nur nach
+          Rückfrage; auf der Kommandozeile nur mit \texttt{--overwrite}.
+    \item Hinweis: Der Name einer pytlock-Datei ist frei wählbar und darf geändert
+          werden; der Originalname steckt verschlüsselt im Container.
   \end{itemize}
 \version{0.4.0}{12.\,12.\,2026}
   \begin{itemize}[topsep=1pt,itemsep=1pt]

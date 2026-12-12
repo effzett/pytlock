@@ -69,6 +69,10 @@ pytlock decrypt pytlock-20270101-1100Z.pytlock
 pytlock --lang en --help
 ```
 
+The name of a `.pytlock` file can be chosen freely and changed later; the
+original name is stored encrypted inside the container. An existing output file
+is never overwritten silently (GUI: asks first, CLI: only with `--overwrite`).
+
 ## Development
 
 Python 3.12.

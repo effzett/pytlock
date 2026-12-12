@@ -173,6 +173,10 @@ E_NOT_ABSOLUTE = "Please give a full path; the easiest way is “Choose …”: 
 E_OUTPUT_IS_DIR = "The output is a folder, a file name is expected: {path}"
 E_OUTPUT_IS_SOURCE = "The output must not be the source itself, or the original would be overwritten: {path}"
 E_OUTDIR_MISSING = "Target folder not found: {path}"
+E_OUTPUT_EXISTS = "The output file already exists and will not be overwritten: {path}"
+ASK_OVERWRITE = ("The output file already exists:\n{path}\n\nOverwrite it? Its current "
+                 "content will be lost.")
+CLI_OVERWRITE = "overwrite an existing output file (otherwise stop)"
 E_NOT_CONTAINER = "Not a pytlock file: {detail}"
 E_INCOMPLETE = "Container incomplete, missing: {missing}"
 E_META_UNREADABLE = "Metadata unreadable: {detail}"

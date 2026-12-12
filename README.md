@@ -93,6 +93,10 @@ pytlock info pytlock-20270101-1100Z.pytlock
 pytlock decrypt pytlock-20270101-1100Z.pytlock
 ```
 
+Der Name einer `.pytlock`-Datei ist frei wählbar und darf geändert werden; der
+Originalname steckt verschlüsselt im Container. Eine vorhandene Ausgabedatei
+wird nie still überschrieben (GUI: Rückfrage, CLI: nur mit `--overwrite`).
+
 `pytest` läuft ohne Netz (mit Fake-tle und Test-TSA), `pytest -m live` gegen das
 echte drand-Netz, echte TSAs und das echte tle.
 

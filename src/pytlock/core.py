@@ -64,6 +64,10 @@ class TargetInPast(PytlockError):
     pass
 
 
+class OutputExists(PytlockError):
+    pass
+
+
 class IntegrityError(PytlockError):
     pass
 
@@ -99,9 +103,15 @@ def safe_filename(name: str) -> str:
 
 
 def unique_path(path: Path) -> Path:
+    """Freier Name nach dem Muster "name (1).ext". Doppelte Endungen wie
+    ".tlock.html" bleiben zusammen."""
     if not path.exists():
         return path
-    stem, suffix = path.stem, path.suffix
+    name = path.name
+    if name.lower().endswith(sfxmod.SUFFIX) and len(name) > len(sfxmod.SUFFIX):
+        stem, suffix = name[: -len(sfxmod.SUFFIX)], name[-len(sfxmod.SUFFIX):]
+    else:
+        stem, suffix = path.stem, path.suffix
     for i in range(1, 10000):
         cand = path.with_name(f"{stem} ({i}){suffix}")
         if not cand.exists():
@@ -185,12 +195,23 @@ def encrypt_file(src: Path, dst: Path, target: datetime, *,
                  progress: Progress | None = None,
                  cancel: threading.Event | None = None,
                  allow_past: bool = False,
-                 self_decrypting: bool = False) -> EncryptResult:
+                 self_decrypting: bool = False,
+                 overwrite: bool = False) -> EncryptResult:
     """Verschlüsselt src (Datei oder Ordner) nach dst. Ein Ordner wird als
     ZIP-Datenstrom verschlüsselt (siehe folder.py). Mit self_decrypting=True
-    wird dst eine selbstentschlüsselnde HTML-Datei, die den Container enthält."""
+    wird dst eine selbstentschlüsselnde HTML-Datei, die den Container enthält.
+    Eine vorhandene Ausgabe wird nur mit overwrite=True ersetzt – sonst
+    OutputExists, damit nie still ein früherer Container verloren geht."""
     src = Path(src)
     dst = Path(dst)
+    try:
+        same_file = src.exists() and dst.exists() and os.path.samefile(src, dst)
+    except OSError:
+        same_file = False
+    if same_file or os.path.abspath(src) == os.path.abspath(dst):
+        raise PytlockError(S.E_OUTPUT_IS_SOURCE.format(path=dst))   # auch mit overwrite
+    if dst.exists() and not dst.is_dir() and not overwrite:
+        raise OutputExists(S.E_OUTPUT_EXISTS.format(path=dst))
     if self_decrypting:
         try:
             if src.is_dir():

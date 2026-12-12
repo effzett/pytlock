@@ -207,3 +207,39 @@ def test_output_must_not_be_folder(tmp_path, fake_tle, tsa):
     with pytest.raises(core.PytlockError, match="Ordner"):
         core.encrypt_file(src, tmp_path, _target(), drand=FakeDrand(LATEST), tle=fake_tle,
                           post=tsa.post, anchors=tsa.anchors)
+
+
+def test_existing_output_is_not_overwritten(tmp_path, fake_tle, tsa):
+    """Zwei Dateien mit gleichem Zeitpunkt: der zweite Lauf darf den ersten
+    Container nicht still überschreiben."""
+    a = tmp_path / "a.txt"
+    a.write_bytes(b"A")
+    b = tmp_path / "b.txt"
+    b.write_bytes(b"B")
+    dst = tmp_path / "gleich.pytlock"
+    kw = dict(drand=FakeDrand(LATEST), tle=fake_tle, post=tsa.post, anchors=tsa.anchors)
+    core.encrypt_file(a, dst, _target(), **kw)
+    first = dst.read_bytes()
+    with pytest.raises(core.OutputExists):
+        core.encrypt_file(b, dst, _target(), **kw)
+    assert dst.read_bytes() == first
+    core.encrypt_file(b, dst, _target(), overwrite=True, **kw)
+    assert dst.read_bytes() != first
+
+
+def test_output_is_source_refused_even_with_overwrite(tmp_path, fake_tle, tsa):
+    src = tmp_path / "brief.txt"
+    src.write_bytes(b"original")
+    with pytest.raises(core.PytlockError, match="Original"):
+        core.encrypt_file(src, src, _target(), drand=FakeDrand(LATEST), tle=fake_tle,
+                          post=tsa.post, anchors=tsa.anchors, overwrite=True)
+    assert src.read_bytes() == b"original"
+
+
+def test_unique_path_keeps_double_suffix(tmp_path):
+    p = tmp_path / "x.tlock.html"
+    p.write_text("")
+    assert core.unique_path(p).name == "x (1).tlock.html"
+    q = tmp_path / "y.pytlock"
+    q.write_text("")
+    assert core.unique_path(q).name == "y (1).pytlock"

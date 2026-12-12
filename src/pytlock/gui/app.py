@@ -327,7 +327,8 @@ class EncryptTab(OpPanel):
         cur = self.out.text()
         if force or not cur or cur.endswith((".pytlock", sfx.SUFFIX)):
             name = core.default_output_name(self.target(), self.sfx.isChecked())
-            self.out.setText(str(Path(src).with_name(name)))
+            # freier Name: zwei Dateien mit gleichem Zeitpunkt -> "… (1).pytlock"
+            self.out.setText(str(core.unique_path(Path(src).with_name(name))))
 
     def _update_sfx_state(self, check_dirs: bool = False):
         max_mb = sfx.MAX_SOURCE_SIZE // 1048576
@@ -392,6 +393,11 @@ class EncryptTab(OpPanel):
         if problem:
             self.result.setPlainText(S.MSG_ERROR.format(detail=problem))
             return
+        overwrite = False
+        if out.exists():
+            if not self.confirm_overwrite(out):
+                return
+            overwrite = True
         target = self.target()
         st = self.settings
         self_decrypting = self.sfx.isChecked()
@@ -400,7 +406,7 @@ class EncryptTab(OpPanel):
             return core.encrypt_file(src, out, target, drand=st.drand(), tle=st.tle(),
                                      tsas=st.tsas, post=st.post, anchors=st.anchors,
                                      progress=progress, cancel=cancel,
-                                     self_decrypting=self_decrypting)
+                                     self_decrypting=self_decrypting, overwrite=overwrite)
 
         self.start(job, self._done, [self.go])
 
@@ -412,6 +418,16 @@ class EncryptTab(OpPanel):
         if str(res.output).endswith(sfx.SUFFIX):
             text += S.MSG_DONE_SFX
         self.result.setPlainText(text)
+        # Ausgabefeld auf den nächsten freien Namen setzen (gewählter Name
+        # bleibt, bekommt nur "(1)"), damit ein weiterer Lauf mit gleichem
+        # Zeitpunkt nicht dieselbe Datei trifft
+        out = _user_path(self.out.text())
+        if out is not None and out.exists():
+            self.out.setText(str(core.unique_path(out)))
+
+    def confirm_overwrite(self, path: Path) -> bool:
+        return QMessageBox.question(self, S.APP_TITLE, S.ASK_OVERWRITE.format(path=path)) == \
+            QMessageBox.StandardButton.Yes
 
 
 class DecryptTab(OpPanel):

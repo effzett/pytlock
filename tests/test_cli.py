@@ -20,3 +20,30 @@ def test_parse_duration():
 def test_fmt_duration():
     assert S.fmt_duration(90061) == "1 Tag 1 Std. 1 Min. 1 Sek."
     assert S.fmt_duration(59) == "59 Sek."
+
+
+def test_cli_default_output_is_free_name_and_overwrite_flag(tmp_path, monkeypatch):
+    from pytlock import cli, core
+    monkeypatch.setenv("PYTLOCK_CONFIG", str(tmp_path / "none.json"))
+    seen = []
+
+    class Stop(Exception):
+        pass
+
+    def fake_encrypt(src, out, target, **kw):
+        seen.append((out, kw.get("overwrite")))
+        raise Stop()
+
+    monkeypatch.setattr(core, "encrypt_file", fake_encrypt)
+    src = tmp_path / "a.txt"
+    src.write_text("x")
+    when = "2030-01-01T12:00Z"
+    taken = tmp_path / core.default_output_name(parse_when(when))
+    taken.write_text("schon da")
+    import pytest
+    with pytest.raises(Stop):
+        cli.main(["encrypt", str(src), "--at", when])
+    assert seen[-1] == (taken.with_name(taken.stem + " (1).pytlock"), False)
+    with pytest.raises(Stop):
+        cli.main(["encrypt", str(src), "--at", when, "-o", str(taken), "--overwrite"])
+    assert seen[-1] == (taken, True)

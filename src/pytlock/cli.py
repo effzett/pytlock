@@ -66,11 +66,14 @@ def _progress(phase: str, done: int, total: int) -> None:
 def cmd_encrypt(a, st: Settings) -> int:
     target = parse_when(a.at)
     src = Path(a.file)
-    out = (Path(a.output) if a.output
-           else src.with_name(core.default_output_name(target, a.html)))
+    if a.output:
+        out = Path(a.output)
+    else:
+        # Vorschlag: neutraler Name, bei Gleichstand "(1)", "(2)" … – nie überschreiben
+        out = core.unique_path(src.with_name(core.default_output_name(target, a.html)))
     res = core.encrypt_file(src, out, target, drand=st.drand(), tle=st.tle(), tsas=st.tsas,
                             post=st.post, anchors=st.anchors, progress=_progress,
-                            self_decrypting=a.html)
+                            self_decrypting=a.html, overwrite=a.overwrite)
     print(file=sys.stderr)
     first = min(res.stamps, key=lambda s: s.info.gen_time)
     print(S.MSG_DONE_ENCRYPT.format(output=res.output, unlock=_local(res.unlock_time),
@@ -141,6 +144,7 @@ def main(argv: list[str] | None = None) -> int:
     e.add_argument("file", help=S.CLI_FILE_OR_DIR)
     e.add_argument("--at", required=True, help=S.CLI_AT)
     e.add_argument("-o", "--output")
+    e.add_argument("--overwrite", action="store_true", help=S.CLI_OVERWRITE)
     e.add_argument("--html", action="store_true", help=S.CLI_HTML)
     d = sub.add_parser("decrypt", help=S.CLI_DECRYPT, parents=[common])
     d.add_argument("file")
