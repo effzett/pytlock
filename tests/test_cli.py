@@ -35,6 +35,9 @@ def test_cli_default_output_is_free_name_and_overwrite_flag(tmp_path, monkeypatc
         raise Stop()
 
     monkeypatch.setattr(core, "encrypt_file", fake_encrypt)
+    # Ohne tle/Netz (wie in der CI): Settings liefern Attrappen
+    monkeypatch.setattr(cli.Settings, "tle", lambda self: object())
+    monkeypatch.setattr(cli.Settings, "drand", lambda self: object())
     src = tmp_path / "a.txt"
     src.write_text("x")
     when = "2030-01-01T12:00Z"
@@ -63,6 +66,9 @@ def test_cli_format_both_and_html_alias(tmp_path, monkeypatch):
         raise Stop()
 
     monkeypatch.setattr(core, "encrypt_file", fake_encrypt)
+    # Ohne tle/Netz (wie in der CI): Settings liefern Attrappen
+    monkeypatch.setattr(cli.Settings, "tle", lambda self: object())
+    monkeypatch.setattr(cli.Settings, "drand", lambda self: object())
     src = tmp_path / "a.txt"
     src.write_text("x")
     when = "2030-01-01T12:00Z"
