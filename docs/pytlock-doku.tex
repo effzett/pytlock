@@ -299,6 +299,11 @@ MIT-Lizenz auf GitHub (\texttt{effzett/pytlock}).
 Das Original bleibt unverändert liegen. Wer es vor dem Stichtag nicht mehr lesen
 können soll, muss es selbst entfernen.
 
+Optional lässt sich eine \emph{Bezeichnung} eintragen, etwa \enquote{Aufgabe 3}.
+Sie steht unverschlüsselt im Container und ist schon vor dem Freigabezeitpunkt
+lesbar -- in pytlock, mit \texttt{pytlock info} und auf der selbstentschlüsselnden
+Seite. Vertrauliches gehört deshalb nicht hinein.
+
 Ein Ordner wird mit allen Unterordnern als ZIP verschlüsselt und landet in
 \emph{einer} \texttt{.pytlock}-Datei. Der Ordnername ist wie der Dateiname bis zum
 Freigabezeitpunkt verborgen. Verknüpfungen (Symlinks) und Systemdateien wie
@@ -422,6 +427,25 @@ Für Übungsaufgaben bietet sich folgender Ablauf an:
 Mit selbstentschlüsselnden Dateien (\texttt{.tlock.html}) brauchen die
 Lernenden dafür kein eigenes Programm; ein Browser genügt.
 
+\subsection*{Serien: viele Lösungen, regelmäßige Termine}
+Wer ein ganzes Semester vorbereitet, legt eine \emph{Serie} an (ab Version 0.5.0
+über die Kommandozeile, eine Oberfläche folgt):
+\begin{verbatim}
+pytlock series init "Kurs C.pytlock-serie" loesungen/*.pdf \
+        --start 2027-01-12T08:00 --repeat weekly --label "Aufgabe {n}"
+pytlock series show "Kurs C.pytlock-serie"
+pytlock series run  "Kurs C.pytlock-serie"
+\end{verbatim}
+Die Regel kennt täglich, werktags (Mo--Fr), wöchentlich und monatlich, jeweils
+auch nur jeden $n$-ten Termin; einzelne Termine lassen sich in der Seriendatei
+festlegen. Die Ausgaben heißen \texttt{kurs-c-01-20270112.pytlock},
+\texttt{kurs-c-02-20270119.pytlock} usw. Welche Ausgabe zu welcher Quelle gehört,
+steht in der Seriendatei; die Bezeichnung \enquote{Aufgabe 1} zeigt es den
+Lernenden schon vor dem Termin. Vor dem Lauf prüft pytlock, ob alle Quellen da
+sind, kein Termin in der Vergangenheit liegt und nichts überschrieben würde.
+Ein abgebrochener Lauf setzt beim nächsten Mal dort fort, wo er aufgehört hat.
+Die Seriendatei enthält keine Geheimnisse und darf neben den Aufgaben liegen.
+
 \begin{achtung}[title=Wichtig]
 Eine Klartext-Lösung, die auch nur einmal committet wurde, bleibt in der
 Git-Historie erhalten. Dann ist das Zeitschloss wirkungslos.
@@ -468,6 +492,18 @@ schafft der Download im Terminal per \texttt{curl}, wie in
 \Needspace{12\baselineskip}
 \section{Versionsgeschichte}
 \newcommand{\version}[2]{\par\Needspace{6\baselineskip}\medskip\noindent{\sffamily\bfseries\color{akzent}Version #1}\hfill{\sffamily\small\color{gray}#2}\par\nobreak}
+
+\version{0.5.0}{12.\,12.\,2026}
+  \begin{itemize}[topsep=1pt,itemsep=1pt]
+    \item Neu: Serien über die Kommandozeile (\texttt{pytlock series init|show|run}).
+          Mehrere Dateien werden auf regelmäßige Termine verschlüsselt: täglich,
+          werktags, wöchentlich oder monatlich, auch jeder $n$-te Termin; einzelne
+          Termine lassen sich festlegen. Die Seriendatei hält Plan und Zuordnung,
+          ein abgebrochener Lauf setzt fort.
+    \item Neu: öffentliche Bezeichnung (\enquote{Aufgabe 3}) für Container, in der
+          Oberfläche, mit \texttt{--label} und in Serien. Sie ist vor der Freigabe
+          sichtbar und wird überall als reiner Text angezeigt.
+  \end{itemize}
 
 \version{0.4.1}{12.\,12.\,2026}
   \begin{itemize}[topsep=1pt,itemsep=1pt]

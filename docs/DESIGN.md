@@ -166,6 +166,32 @@ unterschiedliche Freigabezeitpunkte verschlüsselt man mehrere Ordner.
   (simuliertes Zielsystem), die Roundtrips zusätzlich echt auf macOS,
   Windows und Linux in der CI-Matrix.
 
+## Serien (ab 0.5.0)
+
+Eine Serie ist nur eine Schleife um die Einzelverschlüsselung: jede Datei wird
+genau so verschlüsselt wie von Hand, mit eigener drand-Runde und eigenen
+Zeitstempeln. Es gibt keinen gemeinsamen Schlüssel und keine Abhängigkeit der
+Container untereinander.
+
+- **Seriendatei statt Datenbank:** ein JSON neben den Quellen, relative Pfade,
+  atomar geschrieben (`.tmp` + Umbenennen) nach jedem Eintrag. Ein Absturz oder
+  Abbruch verliert höchstens den laufenden Eintrag.
+- **Zuordnung:** Ausgabenamen mit Nummer und Datum; das eigentliche Mapping
+  Quelle → Ausgabe steht in `results`. Mehrere Dateien zum selben Termin sind
+  erlaubt; sie werden als Hinweis gemeldet, nicht als Fehler.
+- **Öffentliche Bezeichnung (`label`):** bewusst unverschlüsselt, damit Lernende
+  vor dem Termin sehen, welche Datei zu welcher Aufgabe gehört. Wer das nicht
+  will, lässt sie leer. Sie wird überall als Text angezeigt (Qt `PlainText`,
+  Browser `textContent`), nie als HTML.
+- **Prüfung vor dem Lauf:** fehlende Quellen, Termine in der Vergangenheit und
+  vorhandene Ausgaben verhindern den Start. Der Vergleich mit der lokalen Uhr ist
+  hier nur Bedienhilfe – die Sicherheit hängt weiterhin allein an der drand-Runde.
+- **Wanduhrzeit:** Termine werden als Ortszeit geplant und erst beim
+  Verschlüsseln in UTC umgerechnet; so bleibt „jeden Dienstag 8:00“ über die
+  Zeitumstellung stabil.
+- **Keine Feiertage:** „Werktags“ heißt Mo–Fr. Feiertage sind regional
+  verschieden; einzelne Termine lassen sich festlegen (`pinned`).
+
 ## Zweisprachigkeit Deutsch/Englisch (ab 0.4.0)
 
 - **Eigener Katalog statt Qt Linguist:** Texte erscheinen in der GUI, auf der

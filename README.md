@@ -35,6 +35,13 @@ wird über RFC-3161-Zeitstempel belegt.
   dem Zielzeitpunkt ohne pytlock. Bis 20 MB, weil der Browser die Datei
   vollständig im Speicher hält; für `.pytlock`-Dateien gibt es keine Grenze.
 
+- **Serien (Kommandozeile, ab 0.5.0):** mehrere Dateien auf regelmäßige Termine
+  (täglich, werktags, wöchentlich, monatlich, jeder n-te), einzelne Termine
+  festlegbar. Die Seriendatei `.pytlock-serie` hält Plan und Zuordnung
+  Quelle → Ausgabe; Ausgabenamen enthalten Nummer und Datum. Eine optionale
+  öffentliche Bezeichnung („Aufgabe 3“) ist schon vor der Freigabe sichtbar.
+  Format: [docs/FORMAT.md](docs/FORMAT.md#seriendatei-pytlock-serie-ab-050).
+
 Hintergrund, Entscheidungen und Bedrohungsmodell: [docs/DESIGN.md](docs/DESIGN.md).
 
 ## Installation (Release)
@@ -92,6 +99,13 @@ python -m pytlock
 pytlock encrypt brief.txt --at 2027-01-01T12:00
 pytlock encrypt Loesungen/ --at 7d --html    # ganzer Ordner, selbstentschlüsselnd
 pytlock encrypt brief.txt --at 30d --format both   # .pytlock und .tlock.html
+pytlock encrypt loesung3.pdf --at 7d --label "Aufgabe 3"   # öffentliche Bezeichnung
+
+# Serie: jede Woche dienstags 8:00 eine Lösung freigeben
+pytlock series init "Kurs C.pytlock-serie" loesungen/*.pdf --start 2027-01-12T08:00 \
+        --repeat weekly --label "Aufgabe {n}" --format both
+pytlock series show "Kurs C.pytlock-serie"    # Plan und Prüfung
+pytlock series run  "Kurs C.pytlock-serie"    # verschlüsseln (setzt nach Abbruch fort)
 pytlock info pytlock-20270101-1100Z.pytlock
 pytlock decrypt pytlock-20270101-1100Z.pytlock
 ```

@@ -87,6 +87,8 @@ setTimeout(() => {
     statusText: byId['s-text'].textContent,
     size: byId['f-size'].textContent,
     unlock: byId['f-unlock'].textContent,
+    label: byId['f-label'].hidden ? null : byId['f-label'].textContent,
+    labelHead: byId['f-label-dt'].hidden ? null : byId['f-label-dt'].textContent,
     integrity: byId['f-integrity'].innerHTML,
     container: byId['b-container'].textContent,
     how1: elements.find((e) => e.attrs['data-i18n-html'] === 'how1').innerHTML,

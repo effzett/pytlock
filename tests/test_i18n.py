@@ -235,3 +235,27 @@ def test_page_runs_in_browser_language(tmp_path, fake_tle, tsa, lang, expect):
     assert r["container"] == expect["container"]
     assert expect["word"] in r["size"]
     assert "<em>" in r["how1"]
+
+
+def test_page_shows_label_as_plain_text(tmp_path, fake_tle, tsa):
+    src = tmp_path / "a.txt"
+    src.write_text("x")
+    dst = tmp_path / "a.tlock.html"
+    label = "Aufgabe <b>3</b> & Lösung"
+    core.encrypt_file(src, dst, QUICKNET.round_time(LATEST + 50) - timedelta(seconds=1),
+                      drand=FakeDrand(LATEST), tle=fake_tle, post=tsa.post, anchors=tsa.anchors,
+                      self_decrypting=True, label=label)
+    for lang, head in (("de-DE", "Bezeichnung"), ("en-GB", "Label")):
+        out = subprocess.run([NODE, str(ROOT / "tests" / "js" / "run_page.cjs"), str(dst), lang],
+                             capture_output=True, encoding="utf-8", timeout=60)
+        r = json.loads(out.stdout)
+        assert r["errors"] == []
+        assert r["label"] == label and r["labelHead"] == head
+    # ohne Bezeichnung bleibt die Zeile verborgen
+    dst2 = tmp_path / "b.tlock.html"
+    core.encrypt_file(src, dst2, QUICKNET.round_time(LATEST + 50) - timedelta(seconds=1),
+                      drand=FakeDrand(LATEST), tle=fake_tle, post=tsa.post, anchors=tsa.anchors,
+                      self_decrypting=True)
+    out = subprocess.run([NODE, str(ROOT / "tests" / "js" / "run_page.cjs"), str(dst2), "de"],
+                         capture_output=True, encoding="utf-8", timeout=60)
+    assert json.loads(out.stdout)["label"] is None

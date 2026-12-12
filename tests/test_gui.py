@@ -544,3 +544,39 @@ def test_html_locked_keeps_pytlock_when_both(qtbot, tmp_path, fake_tle, tsa, mon
     w.enc.src.setText(str(big))                      # zu groß
     assert w.enc.fmt_pytlock.isChecked() and not w.enc.sfx.isChecked()
     assert not w.enc.sfx.isEnabled()
+
+
+def test_label_is_stored_and_shown_as_text(qtbot, tmp_path, fake_tle, tsa):
+    from PySide6.QtCore import Qt
+    st = TestSettings(fake_tle, tsa, LATEST)
+    w = MainWindow(st)
+    qtbot.addWidget(w)
+    src = tmp_path / "a.txt"
+    src.write_text("x")
+    target = QUICKNET.round_time(LATEST + 50) - timedelta(seconds=1)
+    w.enc.src.setText(str(src))
+    w.enc.when.setDateTime(QDateTime.fromSecsSinceEpoch(int(target.timestamp())))
+    w.enc._suggest_output(force=True)
+    w.enc.label.setText("  <i>Aufgabe 3</i>  ")
+    out = w.enc.out.text()
+    w.enc.go.click()
+    qtbot.waitUntil(lambda: w.enc.worker is None and bool(w.enc.result.toPlainText()), timeout=20000)
+    assert "Fertig" in w.enc.result.toPlainText(), w.enc.result.toPlainText()
+    w.dec.src.setText(out)
+    w.dec._inspect()
+    qtbot.waitUntil(lambda: w.dec.go.isEnabled() and w.dec.worker is None, timeout=20000)
+    assert "Bezeichnung: <i>Aufgabe 3</i>" in w.dec.details.text()
+    assert w.dec.details.textFormat() == Qt.TextFormat.PlainText
+
+
+def test_label_survives_language_switch(qtbot, tmp_path, fake_tle, tsa, monkeypatch):
+    from pytlock import strings as S
+    monkeypatch.setenv("PYTLOCK_CONFIG", str(tmp_path / "cfg.json"))
+    w = MainWindow(TestSettings(fake_tle, tsa, LATEST))
+    qtbot.addWidget(w)
+    w.enc.label.setText("Aufgabe 9")
+    try:
+        w.change_language("en")
+        assert w.enc.label.text() == "Aufgabe 9"
+    finally:
+        S.set_language("de")

@@ -1,0 +1,434 @@
+"""Serien: mehrere Dateien oder Ordner mit Freigabeterminen nach einer Regel.
+
+Eine Serie besteht aus
+- einer Regel: erster Termin (Ortszeit) und Wiederholung (täglich, werktags,
+  wöchentlich, monatlich) im Abstand ``every``,
+- einer geordneten Liste von Quellen; Nr. k bekommt den k-ten Termin der
+  Regel, es sei denn, ihr Termin ist festgeheftet (``pinned``). Ein
+  festgehefteter Termin belegt trotzdem seinen Platz: Wird Nr. 4 verschoben,
+  bleibt Nr. 5 auf dem regulären Termin,
+- einem Ausgabeordner und dem Format (pytlock, html oder beide),
+- der Zuordnung Ausgabe ↔ Original ↔ Termin ↔ SHA-256 für jede fertige
+  Datei. Sie wird nach jeder Datei sofort gespeichert; ein erneuter Lauf
+  überspringt fertige Dateien (Fortsetzen nach Fehlern oder Abbruch).
+
+Termine werden in Ortszeit gerechnet, damit „dienstags 8 Uhr“ auch über die
+Sommerzeitumstellung 8 Uhr bleibt. Ob ein Termin in der Vergangenheit liegt,
+prüft die Planung nur als Hinweis an der lokalen Uhr; maßgeblich bleibt die
+Prüfung gegen drand beim Verschlüsseln (core.TargetInPast).
+
+Seriendatei (.pytlock-serie, UTF-8-JSON): Pfade relativ zur Seriendatei,
+wenn möglich – so lässt sich ein ganzer Kursordner verschieben.
+"""
+from __future__ import annotations
+
+import calendar
+import json
+import os
+import re
+import threading
+from dataclasses import dataclass, field
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from typing import Callable
+
+from . import core
+from . import folder as foldermod
+from . import strings as S
+from .tle import Cancelled
+
+SUFFIX = ".pytlock-serie"
+FORMAT_NAME = "pytlock-serie"
+FORMAT_VERSION = 1
+REPEATS = ("daily", "workdays", "weekly", "monthly")
+FORMATS = ("pytlock", "html", "both")
+
+
+class SeriesError(core.PytlockError):
+    pass
+
+
+# --------------------------------------------------------------------------
+# Regel
+# --------------------------------------------------------------------------
+
+def _add_months(d: datetime, months: int) -> datetime:
+    y, m = divmod(d.month - 1 + months, 12)
+    year, month = d.year + y, m + 1
+    day = min(d.day, calendar.monthrange(year, month)[1])   # 31. -> Monatsletzter
+    return d.replace(year=year, month=month, day=day)
+
+
+def _next_workday(d: datetime) -> datetime:
+    while d.weekday() >= 5:          # Sa=5, So=6
+        d += timedelta(days=1)
+    return d
+
+
+@dataclass
+class Rule:
+    start: datetime            # ohne Zeitzone = Ortszeit
+    repeat: str = "weekly"
+    every: int = 1
+
+    def check(self) -> None:
+        if self.repeat not in REPEATS:
+            raise SeriesError(S.SER_BAD_RULE.format(repeat=self.repeat))
+        if int(self.every) < 1:
+            raise SeriesError(S.SER_BAD_EVERY.format(every=self.every))
+
+    def occurrences(self, n: int) -> list[datetime]:
+        """Die ersten n Termine als naive Ortszeit."""
+        self.check()
+        start = self.start.replace(tzinfo=None, second=0, microsecond=0)
+        k = int(self.every)
+        out: list[datetime] = []
+        if self.repeat == "workdays":
+            d = _next_workday(start)
+            for _ in range(n):
+                out.append(d)
+                for _ in range(k):
+                    d = _next_workday(d + timedelta(days=1))
+            return out
+        for i in range(n):
+            if self.repeat == "daily":
+                out.append(start + timedelta(days=i * k))
+            elif self.repeat == "weekly":
+                out.append(start + timedelta(weeks=i * k))
+            else:
+                out.append(_add_months(start, i * k))
+        return out
+
+
+def local(naive: datetime) -> datetime:
+    """Naive Ortszeit -> zeitzonenbehaftet (Sommerzeit nach den Regeln des Systems)."""
+    return naive.astimezone() if naive.tzinfo is None else naive
+
+
+# --------------------------------------------------------------------------
+# Serie und Seriendatei
+# --------------------------------------------------------------------------
+
+@dataclass
+class Item:
+    source: Path
+    label: str | None = None
+    pinned: datetime | None = None      # naive Ortszeit
+
+
+@dataclass
+class Result:
+    source: Path
+    outputs: list[Path]
+    time_utc: str
+    round: int
+    payload_sha256: str
+    created_utc: str
+
+
+@dataclass
+class Series:
+    name: str
+    rule: Rule
+    items: list[Item] = field(default_factory=list)
+    out_dir: Path | None = None          # None = Ordner der Seriendatei
+    fmt: str = "pytlock"
+    results: list[Result] = field(default_factory=list)
+    path: Path | None = None             # Ort der Seriendatei
+
+    # --- Laden/Speichern ---------------------------------------------------
+
+    @classmethod
+    def load(cls, path: Path) -> "Series":
+        path = Path(path)
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as exc:
+            raise SeriesError(S.SER_BAD_FILE.format(detail=exc)) from exc
+        if not isinstance(data, dict) or data.get("format") != FORMAT_NAME:
+            raise SeriesError(S.SER_BAD_FILE.format(detail=path))
+        if data.get("version") != FORMAT_VERSION:
+            raise SeriesError(S.SER_VERSION.format(version=data.get("version")))
+        base = path.parent
+        try:
+            r = data["rule"]
+            rule = Rule(datetime.fromisoformat(r["start"]), r.get("repeat", "weekly"),
+                        int(r.get("every", 1)))
+            rule.check()
+            items = [Item(_abs(base, it["source"]), it.get("label") or None,
+                          datetime.fromisoformat(it["pinned"]) if it.get("pinned") else None)
+                     for it in data.get("items", [])]
+            results = [Result(_abs(base, x["source"]), [_abs(base, o) for o in x["outputs"]],
+                              x["time_utc"], int(x["round"]), x["payload_sha256"],
+                              x["created_utc"])
+                       for x in data.get("results", [])]
+            out = data.get("output", {})
+            fmt = out.get("format", "pytlock")
+            if fmt not in FORMATS:
+                raise ValueError(fmt)
+        except (KeyError, TypeError, ValueError) as exc:
+            raise SeriesError(S.SER_BAD_FILE.format(detail=exc)) from exc
+        default_name = path.name[: -len(SUFFIX)] if path.name.endswith(SUFFIX) else path.stem
+        return cls(name=data.get("name") or default_name,
+                   rule=rule, items=items,
+                   out_dir=_abs(base, out["dir"]) if out.get("dir") else None,
+                   fmt=fmt, results=results, path=path)
+
+    def to_json(self, path: Path) -> dict:
+        base = Path(path).parent
+        return {
+            "format": FORMAT_NAME,
+            "version": FORMAT_VERSION,
+            "name": self.name,
+            "rule": {"start": self.rule.start.replace(tzinfo=None).isoformat(timespec="minutes"),
+                     "repeat": self.rule.repeat, "every": int(self.rule.every)},
+            "items": [{"source": _rel(base, it.source),
+                       **({"label": it.label} if it.label else {}),
+                       **({"pinned": it.pinned.replace(tzinfo=None).isoformat(timespec="minutes")}
+                          if it.pinned else {})}
+                      for it in self.items],
+            "output": {**({"dir": _rel(base, self.out_dir)} if self.out_dir else {}),
+                       "format": self.fmt},
+            "results": [{"source": _rel(base, r.source),
+                         "outputs": [_rel(base, o) for o in r.outputs],
+                         "time_utc": r.time_utc, "round": r.round,
+                         "payload_sha256": r.payload_sha256, "created_utc": r.created_utc}
+                        for r in self.results],
+        }
+
+    def save(self, path: Path | None = None) -> Path:
+        path = Path(path or self.path)
+        data = json.dumps(self.to_json(path), indent=2, ensure_ascii=False) + "\n"
+        tmp = path.with_name(path.name + ".tmp")
+        tmp.write_text(data, encoding="utf-8")
+        os.replace(tmp, path)
+        self.path = path
+        return path
+
+    # --- Plan --------------------------------------------------------------
+
+    def output_dir(self) -> Path:
+        if self.out_dir is not None:
+            return self.out_dir
+        if self.path is not None:
+            return self.path.parent
+        return Path.cwd()
+
+    def result_for(self, source: Path) -> Result | None:
+        key = _key(source)
+        for r in self.results:
+            if _key(r.source) == key:
+                return r
+        return None
+
+    def plan(self) -> list["PlanEntry"]:
+        times = self.rule.occurrences(len(self.items))
+        width = max(2, len(str(len(self.items))))
+        base = slug(self.name) or slug(S.SER_DEFAULT_NAME)
+        entries: list[PlanEntry] = []
+        for i, (it, t) in enumerate(zip(self.items, times), start=1):
+            when = it.pinned.replace(tzinfo=None) if it.pinned else t
+            res = self.result_for(it.source)
+            done = res is not None and all(o.exists() for o in res.outputs)
+            if done:
+                outputs = list(res.outputs)
+            else:
+                primary = self.output_dir() / (
+                    f"{base}-{i:0{width}d}-{when:%Y%m%d}"
+                    + (".tlock.html" if self.fmt == "html" else ".pytlock"))
+                outputs = [primary] + ([core.html_sibling(primary)] if self.fmt == "both" else [])
+            entries.append(PlanEntry(i, it, when, it.pinned is not None, outputs, done))
+        # gleiche Termine gruppieren (nur mehrfach vorkommende bekommen eine Gruppe)
+        groups: dict[datetime, list[PlanEntry]] = {}
+        for e in entries:
+            groups.setdefault(e.time, []).append(e)
+        gid = 0
+        for t in sorted(groups):
+            if len(groups[t]) > 1:
+                for e in groups[t]:
+                    e.group = gid
+                gid += 1
+        return entries
+
+
+@dataclass
+class PlanEntry:
+    index: int
+    item: Item
+    time: datetime              # naive Ortszeit
+    pinned: bool
+    outputs: list[Path]
+    done: bool
+    group: int | None = None    # gleiche Termine -> gleiche Gruppe
+
+    @property
+    def time_local(self) -> datetime:
+        return local(self.time)
+
+
+@dataclass
+class Check:
+    errors: list[str] = field(default_factory=list)
+    notes: list[str] = field(default_factory=list)
+
+
+def check(series: Series, plan: list[PlanEntry] | None = None, *, now: datetime | None = None,
+          overwrite: bool = False, include_done: bool = False) -> Check:
+    """Prüfung vor dem Start. errors verhindern den Start, notes sind Hinweise."""
+    plan = plan if plan is not None else series.plan()
+    c = Check()
+    if not plan:
+        c.errors.append(S.SER_EMPTY)
+        return c
+    now = now or datetime.now(timezone.utc)
+    if not series.output_dir().is_dir():
+        c.errors.append(S.SER_OUTDIR.format(path=series.output_dir()))
+    todo = [e for e in plan if include_done or not e.done]
+    for e in todo:
+        if not e.item.source.exists():
+            c.errors.append(S.SER_MISSING.format(n=e.index, path=e.item.source))
+        if e.time_local <= now:
+            c.errors.append(S.SER_PAST.format(n=e.index, time=fmt_time(e.time)))
+        if not overwrite and not e.done:
+            for o in e.outputs:
+                if o.exists():
+                    c.errors.append(S.SER_OUT_EXISTS.format(n=e.index, path=o))
+    groups = {e.group for e in plan if e.group is not None}
+    if groups:
+        c.notes.append(S.SER_DUPLICATES.format(n=len(groups)))
+    done = sum(1 for e in plan if e.done)
+    if done and not include_done:
+        c.notes.append(S.SER_DONE_BEFORE.format(n=done))
+    return c
+
+
+# --------------------------------------------------------------------------
+# Ablauf
+# --------------------------------------------------------------------------
+
+@dataclass
+class Outcome:
+    index: int
+    ok: bool
+    skipped: bool = False
+    outputs: list[Path] = field(default_factory=list)
+    error: str | None = None
+
+
+ItemProgress = Callable[[int, str, int, int], None]   # (Nr., Phase, erledigt, gesamt)
+
+
+def run(series: Series, *, drand, tle, tsas=None, post=None, anchors=None,
+        progress: ItemProgress | None = None, cancel: threading.Event | None = None,
+        overwrite: bool = False, include_done: bool = False,
+        on_item: Callable[[Outcome], None] | None = None) -> list[Outcome]:
+    """Verschlüsselt alle offenen Einträge der Reihe nach (Zeitstempel nicht
+    parallel, um die TSA nicht zu fluten). Ein Fehler bei einer Datei hält die
+    übrigen nicht auf. Nach jeder fertigen Datei wird die Seriendatei
+    gespeichert. Ein Abbruch (cancel) beendet die Serie nach dem Speichern."""
+    plan = series.plan()
+    outcomes: list[Outcome] = []
+    kw = {} if post is None else {"post": post}
+    for e in plan:
+        if e.done and not include_done:
+            o = Outcome(e.index, True, skipped=True, outputs=e.outputs)
+            outcomes.append(o)
+            if on_item:
+                on_item(o)
+            continue
+        if cancel is not None and cancel.is_set():
+            raise Cancelled()
+        primary = e.outputs[0]
+        html_copy = e.outputs[1] if len(e.outputs) > 1 else None
+        try:
+            res = core.encrypt_file(
+                e.item.source, primary, e.time_local, drand=drand, tle=tle, tsas=tsas,
+                anchors=anchors, cancel=cancel,
+                progress=(lambda ph, d, t, n=e.index: progress(n, ph, d, t)) if progress else None,
+                self_decrypting=series.fmt == "html", overwrite=overwrite or e.done,
+                html_copy=html_copy, label=e.item.label, **kw)
+        except Cancelled:
+            raise
+        except Exception as exc:  # noqa: BLE001 – Fehler je Datei melden, weitermachen
+            o = Outcome(e.index, False, error=f"{exc}" or type(exc).__name__)
+        else:
+            _record(series, e, res)
+            if series.path is not None:
+                series.save()
+            o = Outcome(e.index, True, outputs=res.outputs)
+        outcomes.append(o)
+        if on_item:
+            on_item(o)
+    return outcomes
+
+
+def _record(series: Series, e: PlanEntry, res: core.EncryptResult) -> None:
+    key = _key(e.item.source)
+    series.results = [r for r in series.results if _key(r.source) != key]
+    payload = ""
+    try:
+        info = core.inspect(res.output, check_payload_hash=False)
+        payload = info.meta["payload"]["sha256"]
+    except core.PytlockError:
+        pass
+    series.results.append(Result(
+        source=e.item.source, outputs=list(res.outputs),
+        time_utc=e.time_local.astimezone(timezone.utc).isoformat().replace("+00:00", "Z"),
+        round=res.round, payload_sha256=payload,
+        created_utc=datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z"),
+    ))
+
+
+# --------------------------------------------------------------------------
+# Hilfen
+# --------------------------------------------------------------------------
+
+def new(path: Path, *, start: datetime, sources: list[Path], repeat: str = "weekly",
+        every: int = 1, name: str | None = None, out_dir: Path | None = None,
+        fmt: str = "pytlock", label: str | None = None) -> Series:
+    """Neue Serie. label darf {n} enthalten (wird durch die Nummer ersetzt)."""
+    path = Path(path)
+    if not path.name.endswith(SUFFIX):
+        path = path.with_name(path.name + SUFFIX)
+    rule = Rule(start.replace(tzinfo=None), repeat, int(every))
+    rule.check()
+    if fmt not in FORMATS:
+        raise SeriesError(S.SER_BAD_FILE.format(detail=fmt))
+    items = [Item(Path(os.path.abspath(s)),
+                  label.replace("{n}", str(i)) if label else None)
+             for i, s in enumerate(sources, start=1)]
+    return Series(name=name or path.name[: -len(SUFFIX)], rule=rule, items=items,
+                  out_dir=Path(os.path.abspath(out_dir)) if out_dir else None, fmt=fmt,
+                  path=path)
+
+
+def slug(name: str) -> str:
+    """Dateinamen-Anteil aus dem Seriennamen: Kleinbuchstaben, Bindestriche,
+    auf allen Systemen gültig."""
+    s = foldermod.sanitize_component(name.strip(), "windows").lower()
+    s = re.sub(r"[\s_]+", "-", s)
+    s = re.sub(r"-{2,}", "-", s).strip("-.")
+    return s[:60]
+
+
+def fmt_time(naive: datetime) -> str:
+    """Wochentag in der Sprache der Oberfläche (nicht der C-Locale)."""
+    t = local(naive)
+    return f"{S.WEEKDAYS[t.weekday()]} {t:%d.%m.%Y %H:%M}"
+
+
+def _key(p: Path) -> str:
+    return os.path.normcase(os.path.abspath(str(p)))
+
+
+def _abs(base: Path, p: str) -> Path:
+    q = Path(p).expanduser()
+    return Path(os.path.normpath(q if q.is_absolute() else base / q))
+
+
+def _rel(base: Path, p: Path) -> str:
+    try:
+        rel = os.path.relpath(str(p), str(base))
+    except ValueError:          # anderes Laufwerk (Windows)
+        return str(p)
+    return Path(rel).as_posix()

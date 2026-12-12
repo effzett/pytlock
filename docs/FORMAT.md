@@ -50,6 +50,10 @@ nicht gebraucht.
 - `drand.round`: erste quicknet-Runde, die zu diesem Zeitpunkt oder danach veröffentlicht wird.
   Es gilt `round_time = genesis_time + (round − 1) · period`.
 - `gen_time_utc` dient nur der Bequemlichkeit. Maßgeblich ist das `genTime` im signierten Token.
+- `label` (optional, ab 0.5.0): öffentliche Bezeichnung, z. B. „Aufgabe 3“, höchstens
+  200 Zeichen. Sie steht **unverschlüsselt** in den Metadaten und ist schon vor dem
+  Freigabezeitpunkt für jeden lesbar. Anzeigeprogramme behandeln sie als reinen Text.
+  Leser ohne Kenntnis des Feldes ignorieren es; die Formatversion bleibt 1.
 
 ## secret.age (Klartext nach Entschlüsselung)
 
@@ -163,6 +167,45 @@ pytlock oder `openssl` (Container über die Seite speichern oder
 
 Den Container ohne Browser herausholen: Inhalt zwischen
 `id="pytlock-container">` und dem folgenden `</script>` Base64-dekodieren.
+
+## Seriendatei (`.pytlock-serie`, ab 0.5.0)
+
+Eine Serie verschlüsselt mehrere Dateien auf regelmäßige Termine. Die Seriendatei ist
+UTF-8-JSON und enthält **keine Geheimnisse** – nur Plan und Zuordnung. Pfade sind
+relativ zur Seriendatei (mit `/`), damit man den ganzen Ordner verschieben kann.
+
+```json
+{
+  "format": "pytlock-serie",
+  "version": 1,
+  "name": "Kurs C",
+  "rule":  { "start": "2027-01-12T08:00", "repeat": "weekly", "every": 1 },
+  "items": [
+    { "source": "q/a.txt", "label": "Aufgabe 1", "pinned": "2027-01-13T10:00" }
+  ],
+  "output": { "dir": "gesperrt", "format": "pytlock" },
+  "results": [
+    { "source": "q/a.txt", "outputs": ["kurs-c-01-20270113.pytlock"],
+      "time_utc": "2027-01-13T09:00:00Z", "round": 35000000,
+      "payload_sha256": "<hex>", "created_utc": "2026-12-12T14:00:00Z" }
+  ]
+}
+```
+
+- `rule.start`, `pinned`: Ortszeit ohne Zeitzone (Wanduhrzeit). Eine wöchentliche
+  Serie um 8:00 bleibt auch über die Zeitumstellung um 8:00.
+- `rule.repeat`: `daily`, `workdays` (Mo–Fr, ohne Feiertage), `weekly`, `monthly`;
+  `every`: jeder n-te Termin. Monatlich am 31. wird in kürzeren Monaten zum letzten
+  Tag, danach wieder der 31.
+- `items`: Reihenfolge = Nr. in der Serie. `pinned` legt einen Termin fest und
+  belegt den Regeltermin dieser Nummer (die übrigen verschieben sich nicht).
+- `output.dir` (optional, sonst Ordner der Seriendatei), `output.format`:
+  `pytlock`, `html` oder `both`.
+- Ausgabenamen: `<name als slug>-<Nr.>-<JJJJMMTT>.pytlock` (bzw. `.tlock.html`);
+  die Nummer hat so viele Stellen, wie die Serie braucht.
+- `results`: nach jedem fertigen Eintrag geschrieben. Damit lässt sich jede
+  Ausgabedatei ihrer Quelle zuordnen (auch per `payload_sha256` gegen
+  `pytlock.json`), und ein abgebrochener Lauf setzt beim nächsten Eintrag fort.
 
 ## Versionierung
 

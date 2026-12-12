@@ -66,6 +66,13 @@ Command line:
 pytlock encrypt letter.txt --at 2027-01-01T12:00
 pytlock encrypt solutions/ --at 7d --html     # whole folder, self-decrypting
 pytlock encrypt letter.txt --at 30d --format both   # .pytlock and .tlock.html
+pytlock encrypt solution3.pdf --at 7d --label "Exercise 3"   # public label
+
+# Series: release one solution every Tuesday at 8:00
+pytlock series init "Course C.pytlock-serie" solutions/*.pdf --start 2027-01-12T08:00 \
+        --repeat weekly --label "Exercise {n}" --format both
+pytlock series show "Course C.pytlock-serie"   # plan and checks
+pytlock series run  "Course C.pytlock-serie"   # encrypt (resumes after interruption)
 pytlock info pytlock-20270101-1100Z.pytlock
 pytlock decrypt pytlock-20270101-1100Z.pytlock
 pytlock --lang en --help
@@ -74,6 +81,13 @@ pytlock --lang en --help
 The name of a `.pytlock` file can be chosen freely and changed later; the
 original name is stored encrypted inside the container. An existing output file
 is never overwritten silently (GUI: asks first, CLI: only with `--overwrite`).
+
+A series (from 0.5.0, command line) encrypts several files for regular dates
+(daily, workdays, weekly, monthly, every n-th); single dates can be pinned. The
+series file `.pytlock-serie` keeps the plan and the mapping source → output;
+output names contain number and date. The optional public label is readable
+before the release time – leave it empty if that is not wanted. Format:
+[docs/FORMAT.md](docs/FORMAT.md) (German).
 
 ## Development
 

@@ -225,7 +225,8 @@ def encrypt_file(src: Path, dst: Path, target: datetime, *,
                  allow_past: bool = False,
                  self_decrypting: bool = False,
                  overwrite: bool = False,
-                 html_copy: Path | None = None) -> EncryptResult:
+                 html_copy: Path | None = None,
+                 label: str | None = None) -> EncryptResult:
     """Verschlüsselt src (Datei oder Ordner) nach dst. Ein Ordner wird als
     ZIP-Datenstrom verschlüsselt (siehe folder.py). Mit self_decrypting=True
     wird dst eine selbstentschlüsselnde HTML-Datei, die den Container enthält.
@@ -233,7 +234,10 @@ def encrypt_file(src: Path, dst: Path, target: datetime, *,
     OutputExists, damit nie still ein früherer Container verloren geht.
     Mit html_copy entsteht aus demselben Container zusätzlich eine
     selbstentschlüsselnde Datei (gleiche Zeitstempel, gleicher Inhalt);
-    entweder entstehen beide Dateien oder keine."""
+    entweder entstehen beide Dateien oder keine.
+    label ist eine optionale öffentliche Bezeichnung (unverschlüsselt in
+    pytlock.json, vor der Freigabe sichtbar)."""
+    label = (label or "").strip() or None
     src = Path(src)
     dst = Path(dst)
     try:
@@ -253,7 +257,7 @@ def encrypt_file(src: Path, dst: Path, target: datetime, *,
         _check_sfx_size(src)
         res = encrypt_file(src, dst, target, drand=drand, tle=tle, tsas=tsas, post=post,
                            anchors=anchors, progress=progress, cancel=cancel,
-                           allow_past=allow_past, overwrite=overwrite)
+                           allow_past=allow_past, overwrite=overwrite, label=label)
         part = html_copy.with_name(html_copy.name + ".part")
         try:
             sfxmod.wrap(dst, part)
@@ -271,7 +275,7 @@ def encrypt_file(src: Path, dst: Path, target: datetime, *,
         try:
             res = encrypt_file(src, tmp_container, target, drand=drand, tle=tle, tsas=tsas,
                                post=post, anchors=anchors, progress=progress, cancel=cancel,
-                               allow_past=allow_past)
+                               allow_past=allow_past, label=label)
             part = dst.with_name(dst.name + ".part")
             try:
                 sfxmod.wrap(tmp_container, part)
@@ -383,6 +387,7 @@ def encrypt_file(src: Path, dst: Path, target: datetime, *,
                 "version": FORMAT_VERSION,
                 "created_by": f"pytlock {__version__}",
                 "tle_version": TLE_VERSION,
+                **({"label": label} if label else {}),
                 "target_time_utc": _iso(target),
                 "drand": {
                     "beacon_id": chain.beacon_id,

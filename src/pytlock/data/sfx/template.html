@@ -83,6 +83,7 @@
   This file needs JavaScript. Please open it in an up-to-date browser.</noscript>
   <main>
     <dl>
+      <dt id="f-label-dt" data-i18n="dtLabel" hidden>Bezeichnung</dt><dd id="f-label" hidden></dd>
       <dt data-i18n="dtUnlock">Freigabe ab</dt><dd id="f-unlock">…</dd>
       <dt data-i18n="dtSubmitted">Eingeliefert</dt><dd id="f-submitted">…</dd>
       <dt data-i18n="dtSize">Größe</dt><dd id="f-size">…</dd>
@@ -140,6 +141,7 @@
       docTitle: 'Zeitgesperrte Datei – pytlock',
       h1: 'Zeitgesperrte Datei',
       sub: 'Lässt sich erst ab dem unten genannten Zeitpunkt öffnen.',
+      dtLabel: 'Bezeichnung',
       dtUnlock: 'Freigabe ab', dtSubmitted: 'Eingeliefert', dtSize: 'Größe', dtContainer: 'Container',
       asking: 'Frage das drand-Netz …',
       askingText: 'Der Zeitpunkt wird beim drand-Netz geprüft, nicht an der Uhr dieses Rechners.',
@@ -174,6 +176,7 @@
       docTitle: 'Time-locked file – pytlock',
       h1: 'Time-locked file',
       sub: 'Can only be opened from the time shown below.',
+      dtLabel: 'Label',
       dtUnlock: 'Unlocks at', dtSubmitted: 'Submitted', dtSize: 'Size', dtContainer: 'Container',
       asking: 'Asking the drand network …',
       askingText: 'The time is checked against the drand network, not against this computer\'s clock.',
@@ -265,6 +268,10 @@
 
   function showMeta() {
     var m = opened.meta;
+    if (typeof m.label === 'string' && m.label) {   // öffentliche Bezeichnung, als Text
+      $('f-label').textContent = m.label;
+      $('f-label').hidden = false; $('f-label-dt').hidden = false;
+    }
     $('f-unlock').textContent = fmtDate(m.drand.round_time_utc) + ' (' + tr('round') + ' ' + m.drand.round + ')';
     var times = (m.timestamps || []).map(function (t) { return t.gen_time_utc; }).filter(Boolean).sort();
     $('f-submitted').textContent = times.length

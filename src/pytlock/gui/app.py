@@ -250,6 +250,9 @@ class EncryptTab(OpPanel):
         self.out = _path_edit(QLineEdit())
         out_btn = QPushButton(S.BTN_CHOOSE)
         out_btn.clicked.connect(self._choose_out)
+        self.label = QLineEdit()
+        self.label.setPlaceholderText(S.LBL_LABEL_HINT)
+        self.label.setMaxLength(200)
 
         # Ausgabeformat: eine oder beide Dateien aus demselben Container
         self._fmt_busy = False
@@ -291,6 +294,7 @@ class EncryptTab(OpPanel):
         r3 = QHBoxLayout(); r3.addWidget(self.out, 1); r3.addWidget(out_btn)
         form.addRow(S.LBL_OUTPUT, r3)
         form.addRow("", self.also_lbl)
+        form.addRow(S.LBL_LABEL, self.label)
 
         lay = QVBoxLayout(self)
         lay.addLayout(form)
@@ -447,13 +451,14 @@ class EncryptTab(OpPanel):
         target = self.target()
         st = self.settings
         self_decrypting = self.only_html()
+        label = self.label.text().strip() or None
 
         def job(cancel, progress):
             return core.encrypt_file(src, out, target, drand=st.drand(), tle=st.tle(),
                                      tsas=st.tsas, post=st.post, anchors=st.anchors,
                                      progress=progress, cancel=cancel,
                                      self_decrypting=self_decrypting, overwrite=overwrite,
-                                     html_copy=html_copy)
+                                     html_copy=html_copy, label=label)
 
         self.start(job, self._done, [self.go])
 
@@ -498,6 +503,7 @@ class DecryptTab(OpPanel):
         src_btn = QPushButton(S.BTN_CHOOSE)
         src_btn.clicked.connect(self._choose_src)
         self.details = QLabel()
+        self.details.setTextFormat(Qt.TextFormat.PlainText)   # Bezeichnung ist fremder Text
         self.details.setWordWrap(True)
         self.details.setTextInteractionFlags(Qt.TextSelectableByMouse)
         self.outdir = _path_edit(QLineEdit())
@@ -702,6 +708,7 @@ class MainWindow(QMainWindow):
             "tab": self.tabs.currentIndex(),
             "enc_src": e.src.text(), "enc_when": e.when.dateTime(), "enc_out": e.out.text(),
             "enc_sfx": e.sfx.isChecked(), "enc_pytlock": e.fmt_pytlock.isChecked(),
+            "enc_label": e.label.text(),
             "dec_src": d.src.text(), "dec_outdir": d.outdir.text(),
             "dec_info": d.info, "dec_inspected": d._inspected,
         }
@@ -725,6 +732,7 @@ class MainWindow(QMainWindow):
         if not st["enc_pytlock"] and e.sfx.isChecked():
             e.fmt_pytlock.setChecked(False)
         e.out.setText(st["enc_out"])          # Formatwechsel kann die Endung ändern
+        e.label.setText(st["enc_label"])
         if st["dec_info"] is not None:
             d.info = st["dec_info"]
             d._inspected = st["dec_inspected"]

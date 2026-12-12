@@ -6,7 +6,7 @@ import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from . import __version__, core, strings as S
+from . import __version__, core, series as seriesmod, strings as S
 from .config import Settings
 from .drand import DrandError
 from .tle import TleError, TleNotFound
@@ -77,7 +77,8 @@ def cmd_encrypt(a, st: Settings) -> int:
     res = core.encrypt_file(src, out, target, drand=st.drand(), tle=st.tle(), tsas=st.tsas,
                             post=st.post, anchors=st.anchors, progress=_progress,
                             self_decrypting=only_html, overwrite=a.overwrite,
-                            html_copy=core.html_sibling(out) if fmt == "both" else None)
+                            html_copy=core.html_sibling(out) if fmt == "both" else None,
+                            label=a.label)
     print(file=sys.stderr)
     first = min(res.stamps, key=lambda s: s.info.gen_time)
     print(S.MSG_DONE_ENCRYPT.format(output=res.output, unlock=_local(res.unlock_time),
@@ -89,6 +90,84 @@ def cmd_encrypt(a, st: Settings) -> int:
         print(S.MSG_DONE_SFX.strip())
     print("\n" + S.MSG_SOURCE_WARNING)
     return 0
+
+
+def _series_table(ser: seriesmod.Series) -> str:
+    plan = ser.plan()
+    if not plan:
+        return S.SER_EMPTY
+    marks = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+    rows = [S.SER_HEADER.format(name=ser.name, count=len(plan),
+                                first=seriesmod.fmt_time(plan[0].time),
+                                last=seriesmod.fmt_time(max(e.time for e in plan)))]
+    for e in plan:
+        # gleiche Termine: gleicher Buchstabe; festgeheftete mit *
+        mark = (f"[{marks[e.group % 26]}] " if e.group is not None else "    ")
+        status = (S.SER_STATUS_DONE if e.done else S.SER_STATUS_OPEN)
+        if e.pinned:
+            status += f" ({S.SER_PINNED})"
+        rows.append(S.SER_ROW.format(n=e.index, time=seriesmod.fmt_time(e.time), mark=mark,
+                                     status=status, output=" + ".join(o.name for o in e.outputs),
+                                     source=e.item.source.name
+                                     + (f"  „{e.item.label}“" if e.item.label else "")))
+    return "\n".join(rows)
+
+
+def cmd_series(a, st: Settings) -> int:
+    if a.series_cmd == "init":
+        start = datetime.fromisoformat(a.start)
+        if start.tzinfo is not None:
+            start = start.astimezone().replace(tzinfo=None)
+        ser = seriesmod.new(Path(a.file), start=start, sources=[Path(s) for s in a.sources],
+                            repeat=a.repeat, every=a.every, name=a.name,
+                            out_dir=Path(a.out) if a.out else None, fmt=a.format,
+                            label=a.label)
+        if ser.path.exists():
+            raise core.OutputExists(S.E_OUTPUT_EXISTS.format(path=ser.path))
+        ser.save()
+        print(S.SER_SAVED.format(path=ser.path))
+        print(_series_table(ser))
+        return 0
+    ser = seriesmod.Series.load(Path(a.file))
+    plan = ser.plan()
+    if a.series_cmd == "show":
+        print(_series_table(ser))
+        c = seriesmod.check(ser, plan, include_done=False)
+        for n in c.notes:
+            print(n)
+        for e in c.errors:
+            print(S.CLI_WARNING, e)
+        return 0
+    c = seriesmod.check(ser, plan, overwrite=a.overwrite, include_done=a.all)
+    print(_series_table(ser))
+    for n in c.notes:
+        print(n)
+    if c.errors:
+        print(S.SER_NOT_STARTED, file=sys.stderr)
+        for e in c.errors:
+            print("  " + e, file=sys.stderr)
+        return 1
+
+    def on_item(o: seriesmod.Outcome) -> None:
+        if o.skipped:
+            return
+        print(file=sys.stderr)
+        if o.ok:
+            print(S.SER_ITEM_OK.format(n=o.index, output=" + ".join(str(x) for x in o.outputs)))
+        else:
+            print(S.SER_ITEM_FAIL.format(n=o.index, error=o.error))
+
+    outcomes = seriesmod.run(
+        ser, drand=st.drand(), tle=st.tle(), tsas=st.tsas, post=st.post, anchors=st.anchors,
+        progress=lambda n, ph, d, t: _progress(f"{n}: {ph}", d, t),
+        overwrite=a.overwrite, include_done=a.all, on_item=on_item)
+    ok = sum(1 for o in outcomes if o.ok and not o.skipped)
+    failed = sum(1 for o in outcomes if not o.ok)
+    skipped = sum(1 for o in outcomes if o.skipped)
+    print(S.SER_SUMMARY.format(ok=ok, total=len(outcomes), failed=failed, skipped=skipped))
+    print(S.SER_SAVED.format(path=ser.path))
+    print("\n" + S.MSG_SOURCE_WARNING)
+    return 1 if failed else 0
 
 
 def cmd_info(a, st: Settings) -> int:
@@ -106,7 +185,9 @@ def format_info(info: core.ContainerInfo) -> str:
         for s in info.stamps) or S.UNKNOWN
     ok = {True: S.YES, False: S.NO, None: S.UNKNOWN}[info.payload_hash_ok]
     sub = _local(info.submission_time) if info.submission_time else S.UNKNOWN
-    return S.INFO_TEMPLATE.format(unlock=_local(info.unlock_time), round=info.round,
+    label = info.meta.get("label")
+    prefix = S.INFO_LABEL.format(label=label) if isinstance(label, str) and label else ""
+    return prefix + S.INFO_TEMPLATE.format(unlock=_local(info.unlock_time), round=info.round,
                                   submitted=sub, stamps=stamps, payload_ok=ok)
 
 
@@ -153,15 +234,37 @@ def main(argv: list[str] | None = None) -> int:
     e.add_argument("--overwrite", action="store_true", help=S.CLI_OVERWRITE)
     e.add_argument("--format", choices=["pytlock", "html", "both"], help=S.CLI_FORMAT)
     e.add_argument("--html", action="store_true", help=S.CLI_HTML)
+    e.add_argument("--label", help=S.CLI_LABEL)
     d = sub.add_parser("decrypt", help=S.CLI_DECRYPT, parents=[common])
     d.add_argument("file")
     d.add_argument("-d", "--dir", help=S.CLI_DIR)
     i = sub.add_parser("info", help=S.CLI_INFO, parents=[common])
+    s = sub.add_parser("series", help=S.CLI_SERIES, parents=[common])
+    ssub = s.add_subparsers(dest="series_cmd", required=True)
+    si = ssub.add_parser("init", help=S.CLI_SERIES_INIT, parents=[common])
+    si.add_argument("file", help=S.CLI_SERIES_FILE)
+    si.add_argument("sources", nargs="+", help=S.CLI_SERIES_SOURCES)
+    si.add_argument("--start", required=True, help=S.CLI_SERIES_START)
+    si.add_argument("--repeat", choices=list(seriesmod.REPEATS), default="weekly",
+                    help=S.CLI_SERIES_REPEAT)
+    si.add_argument("--every", type=int, default=1, help=S.CLI_SERIES_EVERY)
+    si.add_argument("--name", help=S.CLI_SERIES_NAME)
+    si.add_argument("--out", help=S.CLI_SERIES_OUT)
+    si.add_argument("--format", choices=list(seriesmod.FORMATS), default="pytlock",
+                    help=S.CLI_FORMAT)
+    si.add_argument("--label", help=S.CLI_SERIES_LABEL)
+    sv = ssub.add_parser("show", help=S.CLI_SERIES_SHOW, parents=[common])
+    sv.add_argument("file", help=S.CLI_SERIES_FILE)
+    sr = ssub.add_parser("run", help=S.CLI_SERIES_RUN, parents=[common])
+    sr.add_argument("file", help=S.CLI_SERIES_FILE)
+    sr.add_argument("--overwrite", action="store_true", help=S.CLI_OVERWRITE)
+    sr.add_argument("--all", action="store_true", help=S.CLI_SERIES_ALL)
     i.add_argument("file")
     a = p.parse_args(argv)
     st = Settings.load()
     try:
-        return {"encrypt": cmd_encrypt, "decrypt": cmd_decrypt, "info": cmd_info}[a.cmd](a, st)
+        return {"encrypt": cmd_encrypt, "decrypt": cmd_decrypt, "info": cmd_info,
+                "series": cmd_series}[a.cmd](a, st)
     except TleNotFound as exc:
         print(S.MSG_NO_TLE.format(detail=exc), file=sys.stderr)
     except DrandError as exc:
