@@ -46,6 +46,33 @@ def describe_error(exc: BaseException) -> str:
     return S.MSG_ERROR.format(detail=f"{type(exc).__name__}: {exc}") + "\n\n" + tb
 
 
+# Laufende Worker gehören keinem Fenster, sondern dieser Menge. So kann das
+# Zerstören eines Fensters nie einen noch laufenden QThread mitreißen (Qt bricht
+# sonst mit abort() ab). Entfernt wird ein Worker erst, wenn er beendet ist.
+_RUNNING: set["Worker"] = set()
+
+
+class _Reaper(QObject):
+    """Räumt beendete Worker im Hauptthread ab (nie im Worker-Thread selbst,
+    sonst würde das QThread-Objekt in seinem eigenen, noch endenden Thread
+    freigegeben)."""
+
+    def reap(self) -> None:
+        for w in [w for w in _RUNNING if w.isFinished()]:
+            w.wait()
+            _RUNNING.discard(w)
+
+
+_reaper: _Reaper | None = None
+
+
+def _get_reaper() -> _Reaper:
+    global _reaper
+    if _reaper is None:
+        _reaper = _Reaper()
+    return _reaper
+
+
 class Worker(QThread):
     progress = Signal(str, int, int)
     done = Signal(object)
@@ -130,22 +157,34 @@ class OpPanel(QWidget):
         self.cancel_btn.setVisible(True)
         for b in buttons:
             b.setEnabled(False)
-        w = Worker(fn, self)
+        w = Worker(fn)   # bewusst ohne Eltern-Widget, siehe _RUNNING
+        _RUNNING.add(w)
+        w.finished.connect(_get_reaper().reap)
+        self._buttons = buttons
+        self._on_done = on_done
+        # Ziel sind Methoden dieses Widgets: Wird es zerstört, trennt Qt die
+        # Verbindungen selbst, ein später fertiger Worker greift ins Leere.
         w.progress.connect(self._on_progress)
-        w.finished.connect(w.deleteLater)
-
-        def finish():
-            self.bar.setVisible(False)
-            self.cancel_btn.setVisible(False)
-            self.phase.clear()
-            for b in buttons:
-                b.setEnabled(True)
-            self.worker = None
-
-        w.done.connect(lambda r: (finish(), on_done(r)))
-        w.failed.connect(lambda e: (finish(), self.on_failed(e)))
+        w.done.connect(self._worker_done)
+        w.failed.connect(self._worker_failed)
         self.worker = w
         w.start()
+
+    def _finish(self) -> None:
+        self.bar.setVisible(False)
+        self.cancel_btn.setVisible(False)
+        self.phase.clear()
+        for b in self._buttons:
+            b.setEnabled(True)
+        self.worker = None
+
+    def _worker_done(self, r) -> None:
+        self._finish()
+        self._on_done(r)
+
+    def _worker_failed(self, e) -> None:
+        self._finish()
+        self.on_failed(e)
 
     def on_failed(self, exc: BaseException) -> None:
         self.result.setPlainText(describe_error(exc))

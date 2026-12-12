@@ -257,4 +257,22 @@ def test_focus_loss_does_not_reinspect(qtbot, tmp_path, fake_tle, tsa, monkeypat
     w.dec.src.editingFinished.emit()          # nur Fokuswechsel, gleiche Datei
     assert len(calls) == 1 and not w.dec.busy()
     w.dec._inspect()                          # ausdrücklich (Auswählen …)
-    qtbot.waitUntil(lambda: len(calls) == 2, timeout=10000)
+    qtbot.waitUntil(lambda: len(calls) == 2 and w.dec.worker is None, timeout=10000)
+
+
+def test_destroying_window_with_running_worker_does_not_abort(qtbot, fake_tle, tsa):
+    """Auch ohne closeEvent (Fenster wird direkt zerstört) darf ein laufender
+    Worker das Programm nicht abbrechen."""
+    import threading
+    from pytlock.gui import app as guiapp
+    w = MainWindow(TestSettings(fake_tle, tsa, LATEST))
+    release = threading.Event()
+    w.enc.start(_hanging_job(release), lambda r: None, [w.enc.go])
+    worker = w.enc.worker
+    qtbot.waitUntil(lambda: worker.isRunning(), timeout=3000)
+    w.deleteLater()
+    qtbot.wait(100)                      # Fenster ist weg, Worker läuft weiter
+    assert worker in guiapp._RUNNING and worker.isRunning()
+    release.set()
+    assert worker.wait(5000)
+    qtbot.waitUntil(lambda: worker not in guiapp._RUNNING, timeout=3000)
