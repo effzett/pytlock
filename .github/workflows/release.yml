@@ -148,7 +148,21 @@ jobs:
           merge-multiple: true
       - name: Prüfsummen
         run: cd dist && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt
+      # Installationsanleitung mit der Version dieses Tags; GitHub hängt die
+      # automatisch erzeugte Änderungsliste darunter.
+      - uses: actions/checkout@v7
+        with:
+          path: src
+          sparse-checkout: packaging/RELEASE-NOTES.md
+          sparse-checkout-cone-mode: false
+      - name: Release-Text
+        run: |
+          V="${GITHUB_REF_NAME#v}"
+          sed "s/@@VERSION@@/$V/g" src/packaging/RELEASE-NOTES.md > notes.md
+          grep -q "@@VERSION@@" notes.md && { echo "::error::Platzhalter übrig"; exit 1; }
+          cat notes.md
       - uses: softprops/action-gh-release@v3
         with:
           files: dist/*
+          body_path: notes.md
           generate_release_notes: true
