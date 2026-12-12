@@ -1,8 +1,4 @@
-import sys
-
-if len(sys.argv) > 1:
-    from pytlock.cli import main
-else:
-    from pytlock.gui.app import main
+# python -m pytlock: ohne Argumente GUI, mit Argumenten Kommandozeile.
+from pytlock.launch import main
 
 raise SystemExit(main())

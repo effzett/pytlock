@@ -32,7 +32,14 @@ pyz = PYZ(a.pure)
 exe = EXE(pyz, a.scripts, [], exclude_binaries=True, name="pytlock", console=False,
           target_arch="arm64" if sys.platform == "darwin" else None, upx=False,
           icon=str(ICONS / "pytlock.ico") if sys.platform == "win32" else None)
-coll = COLLECT(exe, a.binaries, a.datas, name="pytlock", upx=False)
+# Windows: Fensterprogramme haben keine Konsole. Für die Kommandozeile gibt es
+# deshalb zusätzlich pytlock-cli.exe (Konsolenprogramm, dieselben Dateien).
+# macOS/Linux: pytlock selbst startet mit Argumenten die Kommandozeile.
+extra = []
+if sys.platform == "win32":
+    extra.append(EXE(pyz, a.scripts, [], exclude_binaries=True, name="pytlock-cli",
+                     console=True, upx=False, icon=str(ICONS / "pytlock.ico")))
+coll = COLLECT(exe, *extra, a.binaries, a.datas, name="pytlock", upx=False)
 
 if sys.platform == "darwin":
     app = BUNDLE(coll, name="pytlock.app", bundle_identifier="de.zenmeister.pytlock",

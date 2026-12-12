@@ -458,7 +458,8 @@ class EncryptTab(OpPanel):
                                      tsas=st.tsas, post=st.post, anchors=st.anchors,
                                      progress=progress, cancel=cancel,
                                      self_decrypting=self_decrypting, overwrite=overwrite,
-                                     html_copy=html_copy, label=label)
+                                     html_copy=html_copy, label=label,
+                                     notify=lambda msg: progress(msg, 0, 0))
 
         self.start(job, self._done, [self.go])
 

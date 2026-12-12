@@ -120,6 +120,20 @@ PyInstaller, onedir, mit `tle` unter `bin/`. Daraus entstehen:
   Qt-Plattformbibliotheken (xcb, wayland) stehen in `Depends` und werden von
   apt nachinstalliert.
 
+**Kommandozeile im Paket (ab 0.5.1):** Ein Programm für beides. Der Einstieg
+`pytlock/launch.py` startet ohne Argumente die GUI, mit Argumenten die
+Kommandozeile; das `-psn_…`-Argument älterer macOS-Finder wird ignoriert.
+Unter Windows hat ein Fensterprogramm keine Konsole, deshalb baut die Spec
+zusätzlich `pytlock-cli.exe` (Konsolenprogramm aus derselben Analyse, teilt
+`_internal`, kostet nur die kleine Exe). Wird `pytlock.exe` trotzdem mit
+Argumenten im Terminal aufgerufen, hängt es sich an dessen Konsole
+(`AttachConsole`). Ausgabe unter Windows in UTF-8. Unter macOS legt pytlock
+keinen Befehl im PATH an – das bräuchte Adminrechte oder ein Installationsskript;
+die LIESMICH beschreibt ein Wrapper-Skript in `~/bin` (kein Symlink, damit der
+PyInstaller-Bootloader seine Dateien sicher relativ zur App findet). Der
+Release-Lauf prüft `--version`, `series --help` und eine Fehlermeldung aus
+dem fertigen Paket.
+
 Vorerst ohne Signatur. Signierung und Notarisierung lassen sich später über
 GitHub Secrets nachrüsten. Ein DMG ändert nichts am Startproblem nicht
 notarisierter Apps nach Browser-Download unter macOS 27.

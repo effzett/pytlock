@@ -58,9 +58,44 @@ def decrypt_text(r: core.DecryptResult) -> str:
     return text
 
 
-def _progress(phase: str, done: int, total: int) -> None:
+PHASES = {"encrypt": "PH_ENCRYPT", "decrypt": "PH_DECRYPT", "timestamp": "PH_TIMESTAMP",
+          "hash": "PH_HASH", "extract": "PH_EXTRACT"}
+_last_len = 0
+
+
+def _phase_text(phase: str) -> str:
+    """Interner Phasenname -> Anzeige in der aktuellen Sprache (ohne „…“)."""
+    key = PHASES.get(phase)
+    return getattr(S, key).rstrip(" …") if key else phase
+
+
+def _progress(phase: str, done: int, total: int, prefix: str = "") -> None:
+    global _last_len
     if total:
-        print(f"\r{phase}: {100 * done // max(total, 1):3d} %", end="", file=sys.stderr)
+        line = f"{prefix}{_phase_text(phase)}: {100 * done // max(total, 1):3d} %"
+        # Rest einer längeren Vorgängerzeile überschreiben
+        print("\r" + line.ljust(_last_len), end="", file=sys.stderr, flush=True)
+        _last_len = len(line)
+
+
+def _end_progress() -> None:
+    """Fortschrittszeile abschließen (falls eine angefangen ist)."""
+    global _last_len
+    if _last_len:
+        print(file=sys.stderr)
+    _last_len = 0
+
+
+def _notify(msg: str) -> None:
+    """Hinweis während eines Vorgangs (z. B. TSA-Wechsel) auf eigener Zeile."""
+    global _last_len
+    print(("\n" if _last_len else "") + msg, file=sys.stderr, flush=True)
+    _last_len = 0
+
+
+def _oneline(msg: str) -> str:
+    """Meldungen für Dialoge haben Leerzeilen; im Terminal stört das."""
+    return " ".join(p.strip() for p in msg.split("\n\n") if p.strip())
 
 
 def cmd_encrypt(a, st: Settings) -> int:
@@ -75,11 +110,11 @@ def cmd_encrypt(a, st: Settings) -> int:
         out = core.unique_outputs(src.with_name(core.default_output_name(target, only_html)),
                                   with_html=fmt == "both")
     res = core.encrypt_file(src, out, target, drand=st.drand(), tle=st.tle(), tsas=st.tsas,
-                            post=st.post, anchors=st.anchors, progress=_progress,
+                            post=st.post, anchors=st.anchors, progress=_progress, notify=_notify,
                             self_decrypting=only_html, overwrite=a.overwrite,
                             html_copy=core.html_sibling(out) if fmt == "both" else None,
                             label=a.label)
-    print(file=sys.stderr)
+    _end_progress()
     first = min(res.stamps, key=lambda s: s.info.gen_time)
     print(S.MSG_DONE_ENCRYPT.format(output=res.output, unlock=_local(res.unlock_time),
                                     round=res.round, submitted=_local(first.info.gen_time),
@@ -123,7 +158,14 @@ def cmd_series(a, st: Settings) -> int:
                             out_dir=Path(a.out) if a.out else None, fmt=a.format,
                             label=a.label)
         if ser.path.exists():
-            raise core.OutputExists(S.E_OUTPUT_EXISTS.format(path=ser.path))
+            print(S.SER_EXISTS.format(path=ser.path), file=sys.stderr)
+            return 1
+        missing = [i.source for i in ser.items if not i.source.exists()]
+        if missing:
+            print(S.SER_INIT_MISSING, file=sys.stderr)
+            for m in missing:
+                print("  " + str(m), file=sys.stderr)
+            return 1
         ser.save()
         print(S.SER_SAVED.format(path=ser.path))
         print(_series_table(ser))
@@ -151,7 +193,7 @@ def cmd_series(a, st: Settings) -> int:
     def on_item(o: seriesmod.Outcome) -> None:
         if o.skipped:
             return
-        print(file=sys.stderr)
+        _end_progress()
         if o.ok:
             print(S.SER_ITEM_OK.format(n=o.index, output=" + ".join(str(x) for x in o.outputs)))
         else:
@@ -159,8 +201,8 @@ def cmd_series(a, st: Settings) -> int:
 
     outcomes = seriesmod.run(
         ser, drand=st.drand(), tle=st.tle(), tsas=st.tsas, post=st.post, anchors=st.anchors,
-        progress=lambda n, ph, d, t: _progress(f"{n}: {ph}", d, t),
-        overwrite=a.overwrite, include_done=a.all, on_item=on_item)
+        progress=lambda n, ph, d, t: _progress(ph, d, t, prefix=S.SER_PROGRESS.format(n=n)),
+        overwrite=a.overwrite, include_done=a.all, on_item=on_item, notify=_notify)
     ok = sum(1 for o in outcomes if o.ok and not o.skipped)
     failed = sum(1 for o in outcomes if not o.ok)
     skipped = sum(1 for o in outcomes if o.skipped)
@@ -200,7 +242,7 @@ def cmd_decrypt(a, st: Settings) -> int:
         print(S.MSG_NOT_YET.format(unlock=_local(e.unlock_time),
                                    remaining=S.fmt_duration(e.remaining_seconds)))
         return 2
-    print(file=sys.stderr)
+    _end_progress()
     print(decrypt_text(r))
     return 0
 
@@ -266,13 +308,15 @@ def main(argv: list[str] | None = None) -> int:
         return {"encrypt": cmd_encrypt, "decrypt": cmd_decrypt, "info": cmd_info,
                 "series": cmd_series}[a.cmd](a, st)
     except TleNotFound as exc:
-        print(S.MSG_NO_TLE.format(detail=exc), file=sys.stderr)
+        msg = S.MSG_NO_TLE.format(detail=exc)
     except DrandError as exc:
-        print(S.MSG_NO_NETWORK.format(detail=exc), file=sys.stderr)
+        msg = S.MSG_NO_NETWORK.format(detail=exc)
     except TsaError as exc:
-        print(S.MSG_TSA.format(detail=exc), file=sys.stderr)
+        msg = S.MSG_TSA.format(detail=exc)
     except (core.PytlockError, TleError, OSError, ValueError) as exc:
-        print(S.MSG_ERROR.format(detail=exc), file=sys.stderr)
+        msg = S.MSG_ERROR.format(detail=exc)
+    _end_progress()
+    print(_oneline(msg), file=sys.stderr)
     return 1
 
 

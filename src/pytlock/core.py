@@ -226,7 +226,8 @@ def encrypt_file(src: Path, dst: Path, target: datetime, *,
                  self_decrypting: bool = False,
                  overwrite: bool = False,
                  html_copy: Path | None = None,
-                 label: str | None = None) -> EncryptResult:
+                 label: str | None = None,
+                 notify: Callable[[str], None] | None = None) -> EncryptResult:
     """Verschlüsselt src (Datei oder Ordner) nach dst. Ein Ordner wird als
     ZIP-Datenstrom verschlüsselt (siehe folder.py). Mit self_decrypting=True
     wird dst eine selbstentschlüsselnde HTML-Datei, die den Container enthält.
@@ -257,7 +258,8 @@ def encrypt_file(src: Path, dst: Path, target: datetime, *,
         _check_sfx_size(src)
         res = encrypt_file(src, dst, target, drand=drand, tle=tle, tsas=tsas, post=post,
                            anchors=anchors, progress=progress, cancel=cancel,
-                           allow_past=allow_past, overwrite=overwrite, label=label)
+                           allow_past=allow_past, overwrite=overwrite, label=label,
+                           notify=notify)
         part = html_copy.with_name(html_copy.name + ".part")
         try:
             sfxmod.wrap(dst, part)
@@ -275,7 +277,7 @@ def encrypt_file(src: Path, dst: Path, target: datetime, *,
         try:
             res = encrypt_file(src, tmp_container, target, drand=drand, tle=tle, tsas=tsas,
                                post=post, anchors=anchors, progress=progress, cancel=cancel,
-                               allow_past=allow_past, label=label)
+                               allow_past=allow_past, label=label, notify=notify)
             part = dst.with_name(dst.name + ".part")
             try:
                 sfxmod.wrap(tmp_container, part)
@@ -376,7 +378,7 @@ def encrypt_file(src: Path, dst: Path, target: datetime, *,
                     ("payload", PAYLOAD_TSR, h_payload.digest()),
                     ("commitment", COMMIT_TSR, h_commit.digest()))):
                 der, entry, info = tsamod.request_timestamp(digest, tsas, post=post,
-                                                            anchors=anchors)
+                                                            anchors=anchors, notify=notify)
                 zf.writestr(fname, der)
                 stamps.append(StampResult(covers, fname, entry["name"], entry["url"], info))
                 if progress:

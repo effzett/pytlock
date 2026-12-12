@@ -480,6 +480,20 @@ Alle Pakete stehen unter \emph{Releases} im GitHub-Repository
 \end{tabularx}
 \end{center}
 
+\subsection*{Kommandozeile}
+Alle Pakete enthalten auch die Kommandozeile (\texttt{encrypt}, \texttt{decrypt},
+\texttt{info}, \texttt{series}). Ohne Argumente startet pytlock die Oberfläche,
+mit Argumenten die Kommandozeile.
+\begin{itemize}[topsep=2pt,itemsep=1pt]
+  \item \textbf{Linux:} \texttt{pytlock --version}
+  \item \textbf{Windows:} \texttt{pytlock-cli.exe} im Programmordner, nach der
+        Installation \enquote{nur für mich} unter\newline
+        \texttt{\%LOCALAPPDATA\%\textbackslash Programs\textbackslash pytlock}.
+  \item \textbf{macOS:} \texttt{/Applications/pytlock.app/Contents/MacOS/pytlock}
+        mit Argumenten. Wie man daraus einen kurzen Befehl \texttt{pytlock}
+        macht, steht in \texttt{LIESMICH-macOS.txt}.
+\end{itemize}
+
 \begin{achtung}[title=Nicht signierte Programme]
 Unter Windows warnt SmartScreen beim ersten Start (\enquote{Weitere
 Informationen} $\rightarrow$ \enquote{Trotzdem ausführen}). Unter macOS startet
@@ -492,6 +506,22 @@ schafft der Download im Terminal per \texttt{curl}, wie in
 \Needspace{12\baselineskip}
 \section{Versionsgeschichte}
 \newcommand{\version}[2]{\par\Needspace{6\baselineskip}\medskip\noindent{\sffamily\bfseries\color{akzent}Version #1}\hfill{\sffamily\small\color{gray}#2}\par\nobreak}
+
+\version{0.5.1}{12.\,12.\,2026}
+  \begin{itemize}[topsep=1pt,itemsep=1pt]
+    \item Behoben: Die Release-Pakete enthielten die Kommandozeile nicht; der
+          Befehl \texttt{pytlock} fehlte. Jetzt startet pytlock mit Argumenten die
+          Kommandozeile, unter Windows gibt es zusätzlich \texttt{pytlock-cli.exe}.
+          Der Release-Lauf prüft das auf allen drei Plattformen.
+    \item \texttt{series init} legt keine Serie an, wenn eine Quelle fehlt, und
+          nennt die fehlenden Dateien. Eine vorhandene Seriendatei wird mit
+          verständlicher Meldung abgelehnt.
+    \item Kommandozeile: Fortschritt mit übersetzten Phasen (\enquote{Hole
+          Zeitstempel: 50\,\%} statt \enquote{timestamp}), Fehlermeldungen
+          einzeilig, Hinweis bei langsamer oder nicht erreichbarer TSA
+          (\enquote{FreeTSA antwortet nicht -- neuer Versuch …}); die Oberfläche
+          zeigt diesen Hinweis ebenfalls.
+  \end{itemize}
 
 \version{0.5.0}{12.\,12.\,2026}
   \begin{itemize}[topsep=1pt,itemsep=1pt]

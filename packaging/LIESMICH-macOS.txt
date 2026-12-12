@@ -32,5 +32,19 @@ Empfohlen: Download im Terminal per curl (ohne Browser-Markierung).
    Systemeinstellungen → Datenschutz & Sicherheit → App-Verwaltung nicht
    freigegeben ist. Der Finder darf das immer.
 
+Kommandozeile (optional)
+
+  Die App enthält auch die Kommandozeile (pytlock encrypt/decrypt/info/series).
+  Damit der Befehl „pytlock“ im Terminal gefunden wird, einmalig (ohne sudo):
+
+     mkdir -p ~/bin
+     printf '#!/bin/sh\nexec /Applications/pytlock.app/Contents/MacOS/pytlock "$@"\n' > ~/bin/pytlock
+     chmod +x ~/bin/pytlock
+     grep -q 'HOME/bin' ~/.zshrc 2>/dev/null || echo 'export PATH="$HOME/bin:$PATH"' >> ~/.zshrc
+
+  Neues Terminalfenster öffnen, dann: pytlock --version
+  (Liegt die App in ~/Applications, den Pfad in der zweiten Zeile anpassen.)
+  Ohne Argumente startet „pytlock“ die Oberfläche.
+
 Prüfsummen stehen in SHA256SUMS.txt im Release:
   shasum -a 256 pytlock-macos-arm64.dmg

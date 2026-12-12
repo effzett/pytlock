@@ -45,6 +45,15 @@ From [Releases](../../releases):
 - `pytlock_<version>_amd64.deb` – Debian 12/13, Ubuntu 22.04/24.04 (x86_64):
   `sudo apt install ./pytlock_<version>_amd64.deb`
 
+All packages include the command line (from 0.5.1):
+- **Linux:** `pytlock` without arguments starts the GUI, with arguments the
+  command line.
+- **Windows:** `pytlock-cli.exe` in the program folder
+  (`%LOCALAPPDATA%\Programs\pytlock\`).
+- **macOS:** `/Applications/pytlock.app/Contents/MacOS/pytlock` with arguments.
+  For a short `pytlock` command see
+  [packaging/LIESMICH-macOS.txt](packaging/LIESMICH-macOS.txt) (four lines, no sudo).
+
 The programs are **not signed**.
 - macOS: macOS 27 does not start non-notarized apps downloaded with a browser
   (provenance attribute `com.apple.provenance`). Download with curl instead, see

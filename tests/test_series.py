@@ -360,3 +360,49 @@ def test_cli_label_for_single_file(tmp_path, fake_tle, tsa, monkeypatch, capsys)
     capsys.readouterr()
     assert cli.main(["--lang", "de", "info", str(out)]) == 0
     assert "Bezeichnung: Aufgabe 7" in capsys.readouterr().out
+
+
+def test_cli_init_refuses_missing_sources(tmp_path, fake_tle, tsa, monkeypatch, capsys):
+    cli = _cli_settings(monkeypatch, tmp_path, fake_tle, tsa)
+    ok = _sources(tmp_path, 1)[0]
+    f = tmp_path / "k.pytlock-serie"
+    assert cli.main(["--lang", "de", "series", "init", str(f), str(ok), str(tmp_path / "tippfehler.txt"),
+                     "--start", "2027-01-12T08:00"]) == 1
+    err = capsys.readouterr().err
+    assert "Serie nicht angelegt" in err and "tippfehler.txt" in err and "Lösung 01" not in err
+    assert not f.exists()
+
+
+def test_cli_init_existing_series_file_message(tmp_path, fake_tle, tsa, monkeypatch, capsys):
+    cli = _cli_settings(monkeypatch, tmp_path, fake_tle, tsa)
+    src = _sources(tmp_path, 1)[0]
+    f = tmp_path / "k.pytlock-serie"
+    args = ["--lang", "de", "series", "init", str(f), str(src), "--start", "2027-01-12T08:00"]
+    assert cli.main(args) == 0
+    before = f.read_bytes()
+    capsys.readouterr()
+    assert cli.main(args) == 1
+    err = capsys.readouterr().err
+    assert err.startswith("Die Seriendatei gibt es schon:") and "series show" in err
+    assert "Ausgabedatei" not in err and "\n\n" not in err
+    assert f.read_bytes() == before
+
+
+def test_cli_progress_shows_translated_phases(tmp_path, fake_tle, tsa, monkeypatch, capsys):
+    cli = _cli_settings(monkeypatch, tmp_path, fake_tle, tsa)
+    srcs = _sources(tmp_path, 1)
+    f = tmp_path / "k.pytlock-serie"
+    start = _future_start().strftime("%Y-%m-%dT%H:%M")
+    cli.main(["--lang", "de", "series", "init", str(f), str(srcs[0]), "--start", start])
+    capsys.readouterr()
+    assert cli.main(["--lang", "de", "series", "run", str(f)]) == 0
+    err = capsys.readouterr().err
+    assert "Nr. 1: Hole Zeitstempel: 100 %" in err
+    assert "timestamp" not in err and "encrypt:" not in err
+
+
+def test_cli_errors_are_single_line(tmp_path, fake_tle, tsa, monkeypatch, capsys):
+    cli = _cli_settings(monkeypatch, tmp_path, fake_tle, tsa)
+    assert cli.main(["--lang", "de", "info", str(tmp_path / "gibtsnicht.pytlock")]) == 1
+    err = capsys.readouterr().err
+    assert err.startswith("Fehler: ") and "\n\n" not in err

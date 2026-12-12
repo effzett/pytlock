@@ -81,6 +81,26 @@ jobs:
       - name: PyInstaller
         run: pyinstaller packaging/pytlock.spec --noconfirm
 
+      - name: Smoke-Test Kommandozeile im Paket
+        shell: bash
+        run: |
+          case "$RUNNER_OS" in
+            macOS)   CLI=dist/pytlock.app/Contents/MacOS/pytlock ;;
+            Windows) CLI=dist/pytlock/pytlock-cli.exe ;;
+            Linux)   CLI=dist/pytlock/pytlock ;;
+          esac
+          out=$("$CLI" --version | tr -d "\r")
+          echo "$out"
+          [ "$out" = "pytlock $VERSION" ] || { echo "::error::--version: $out"; exit 1; }
+          help=$("$CLI" --lang de series --help)
+          case "$help" in *init*) ;; *) echo "::error::series fehlt"; exit 1 ;; esac
+          set +e
+          raw=$("$CLI" --lang de info gibtsnicht.pytlock 2>&1); rc=$?
+          set -e
+          err=$(printf '%s' "$raw" | tr -d "\r")
+          echo "$err"
+          case "$rc:$err" in "1:Fehler: "*) ;; *) echo "::error::Fehlerausgabe ($rc)"; exit 1 ;; esac
+
       - name: Paketieren (macOS, DMG)
         if: runner.os == 'macOS'
         run: |
@@ -132,6 +152,8 @@ jobs:
           set -e
           # 124 = von timeout beendet, d. h. die GUI lief bis dahin
           [ "$rc" = 124 ] || { echo "::error::pytlock beendete sich mit $rc"; exit 1; }
+          # mit Argumenten: Kommandozeile aus dem installierten Paket
+          [ "$(/usr/bin/pytlock --version)" = "pytlock $VERSION" ] || { echo "::error::CLI im .deb"; exit 1; }
 
       - uses: actions/upload-artifact@v7
         with:

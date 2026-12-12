@@ -321,7 +321,8 @@ ItemProgress = Callable[[int, str, int, int], None]   # (Nr., Phase, erledigt, g
 def run(series: Series, *, drand, tle, tsas=None, post=None, anchors=None,
         progress: ItemProgress | None = None, cancel: threading.Event | None = None,
         overwrite: bool = False, include_done: bool = False,
-        on_item: Callable[[Outcome], None] | None = None) -> list[Outcome]:
+        on_item: Callable[[Outcome], None] | None = None,
+        notify: Callable[[str], None] | None = None) -> list[Outcome]:
     """Verschlüsselt alle offenen Einträge der Reihe nach (Zeitstempel nicht
     parallel, um die TSA nicht zu fluten). Ein Fehler bei einer Datei hält die
     übrigen nicht auf. Nach jeder fertigen Datei wird die Seriendatei
@@ -346,7 +347,7 @@ def run(series: Series, *, drand, tle, tsas=None, post=None, anchors=None,
                 anchors=anchors, cancel=cancel,
                 progress=(lambda ph, d, t, n=e.index: progress(n, ph, d, t)) if progress else None,
                 self_decrypting=series.fmt == "html", overwrite=overwrite or e.done,
-                html_copy=html_copy, label=e.item.label, **kw)
+                html_copy=html_copy, label=e.item.label, notify=notify, **kw)
         except Cancelled:
             raise
         except Exception as exc:  # noqa: BLE001 – Fehler je Datei melden, weitermachen

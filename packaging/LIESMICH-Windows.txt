@@ -3,3 +3,12 @@ pytlock für Windows 10/11 (x64)
 Das Programm ist nicht signiert. SmartScreen zeigt beim ersten Start
 „Der Computer wurde durch Windows geschützt“ → „Weitere Informationen“ →
 „Trotzdem ausführen“. Start: pytlock\pytlock.exe
+
+Kommandozeile: pytlock-cli.exe im selben Ordner, z. B. in PowerShell
+
+  & "$env:LOCALAPPDATA\Programs\pytlock\pytlock-cli.exe" --version
+  & "$env:LOCALAPPDATA\Programs\pytlock\pytlock-cli.exe" series show kurs.pytlock-serie
+
+(Installation „für alle Benutzer“: C:\Program Files\pytlock\pytlock-cli.exe;
+portable Version: im entpackten Ordner pytlock\.) Wer den Ordner in den
+PATH aufnimmt, kann einfach „pytlock-cli“ schreiben.

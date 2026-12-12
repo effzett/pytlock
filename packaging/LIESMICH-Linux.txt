@@ -6,6 +6,8 @@ Getestet für Debian 12/13 und Ubuntu 22.04/24.04. Installation:
 
 apt löst dabei die Qt-Laufzeitbibliotheken (xcb/wayland) automatisch auf.
 Start über das Anwendungsmenü („pytlock“) oder im Terminal mit `pytlock`.
+Mit Argumenten ist `pytlock` die Kommandozeile, z. B. `pytlock --version`,
+`pytlock series show kurs.pytlock-serie`.
 Das Programm liegt unter /opt/pytlock. Entfernen:
 
   sudo apt remove pytlock

@@ -55,6 +55,15 @@ Unter [Releases](../../releases):
 - `pytlock_<version>_amd64.deb` – Debian 12/13, Ubuntu 22.04/24.04 (x86_64):
   `sudo apt install ./pytlock_<version>_amd64.deb`
 
+Die Kommandozeile steckt in allen Paketen (ab 0.5.1):
+- **Linux:** `pytlock` ohne Argumente startet die Oberfläche, mit Argumenten die
+  Kommandozeile.
+- **Windows:** `pytlock-cli.exe` im Programmordner
+  (`%LOCALAPPDATA%\Programs\pytlock\`).
+- **macOS:** `/Applications/pytlock.app/Contents/MacOS/pytlock` mit Argumenten.
+  Für einen kurzen Befehl `pytlock` siehe
+  [packaging/LIESMICH-macOS.txt](packaging/LIESMICH-macOS.txt) (vier Zeilen, ohne sudo).
+
 Die Programme sind **nicht signiert**.
 - macOS: Per Browser geladene, nicht notarisierte Apps startet macOS 27 nicht
   (Herkunftsmarkierung `com.apple.provenance`). Download daher per curl, siehe

@@ -96,17 +96,25 @@ def http_post(url: str, body: bytes, timeout: float = 20.0) -> bytes:
 def request_timestamp(digest: bytes, tsas: list[dict] | None = None,
                       post: PostFn = http_post,
                       anchors: list[x509.Certificate] | None = None,
-                      retries: int = 1, retry_delay: float = 1.0
+                      retries: int = 1, retry_delay: float = 1.0,
+                      notify: Callable[[str], None] | None = None
                       ) -> tuple[bytes, dict, TimestampInfo]:
-    """Fragt die TSAs der Reihe nach an. Gibt (TSR-DER, TSA-Eintrag, Info) zurück."""
+    """Fragt die TSAs der Reihe nach an. Gibt (TSR-DER, TSA-Eintrag, Info) zurück.
+    notify bekommt kurze Hinweise, wenn eine TSA erneut gefragt oder auf die
+    nächste gewechselt wird – damit Wartezeiten nicht wie ein Hänger aussehen."""
     errors = []
-    for tsa in (tsas or DEFAULT_TSAS):
+    tsas = list(tsas or DEFAULT_TSAS)
+    for k, tsa in enumerate(tsas):
+        if k and notify:
+            notify(S.T_NEXT.format(prev=tsas[k - 1]["name"], tsa=tsa["name"]))
         for attempt in range(retries + 1):
             body, nonce = build_request(digest)
             try:
                 der = post(tsa["url"], body)
             except TsaError as exc:  # Netzfehler: kurz warten, erneut versuchen
                 if attempt < retries:
+                    if notify:
+                        notify(S.T_RETRY.format(tsa=tsa["name"]))
                     time.sleep(retry_delay)
                     continue
                 errors.append(f"{tsa['name']}: {exc}")

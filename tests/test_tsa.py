@@ -169,3 +169,28 @@ def test_load_anchors_skips_appledouble_and_garbage(tmp_path, monkeypatch):
     monkeypatch.setattr(tsamod.resources, "files", lambda pkg: tmp_path)
     certs = tsamod.load_anchors(include_certifi=False)
     assert len(certs) == 1
+
+
+def test_notify_on_retry_and_fallback():
+    t = TestTSA()
+    calls = []
+
+    def post(url, body):
+        calls.append(url)
+        if "first" in url:
+            raise tsamod.TsaError("nicht erreichbar")
+        return t.post(url, body)
+
+    notes = []
+    tsas = [{"name": "A", "url": "https://first.invalid"}, {"name": "B", "url": "https://second.invalid"}]
+    _, entry, _ = tsamod.request_timestamp(DIGEST, tsas, post=post, anchors=t.anchors,
+                                           retry_delay=0, notify=notes.append)
+    assert entry["name"] == "B" and len(calls) == 3
+    assert notes == ["A antwortet nicht – neuer Versuch …", "A nicht erreichbar – versuche B …"]
+
+
+def test_no_notify_when_first_tsa_answers():
+    t = TestTSA()
+    notes = []
+    tsamod.request_timestamp(DIGEST, post=t.post, anchors=t.anchors, notify=notes.append)
+    assert notes == []
