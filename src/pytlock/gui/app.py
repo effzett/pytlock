@@ -97,6 +97,13 @@ class Worker(QThread):
 PATH_MIN_WIDTH = 460
 
 
+def _user_path(text: str) -> Path | None:
+    """Pfad aus einem Eingabefeld. Leer -> None. Ein leeres Feld darf nie zu
+    Path("") = "." (aktueller Ordner, bei der App oft "/") werden."""
+    t = text.strip()
+    return Path(t).expanduser() if t else None
+
+
 def _decimal(x: float) -> str:
     """Eine Nachkommastelle, Dezimalzeichen passend zur Sprache."""
     s = f"{x:.1f}"
@@ -313,9 +320,10 @@ class EncryptTab(OpPanel):
             self._update_sfx_state(check_dirs=True)
 
     def _suggest_output(self, force: bool = True):
-        src = self.src.text().strip()
-        if not src:
+        p = _user_path(self.src.text())
+        if p is None or not p.is_absolute():
             return
+        src = str(p)
         cur = self.out.text()
         if force or not cur or cur.endswith((".pytlock", sfx.SUFFIX)):
             name = core.default_output_name(self.target(), self.sfx.isChecked())
@@ -323,9 +331,11 @@ class EncryptTab(OpPanel):
 
     def _update_sfx_state(self, check_dirs: bool = False):
         max_mb = sfx.MAX_SOURCE_SIZE // 1048576
-        p = Path(self.src.text().strip())
+        p = _user_path(self.src.text())
         size = 0
-        if p.is_file():
+        if p is None or not p.is_absolute():
+            pass   # nichts gewählt oder unvollständig: nichts durchzählen
+        elif p.is_file():
             size = p.stat().st_size
         elif p.is_dir() and check_dirs:
             # Nur nach abgeschlossener Eingabe: beim Tippen kämen Ordner wie "/"
@@ -362,10 +372,25 @@ class EncryptTab(OpPanel):
             self.out.setText(fn)
 
     def _run(self):
-        src = Path(self.src.text().strip())
-        out = Path(self.out.text().strip())
-        if not (src.is_file() or src.is_dir()):
-            self.result.setPlainText(S.MSG_ERROR.format(detail=S.E_NOT_FOUND.format(path=src)))
+        src = _user_path(self.src.text())
+        if not self.out.text().strip():
+            self._suggest_output(force=True)      # Ausgabe leer: Vorschlag nehmen
+        out = _user_path(self.out.text())
+        problem = None
+        if src is None:
+            problem = S.E_NO_SOURCE
+        elif not src.is_absolute():
+            problem = S.E_NOT_ABSOLUTE.format(path=src)
+        elif not (src.is_file() or src.is_dir()):
+            problem = S.E_NOT_FOUND.format(path=src)
+        elif out is None:
+            problem = S.E_NO_OUTPUT
+        elif not out.is_absolute():
+            problem = S.E_NOT_ABSOLUTE.format(path=out)
+        elif out.is_dir():
+            problem = S.E_OUTPUT_IS_DIR.format(path=out)
+        if problem:
+            self.result.setPlainText(S.MSG_ERROR.format(detail=problem))
             return
         target = self.target()
         st = self.settings
@@ -441,11 +466,13 @@ class DecryptTab(OpPanel):
             self.outdir.setText(d)
 
     def _inspect(self, force: bool = True):
-        p = Path(self.src.text().strip())
-        try:
-            key = (str(p.resolve()), p.stat().st_mtime) if p.is_file() else None
-        except OSError:
-            key = None
+        p = _user_path(self.src.text())
+        key = None
+        if p is not None and p.is_absolute():     # leer oder relativ: nichts prüfen
+            try:
+                key = (str(p.resolve()), p.stat().st_mtime) if p.is_file() else None
+            except (OSError, ValueError):
+                key = None
         if not force:
             win = self.window()
             if self.busy() or getattr(win, "_closing", False) or not win.isVisible():
@@ -482,7 +509,15 @@ class DecryptTab(OpPanel):
         if not self.info:
             return
         path = self.info.path
-        out = Path(self.outdir.text().strip() or path.parent)
+        out = _user_path(self.outdir.text()) or path.parent
+        problem = None
+        if not out.is_absolute():
+            problem = S.E_NOT_ABSOLUTE.format(path=out)
+        elif not out.is_dir():
+            problem = S.E_OUTDIR_MISSING.format(path=out)
+        if problem:
+            self.result.setPlainText(S.MSG_ERROR.format(detail=problem))
+            return
         st = self.settings
 
         def job(cancel, progress):

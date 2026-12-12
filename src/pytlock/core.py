@@ -226,6 +226,14 @@ def encrypt_file(src: Path, dst: Path, target: datetime, *,
     tle.network = drand.active_relay or tle.network
     tle.chain_hash = chain.chain_hash
 
+    if dst.exists() and dst.is_dir():
+        raise PytlockError(S.E_OUTPUT_IS_DIR.format(path=dst))
+    try:
+        same = src.exists() and dst.exists() and os.path.samefile(src, dst)
+    except OSError:
+        same = False
+    if same or os.path.abspath(src) == os.path.abspath(dst):
+        raise PytlockError(S.E_OUTPUT_IS_SOURCE.format(path=dst))
     plan: foldermod.PackPlan | None = None
     if src.is_dir():
         try:

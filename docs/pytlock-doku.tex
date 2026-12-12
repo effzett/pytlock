@@ -466,6 +466,17 @@ schafft der Download im Terminal per \texttt{curl}, wie in
 \section{Versionsgeschichte}
 \newcommand{\version}[2]{\par\Needspace{6\baselineskip}\medskip\noindent{\sffamily\bfseries\color{akzent}Version #1}\hfill{\sffamily\small\color{gray}#2}\par\nobreak}
 
+\version{0.4.1}{12.\,12.\,2026}
+  \begin{itemize}[topsep=1pt,itemsep=1pt]
+    \item Behoben: Ein leeres Feld \enquote{Datei oder Ordner} wurde als aktueller
+          Ordner gedeutet (bei der App oft die ganze Festplatte). pytlock zählte ihn
+          durch, meldete \enquote{mehr als 20\,MB} und brach beim Verschlüsseln mit
+          einer unverständlichen Meldung ab. Jetzt erscheint ein klarer Hinweis.
+    \item Eingaben werden vor dem Start geprüft: unvollständige (relative) Pfade,
+          ein Ordner als Ausgabe, ein fehlender Zielordner und eine Ausgabe, die
+          die Quelle selbst ist und das Original überschreiben würde. Bei leerer
+          Ausgabe nimmt pytlock den vorgeschlagenen Namen.
+  \end{itemize}
 \version{0.4.0}{12.\,12.\,2026}
   \begin{itemize}[topsep=1pt,itemsep=1pt]
     \item Neu: Deutsch und Englisch -- Oberfläche, Kommandozeile, Fehlermeldungen

@@ -374,3 +374,89 @@ def test_qt_standard_texts_translated(qtbot, fake_tle, tsa):
         assert QCoreApplication.translate("QPlatformTheme", "Cancel") == "Cancel"
     finally:
         guiapp.install_qt_translator("en")
+
+
+def _no_walk(monkeypatch):
+    """Ein leeres Feld darf nie den aktuellen Ordner durchzählen."""
+    from pytlock import folder
+
+    def boom(*a, **k):
+        raise AssertionError("quick_size darf hier nicht laufen")
+    monkeypatch.setattr(folder, "quick_size", boom)
+
+
+def test_empty_source_is_rejected_without_walking_cwd(qtbot, fake_tle, tsa, monkeypatch):
+    from pytlock import core
+    _no_walk(monkeypatch)
+    called = []
+    monkeypatch.setattr(core, "encrypt_file", lambda *a, **k: called.append(1))
+    w = MainWindow(TestSettings(fake_tle, tsa, LATEST))
+    qtbot.addWidget(w)
+    w.enc.src.setText("   ")
+    w.enc.src.editingFinished.emit()
+    assert w.enc.sfx.isEnabled()                      # keine "zu groß"-Sperre
+    w.enc.go.click()
+    assert "Keine Datei und kein Ordner gewählt" in w.enc.result.toPlainText()
+    assert not called and w.enc.worker is None
+
+
+def test_relative_source_is_rejected(qtbot, fake_tle, tsa, monkeypatch):
+    from pytlock import core
+    _no_walk(monkeypatch)
+    called = []
+    monkeypatch.setattr(core, "encrypt_file", lambda *a, **k: called.append(1))
+    w = MainWindow(TestSettings(fake_tle, tsa, LATEST))
+    qtbot.addWidget(w)
+    w.enc.src.setText(".")
+    w.enc.src.editingFinished.emit()
+    w.enc.out.setText("/tmp/x.pytlock")
+    w.enc.go.click()
+    assert "vollständigen Pfad" in w.enc.result.toPlainText()
+    assert not called
+
+
+def test_empty_output_gets_suggestion(qtbot, tmp_path, fake_tle, tsa):
+    w = MainWindow(TestSettings(fake_tle, tsa, LATEST))
+    qtbot.addWidget(w)
+    src = tmp_path / "a.txt"
+    src.write_text("x")
+    target = QUICKNET.round_time(LATEST + 50) - timedelta(seconds=1)
+    w.enc.when.setDateTime(QDateTime.fromSecsSinceEpoch(int(target.timestamp())))
+    w.enc.src.setText(str(src))
+    w.enc.out.setText("")
+    w.enc.go.click()
+    qtbot.waitUntil(lambda: w.enc.worker is None and bool(w.enc.result.toPlainText()), timeout=20000)
+    assert "Fertig" in w.enc.result.toPlainText(), w.enc.result.toPlainText()
+    assert list(tmp_path.glob("pytlock-*.pytlock"))
+
+
+def test_output_folder_is_rejected(qtbot, tmp_path, fake_tle, tsa):
+    w = MainWindow(TestSettings(fake_tle, tsa, LATEST))
+    qtbot.addWidget(w)
+    src = tmp_path / "a.txt"
+    src.write_text("x")
+    w.enc.src.setText(str(src))
+    w.enc.out.setText(str(tmp_path))
+    w.enc.go.click()
+    assert "ist ein Ordner" in w.enc.result.toPlainText()
+    assert w.enc.worker is None
+
+
+def test_decrypt_missing_target_folder(qtbot, tmp_path, fake_tle, tsa):
+    from pytlock import core
+    st = TestSettings(fake_tle, tsa, LATEST)
+    w = MainWindow(st)
+    qtbot.addWidget(w)
+    w.show()
+    src = tmp_path / "a.txt"
+    src.write_text("x")
+    dst = tmp_path / "a.pytlock"
+    core.encrypt_file(src, dst, QUICKNET.round_time(LATEST + 50) - timedelta(seconds=1),
+                      drand=st.drand(), tle=fake_tle, post=tsa.post, anchors=tsa.anchors)
+    w.dec.src.setText(str(dst))
+    w.dec._inspect()
+    qtbot.waitUntil(lambda: w.dec.go.isEnabled() and w.dec.worker is None, timeout=10000)
+    w.dec.outdir.setText(str(tmp_path / "gibt-es-nicht"))
+    w.dec.go.click()
+    assert "Zielordner nicht gefunden" in w.dec.result.toPlainText()
+    assert w.dec.worker is None

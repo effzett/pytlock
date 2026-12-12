@@ -190,3 +190,20 @@ def test_rejects_non_container(tmp_path):
     p.write_bytes(b"kein zip")
     with pytest.raises(core.FormatError):
         core.inspect(p)
+
+
+def test_output_must_not_be_source(tmp_path, fake_tle, tsa):
+    src = tmp_path / "brief.txt"
+    src.write_bytes(b"original")
+    with pytest.raises(core.PytlockError, match="Original"):
+        core.encrypt_file(src, src, _target(), drand=FakeDrand(LATEST), tle=fake_tle,
+                          post=tsa.post, anchors=tsa.anchors)
+    assert src.read_bytes() == b"original"
+
+
+def test_output_must_not_be_folder(tmp_path, fake_tle, tsa):
+    src = tmp_path / "brief.txt"
+    src.write_bytes(b"x")
+    with pytest.raises(core.PytlockError, match="Ordner"):
+        core.encrypt_file(src, tmp_path, _target(), drand=FakeDrand(LATEST), tle=fake_tle,
+                          post=tsa.post, anchors=tsa.anchors)
