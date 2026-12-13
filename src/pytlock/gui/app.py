@@ -282,6 +282,11 @@ class EncryptTab(OpPanel):
         self.pw.set_prefix(naming.normalize(self.prefix.text()))
         self.prefix.textChanged.connect(lambda t: self.pw.set_prefix(naming.normalize(t)))
         self._last_password: str | None = None
+        # Was nach außen geht: kurze Zusammenfassung unter den Feldern
+        self.public_lbl = QLabel()
+        self.public_lbl.setWordWrap(True)
+        self.public_lbl.setTextFormat(Qt.TextFormat.PlainText)
+        self.public_lbl.setStyleSheet("color: palette(mid);")
 
         # Ausgabeformat: eine oder beide Dateien aus demselben Container
         self._fmt_busy = False
@@ -338,6 +343,11 @@ class EncryptTab(OpPanel):
         form.addRow("", self.also_lbl)
         form.addRow(S.LBL_LABEL, self.label)
         form.addRow("", self.pw)
+        form.addRow("", self.public_lbl)
+        for sig in (self.out.textChanged, self.label.textChanged, self.src.textChanged,
+                    self.when.dateTimeChanged):
+            sig.connect(lambda *_: self._update_public())
+        self.pw.changed.connect(self._update_public)
 
         lay = QVBoxLayout(self)
         lay.addLayout(form)
@@ -350,6 +360,30 @@ class EncryptTab(OpPanel):
         lay.addWidget(self.result, 1)
         self._update_sfx_state()
         self._update_utc()
+        self._update_public()
+
+    def _update_public(self) -> None:
+        """Zeigt, was vor der Freigabe für jeden sichtbar ist – und was nicht."""
+        out = _user_path(self.out.text())
+        src = _user_path(self.src.text())
+        if out is None:
+            self.public_lbl.setText("")
+            return
+        names = [out.name] + ([core.html_sibling(out).name] if self.both() else [])
+        shown = [S.PUB_FILE.format(name=" + ".join(names))]
+        label = self.label.text().strip()
+        shown.append(S.PUB_LABEL.format(label=label) if label else S.PUB_NO_LABEL)
+        if self.pw.enabled():
+            hint = self.pw.hint_text()
+            shown.append(S.PUB_HINT.format(hint=hint) if hint else S.PUB_PW_NO_HINT)
+        shown.append(S.PUB_TIME)
+        if src is not None and src.is_file():
+            shown.append(S.PUB_SIZE)
+        hidden = S.PUB_HIDDEN.format(name=src.name) if src is not None and src.name else \
+            S.PUB_HIDDEN_NONAME
+        if self.pw.enabled():
+            hidden += S.PUB_HIDDEN_PW
+        self.public_lbl.setText(S.PUB_HEAD + " " + " · ".join(shown) + "\n" + hidden)
 
     def target(self) -> datetime:
         # Sekunden zeigt das Feld nicht an – also auch nicht verwenden

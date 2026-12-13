@@ -768,3 +768,24 @@ def test_password_box_survives_language_switch(qtbot, tmp_path, fake_tle, tsa, m
         assert w.enc.pw.hint_text() == "Kurs B"
     finally:
         S.set_language("de")
+
+
+def test_public_summary_shows_what_is_visible(qtbot, tmp_path, fake_tle, tsa, monkeypatch):
+    monkeypatch.setenv("PYTLOCK_CONFIG", str(tmp_path / "cfg.json"))
+    w = MainWindow(TestSettings(fake_tle, tsa, LATEST))
+    qtbot.addWidget(w)
+    e = w.enc
+    src = tmp_path / "loesung-3.pdf"
+    src.write_text("x")
+    e.src.setText(str(src))
+    e.prefix.setText("fi-2026")
+    e._suggest_output(force=True)
+    e.label.setText("Aufgabe 3")
+    t = e.public_lbl.text()
+    assert Path(e.out.text()).name in t and "Bezeichnung „Aufgabe 3“" in t
+    assert "Originalname „loesung-3.pdf“" in t and "Kennwort" not in t
+    e.pw.enable.setChecked(True)
+    t = e.public_lbl.text()
+    assert "Kennwort-Hinweis „fi-2026“" in t and "nur mit Kennwort" in t
+    e.label.setText("")
+    assert "keine Bezeichnung" in e.public_lbl.text()
