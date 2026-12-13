@@ -30,6 +30,7 @@ table.grid td { border: 1px solid #C9D0DA; }
 .mono { font-family: monospace; font-size: 8.5pt; }
 p.foot { color: #5E6878; font-size: 8.5pt; margin-top: 14pt; }
 """
+SECRET_RED = "#8B0000"       # dunkelrot: Kennwort und Vertraulichkeitsvermerk
 
 
 def _e(x) -> str:
@@ -64,20 +65,40 @@ def file_sha256(path: Path) -> str:
     return h.hexdigest()
 
 
+def _secret(text: str) -> str:
+    return (f'<span style="color:{SECRET_RED}; font-weight:bold; font-family:monospace">'
+            f"{_e(text)}</span>")
+
+
+def _pw_rows(protected: bool, hint: str | None, password: str | None) -> list[tuple[str, str]]:
+    """Zeilen zum Kennwort: Schutz und Hinweis immer, das Kennwort nur auf Wunsch."""
+    if not protected:
+        return []
+    state = S.RPT_PASSWORD_ON + (f" – {S.RPT_PASSWORD_HINT.format(hint=hint)}" if hint else "")
+    rows = [(S.RPT_PASSWORD_STATE, _e(state))]
+    if password:
+        rows.append((f'<span style="color:{SECRET_RED}">{_e(S.RPT_PASSWORD)}</span>',
+                     _secret(password)))
+    return rows
+
+
 def _kv(rows: list[tuple[str, str]], mono: set[int] = frozenset()) -> str:
     # Qt-Richtext beachtet Breiten und Abstände nur als HTML-Attribute
     out = ['<table class="kv" width="100%" cellpadding="3" cellspacing="0">']
     for i, (k, v) in enumerate(rows):
         cls = ' class="mono"' if i in mono else ""
-        out.append(f'<tr><td class="k" width="28%">{_e(k)}</td><td{cls}>{v}</td></tr>')
+        key = k if k.startswith("<span") else _e(k)
+        out.append(f'<tr><td class="k" width="28%">{key}</td><td{cls}>{v}</td></tr>')
     out.append("</table>")
     return "".join(out)
 
 
-def _page(title: str, sub: str, body: str) -> str:
+def _page(title: str, sub: str, body: str, confidential: bool = False) -> str:
     now = datetime.now(timezone.utc)
+    secret = (f'<p style="color:{SECRET_RED}; font-size:13pt; font-weight:bold; margin:0 0 6pt 0">'
+              f"{_e(S.RPT_CONFIDENTIAL)}</p>" if confidential else "")
     return (f'<html><head><meta charset="utf-8"><style>{CSS}</style></head><body>'
-            f"<h1>{_e(title)}</h1><p class=\"sub\">{_e(sub)}</p>"
+            f"{secret}<h1>{_e(title)}</h1><p class=\"sub\">{_e(sub)}</p>"
             '<table width="100%" cellpadding="6" cellspacing="0" '
             'border="1" style="border-color:#A3301F; border-style:solid"><tr><td bgcolor="#FBEDEA">'
             f'<b>{_e(S.RPT_PRIVATE_HEAD)}</b> {_e(S.RPT_PRIVATE)}</td></tr></table>'
@@ -86,8 +107,10 @@ def _page(title: str, sub: str, body: str) -> str:
             "</body></html>")
 
 
-def receipt_html(res: EncryptResult) -> str:
-    """Einlieferungsbeleg für einen Container (direkt nach dem Verschlüsseln)."""
+def receipt_html(res: EncryptResult, password: str | None = None) -> str:
+    """Einlieferungsbeleg für einen Container (direkt nach dem Verschlüsseln).
+    Mit password steht das Kennwort dunkelrot im Beleg (streng vertraulich)."""
+    password = password if res.password else None
     kind = S.RPT_KIND_FOLDER if res.kind == "folder" else S.RPT_KIND_FILE
     src_rows = [
         (S.RPT_NAME, _e(res.name)),
@@ -115,7 +138,7 @@ def receipt_html(res: EncryptResult) -> str:
         (S.RPT_UNLOCK, _e(_fmt(res.unlock_time))),
         (S.RPT_ROUND, _e(f"{res.round} (drand quicknet, {QUICKNET.chain_hash[:16]}…)")),
         (S.RPT_CIPHER_SHA, _e(res.payload_sha256)),
-    ]
+    ] + _pw_rows(res.password, res.password_hint, password)
     body += [f"<h2>{_e(S.RPT_H_LOCK)}</h2>", _kv(lock_rows, mono={2})]
 
     stamp_rows = []
@@ -124,11 +147,13 @@ def receipt_html(res: EncryptResult) -> str:
         stamp_rows.append((what, _e(f"{_fmt(s.info.gen_time)} – {s.tsa_name} ({s.tsa_url})")))
     body += [f"<h2>{_e(S.RPT_H_STAMPS)}</h2>", _kv(stamp_rows),
              f'<p class="sub">{_e(S.RPT_VERIFY_HINT)}</p>']
-    return _page(S.RPT_RECEIPT_TITLE, S.RPT_RECEIPT_SUB, "".join(body))
+    return _page(S.RPT_RECEIPT_TITLE, S.RPT_RECEIPT_SUB, "".join(body),
+                 confidential=bool(password))
 
 
-def series_html(ser: seriesmod.Series) -> str:
+def series_html(ser: seriesmod.Series, password: str | None = None) -> str:
     """Zuordnungsliste einer Serie: Nr., Termin, Bezeichnung, Original, Ausgabe."""
+    password = password if ser.password else None
     plan = ser.plan()
     head = "".join(f"<th>{_e(h)}</th>" for h in S.RPT_SERIES_COLS)
     rows = []
@@ -149,12 +174,13 @@ def series_html(ser: seriesmod.Series) -> str:
         (S.RPT_SERIES_FILE, _e(ser.path or "")),
         (S.RPT_SERIES_RULE, _e(f"{rule}, {S.RPT_FROM} {seriesmod.fmt_time(ser.rule.start)}")),
         (S.RPT_FOLDER, _e(ser.output_dir())),
-    ])
+    ] + _pw_rows(ser.password, ser.password_hint, password))
     body = (info + f"<h2>{_e(S.RPT_H_ITEMS.format(n=len(plan)))}</h2>"
             '<table class="grid" width="100%" cellpadding="4" cellspacing="0" border="1" '
             f'style="border-color:#C9D0DA; border-style:solid"><tr>{head}</tr>{"".join(rows)}</table>'
             f'<p class="sub">{_e(S.RPT_SERIES_NOTE)}</p>')
-    return _page(S.RPT_SERIES_TITLE, S.RPT_SERIES_SUB.format(name=ser.name), body)
+    return _page(S.RPT_SERIES_TITLE, S.RPT_SERIES_SUB.format(name=ser.name), body,
+                 confidential=bool(password))
 
 
 def receipt_name(output: Path) -> str:

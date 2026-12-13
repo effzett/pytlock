@@ -106,6 +106,11 @@ class SeriesTab(OpPanel):
         self.prefix = QLineEdit(settings.prefix or "")
         self.prefix.setPlaceholderText(S.LBL_PREFIX_HINT)
         self.prefix.setMaxLength(40)
+        from .password import PasswordBox
+        self.pw = PasswordBox()
+        self.pw.set_prefix(naming.normalize(self.prefix.text()))
+        self.prefix.textChanged.connect(lambda t: self.pw.set_prefix(naming.normalize(t)))
+        self.pw.changed.connect(self._changed)
         self.prefix.textChanged.connect(self._prefix_changed)
         self.start_no = QSpinBox()
         self.start_no.setRange(1, 99999)
@@ -204,6 +209,7 @@ class SeriesTab(OpPanel):
         r1.addWidget(self.every_unit, 1)
         form.addRow(S.SER_LBL_START, r1)
         form.addRow(S.LBL_LABEL, self.label_tpl)
+        form.addRow("", self.pw)
         r2 = QHBoxLayout(); r2.addWidget(self.fmt_pytlock); r2.addWidget(self.fmt_html); r2.addStretch(1)
         form.addRow(S.SER_LBL_FORMAT, r2)
         r3 = QHBoxLayout(); r3.addWidget(self.outdir, 1); r3.addWidget(out_btn)
@@ -229,7 +235,7 @@ class SeriesTab(OpPanel):
         lay.addLayout(self.progress_row())
         lay.addWidget(self.result, 1)
         self._auto_start()
-        self._edit_widgets = [self.file, open_btn, file_btn, self.prefix,
+        self._edit_widgets = [self.file, open_btn, file_btn, self.prefix, self.pw,
                               self.start_no, self.first, self.repeat,
                               self.every, self.label_tpl, self.fmt_pytlock, self.fmt_html,
                               self.outdir, out_btn, add_btn, add_dir_btn, self.remove_btn,
@@ -257,7 +263,9 @@ class SeriesTab(OpPanel):
                                 items=list(self.items), out_dir=_user_path(self.outdir.text()),
                                 fmt=self.fmt(), results=list(self.results),
                                 path=self.series_path(), prefix=prefix,
-                                start=self.start_no.value())
+                                start=self.start_no.value(),
+                                password=self.pw.enabled(),
+                                password_hint=self.pw.hint_text())
 
     def _suggest_file(self) -> None:
         if not self.file_auto:
@@ -491,8 +499,11 @@ class SeriesTab(OpPanel):
         from .. import report
         from .report_pdf import write_pdf
         try:
-            write_pdf(report.series_html(self.build_series()), path,
-                      title=S.RPT_SERIES_TITLE, landscape=True)
+            ser = self.build_series()
+            secret = self.pw.password() if (ser.password and self.pw.in_receipt()) else None
+            write_pdf(report.series_html(ser, password=secret), path,
+                      title=S.RPT_SERIES_TITLE, landscape=True,
+                      header=S.RPT_CONFIDENTIAL if secret else None)
         except (OSError, seriesmod.SeriesError) as exc:
             QMessageBox.warning(self, S.APP_TITLE, S.MSG_ERROR.format(detail=exc))
             return
@@ -539,6 +550,7 @@ class SeriesTab(OpPanel):
             self.prefix.setText(ser.prefix or "")
             self.start_no.setValue(int(ser.start))
             self.start_auto = False          # Nummern der Serie bleiben fest
+            self.pw.set_series(ser.password, ser.password_hint)
             r = ser.rule.start
             self.first.setDateTime(QDateTime(QDate(r.year, r.month, r.day), QTime(r.hour, r.minute)))
             self.repeat.setCurrentIndex(seriesmod.REPEATS.index(ser.rule.repeat))
@@ -611,6 +623,8 @@ class SeriesTab(OpPanel):
             errors.append(S.SER_NO_FILE)
         elif p.exists() and p != self.loaded_path:
             errors.append(S.SER_FILE_EXISTS_GUI.format(path=p))
+        if self.pw.problem():
+            errors.append(self.pw.problem())
         lines = ([S.SER_CHECK_HEAD] + ["• " + e for e in errors] if errors else []) + c.notes
         self.check_lbl.setText("\n".join(lines))
         self.check_lbl.setStyleSheet("color: #d93025;" if errors else "color: palette(mid);")
@@ -622,7 +636,8 @@ class SeriesTab(OpPanel):
         ser = self.build_series()
         plan = ser.plan()
         c = seriesmod.check(ser, plan)
-        if ser.path is None or (ser.path.exists() and ser.path != self.loaded_path) or c.errors:
+        if ser.path is None or (ser.path.exists() and ser.path != self.loaded_path) or c.errors \
+                or self.pw.problem():
             self.refresh()
             return
         try:
@@ -643,6 +658,7 @@ class SeriesTab(OpPanel):
         self._total = sum(1 for e in plan if not e.done)
         self._finished = 0
         st = self.settings
+        password = self.pw.password()
 
         def job(cancel, progress):
             return seriesmod.run(
@@ -650,7 +666,7 @@ class SeriesTab(OpPanel):
                 anchors=st.anchors, cancel=cancel,
                 progress=lambda n, ph, d, t: self.row_progress.emit(n, ph, d, t),
                 on_item=self.item_done.emit,
-                notify=lambda msg: progress(msg, 0, 0))
+                notify=lambda msg: progress(msg, 0, 0), password=password)
 
         self.start_job(job)
 
@@ -728,7 +744,7 @@ class SeriesTab(OpPanel):
                 "every": self.every.value(), "tpl": self.label_tpl.text(),
                 "fmt_p": self.fmt_pytlock.isChecked(), "fmt_h": self.fmt_html.isChecked(),
                 "outdir": self.outdir.text(), "result": self.result.toPlainText(),
-                "row_state": dict(self.row_state)}
+                "row_state": dict(self.row_state), "pw": self.pw.state()}
 
     def set_state(self, st: dict) -> None:
         self._building = True
@@ -747,6 +763,7 @@ class SeriesTab(OpPanel):
             self.outdir.setText(st["outdir"])
             self.file.setText(st["file"])
             self.row_state = st["row_state"]
+            self.pw.set_state(st["pw"])
         finally:
             self._building = False
         self.result.setPlainText(st["result"])

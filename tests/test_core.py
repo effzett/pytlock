@@ -293,3 +293,104 @@ def test_unique_outputs_keeps_pair_together(tmp_path):
     core.html_sibling(p).write_text("")          # nur die HTML gibt es schon
     assert core.unique_outputs(p, with_html=False) == p
     assert core.unique_outputs(p, with_html=True).name == "x (1).pytlock"
+
+
+# --------------------------------------------------------------------------
+# Kennwort als zweites Schloss (Format v2)
+# --------------------------------------------------------------------------
+
+def _dec(dst, out, fake_tle, tsa, **kw):
+    fake_tle.set_latest(LATEST + 100)
+    return core.decrypt_file(dst, out, drand=FakeDrand(LATEST + 100), tle=fake_tle,
+                             anchors=tsa.anchors, **kw)
+
+
+def test_password_roundtrip_and_metadata(tmp_path, fake_tle, tsa):
+    data = os.urandom(200_000)
+    src, dst, res = _encrypt(tmp_path, fake_tle, tsa, data=data,
+                             password="Jahrgang-2026!", password_hint="fi-2026")
+    assert res.password and res.password_hint == "fi-2026"
+    with zipfile.ZipFile(dst) as zf:
+        meta = json.loads(zf.read(core.META))
+        readme = zf.read(core.README).decode()
+        raw_payload = zf.read(core.PAYLOAD)
+    assert meta["version"] == 2
+    assert meta["password"] == {"scheme": "age-scrypt", "hint": "fi-2026"}
+    assert "age -d" in readme and "fi-2026" in readme
+    assert "Jahrgang-2026!" not in json.dumps(meta) + readme
+    # nach tlock liegt innen eine age-Kennwortdatei (fake_tle: Hülle erkennbar)
+    info = core.inspect(dst, anchors=tsa.anchors)
+    assert info.password_required and info.password_hint == "fi-2026"
+    assert info.payload_hash_ok and len(info.stamps) == 2
+    out = tmp_path / "out"
+    out.mkdir()
+    with pytest.raises(core.PasswordRequired) as ei:
+        _dec(dst, out, fake_tle, tsa)
+    assert ei.value.hint == "fi-2026"
+    with pytest.raises(core.WrongPasswordError):
+        _dec(dst, out, fake_tle, tsa, password="falsch")
+    assert not list(out.iterdir())                       # nichts geschrieben
+    r = _dec(dst, out, fake_tle, tsa, password="Jahrgang-2026!")
+    assert r.output.read_bytes() == data and r.original_name == "brief.txt"
+    assert not list(out.glob("*.part"))
+    assert raw_payload  # Chiffrat vorhanden
+
+
+def test_password_not_required_before_release(tmp_path, fake_tle, tsa):
+    _, dst, _ = _encrypt(tmp_path, fake_tle, tsa, password="pw")
+    with pytest.raises(core.NotYet):                     # erst die Zeit, dann das Kennwort
+        core.decrypt_file(dst, tmp_path, drand=FakeDrand(LATEST + 10), tle=fake_tle,
+                          anchors=tsa.anchors)
+
+
+def test_password_without_hint_and_v1_unchanged(tmp_path, fake_tle, tsa):
+    _, dst, res = _encrypt(tmp_path, fake_tle, tsa, password="pw", password_hint="  ")
+    with zipfile.ZipFile(dst) as zf:
+        meta = json.loads(zf.read(core.META))
+    assert meta["password"] == {"scheme": "age-scrypt"} and res.password_hint is None
+    # Hinweis ohne Kennwort wird ignoriert, Container bleibt v1
+    (tmp_path / "out.pytlock").unlink()
+    _, dst, res = _encrypt(tmp_path, fake_tle, tsa, password_hint="fi")
+    with zipfile.ZipFile(dst) as zf:
+        meta = json.loads(zf.read(core.META))
+    assert meta["version"] == 1 and "password" not in meta and not res.password
+
+
+def test_password_folder(tmp_path, fake_tle, tsa):
+    d = tmp_path / "Loesungen"
+    (d / "sub").mkdir(parents=True)
+    (d / "a.txt").write_text("A")
+    (d / "sub" / "b.txt").write_text("B")
+    dst = tmp_path / "out.pytlock"
+    core.encrypt_file(d, dst, _target(), drand=FakeDrand(LATEST), tle=fake_tle,
+                      post=tsa.post, anchors=tsa.anchors, password="pw")
+    out = tmp_path / "out"
+    out.mkdir()
+    r = _dec(dst, out, fake_tle, tsa, password="pw")
+    assert (r.output / "sub" / "b.txt").read_text() == "B"
+
+
+def test_password_html_copy(tmp_path, fake_tle, tsa):
+    src = tmp_path / "a.txt"
+    src.write_text("x")
+    dst = tmp_path / "a.pytlock"
+    res = core.encrypt_file(src, dst, _target(), drand=FakeDrand(LATEST), tle=fake_tle,
+                            post=tsa.post, anchors=tsa.anchors, password="pw",
+                            password_hint="h", html_copy=tmp_path / "a.tlock.html")
+    info = core.inspect(res.html_output, anchors=tsa.anchors)
+    assert info.password_required and info.password_hint == "h"
+
+
+def test_version_mismatch_rejected(tmp_path, fake_tle, tsa):
+    _, dst, _ = _encrypt(tmp_path, fake_tle, tsa)
+    with zipfile.ZipFile(dst) as zf:
+        items = {n: zf.read(n) for n in zf.namelist()}
+    meta = json.loads(items[core.META])
+    meta["version"] = 2                                   # v2 ohne Kennwortangabe
+    items[core.META] = json.dumps(meta).encode()
+    bad = tmp_path / "bad.pytlock"
+    with zipfile.ZipFile(bad, "w") as zf:
+        for n, b in items.items():
+            zf.writestr(n, b)
+    with pytest.raises(core.FormatError):
+        core.inspect(bad)

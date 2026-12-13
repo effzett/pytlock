@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import getpass
 import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -98,6 +99,25 @@ def _oneline(msg: str) -> str:
     return " ".join(p.strip() for p in msg.split("\n\n") if p.strip())
 
 
+def _read_password(a, *, confirm: bool) -> str:
+    """Kennwort aus --password-file (erste Zeile) oder per verdeckter Abfrage.
+    Nie als Klartext-Argument (stünde sonst in der Shell-History)."""
+    if getattr(a, "password_file", None):
+        with open(a.password_file, encoding="utf-8-sig") as fh:
+            pw = fh.readline().rstrip("\r\n")
+        if not pw:
+            raise ValueError(S.PW_EMPTY)
+        return pw
+    if not sys.stdin.isatty():
+        raise ValueError(S.PW_NO_TTY)
+    pw = getpass.getpass(S.PW_PROMPT)
+    if not pw:
+        raise ValueError(S.PW_EMPTY)
+    if confirm and getpass.getpass(S.PW_PROMPT_AGAIN) != pw:
+        raise ValueError(S.PW_MISMATCH)
+    return pw
+
+
 def cmd_encrypt(a, st: Settings) -> int:
     target = parse_when(a.at)
     src = Path(a.file)
@@ -116,11 +136,14 @@ def cmd_encrypt(a, st: Settings) -> int:
         else:
             name = core.default_output_name(target, only_html)
         out = core.unique_outputs(src.with_name(name), with_html=fmt == "both")
+    password = _read_password(a, confirm=True) if (a.password or a.password_file) else None
+    hint = ((a.password_hint if a.password_hint is not None else naming.normalize(a.prefix))
+            if password else None)
     res = core.encrypt_file(src, out, target, drand=st.drand(), tle=st.tle(), tsas=st.tsas,
                             post=st.post, anchors=st.anchors, progress=_progress, notify=_notify,
                             self_decrypting=only_html, overwrite=a.overwrite,
                             html_copy=core.html_sibling(out) if fmt == "both" else None,
-                            label=a.label)
+                            label=a.label, password=password, password_hint=hint)
     _end_progress()
     first = min(res.stamps, key=lambda s: s.info.gen_time)
     print(S.MSG_DONE_ENCRYPT.format(output=res.output, unlock=_local(res.unlock_time),
@@ -163,7 +186,8 @@ def cmd_series(a, st: Settings) -> int:
         ser = seriesmod.new(Path(a.file), start=start, sources=[Path(s) for s in a.sources],
                             repeat=a.repeat, every=a.every,
                             out_dir=Path(a.out) if a.out else None, fmt=a.format,
-                            label=a.label, prefix=a.prefix, start_number=a.start_number)
+                            label=a.label, prefix=a.prefix, start_number=a.start_number,
+                            password=a.password, password_hint=a.password_hint)
         if ser.path.exists():
             print(S.SER_EXISTS.format(path=ser.path), file=sys.stderr)
             return 1
@@ -202,6 +226,12 @@ def cmd_series(a, st: Settings) -> int:
             print("  " + e, file=sys.stderr)
         return 1
 
+    password = None
+    if ser.password:
+        if ser.password_hint:
+            print(S.PW_HINT_SHOW.format(hint=ser.password_hint), file=sys.stderr)
+        password = _read_password(a, confirm=True)
+
     def on_item(o: seriesmod.Outcome) -> None:
         if o.skipped:
             return
@@ -214,7 +244,8 @@ def cmd_series(a, st: Settings) -> int:
     outcomes = seriesmod.run(
         ser, drand=st.drand(), tle=st.tle(), tsas=st.tsas, post=st.post, anchors=st.anchors,
         progress=lambda n, ph, d, t: _progress(ph, d, t, prefix=S.SER_PROGRESS.format(n=n)),
-        overwrite=a.overwrite, include_done=a.all, on_item=on_item, notify=_notify)
+        overwrite=a.overwrite, include_done=a.all, on_item=on_item, notify=_notify,
+        password=password)
     ok = sum(1 for o in outcomes if o.ok and not o.skipped)
     failed = sum(1 for o in outcomes if not o.ok)
     skipped = sum(1 for o in outcomes if o.skipped)
@@ -241,19 +272,34 @@ def format_info(info: core.ContainerInfo) -> str:
     sub = _local(info.submission_time) if info.submission_time else S.UNKNOWN
     label = info.meta.get("label")
     prefix = S.INFO_LABEL.format(label=label) if isinstance(label, str) and label else ""
+    if info.password_required:
+        prefix += (S.INFO_PASSWORD_HINT.format(hint=info.password_hint) if info.password_hint
+                   else S.INFO_PASSWORD)
     return prefix + S.INFO_TEMPLATE.format(unlock=_local(info.unlock_time), round=info.round,
                                   submitted=sub, stamps=stamps, payload_ok=ok)
 
 
 def cmd_decrypt(a, st: Settings) -> int:
     out_dir = Path(a.dir) if a.dir else Path(a.file).parent
-    try:
-        r = core.decrypt_file(Path(a.file), out_dir, drand=st.drand(), tle=st.tle(),
-                              progress=_progress)
-    except core.NotYet as e:
-        print(S.MSG_NOT_YET.format(unlock=_local(e.unlock_time),
-                                   remaining=S.fmt_duration(e.remaining_seconds)))
-        return 2
+    password = _read_password(a, confirm=False) if a.password_file else None
+    tries = 0
+    while True:
+        try:
+            r = core.decrypt_file(Path(a.file), out_dir, drand=st.drand(), tle=st.tle(),
+                                  progress=_progress, password=password)
+            break
+        except core.NotYet as e:
+            print(S.MSG_NOT_YET.format(unlock=_local(e.unlock_time),
+                                       remaining=S.fmt_duration(e.remaining_seconds)))
+            return 2
+        except (core.PasswordRequired, core.WrongPasswordError) as e:
+            _end_progress()
+            tries += 1
+            if a.password_file or tries > 3 or not sys.stdin.isatty():
+                raise
+            print(str(e) + (" " + S.PW_HINT_SHOW.format(hint=e.hint) if e.hint else ""),
+                  file=sys.stderr)
+            password = _read_password(a, confirm=False)
     _end_progress()
     print(decrypt_text(r))
     return 0
@@ -290,9 +336,13 @@ def main(argv: list[str] | None = None) -> int:
     e.add_argument("--html", action="store_true", help=S.CLI_HTML)
     e.add_argument("--label", help=S.CLI_LABEL)
     e.add_argument("--prefix", help=S.CLI_PREFIX)
+    e.add_argument("--password", action="store_true", help=S.CLI_PASSWORD)
+    e.add_argument("--password-file", help=S.CLI_PASSWORD_FILE)
+    e.add_argument("--password-hint", help=S.CLI_PASSWORD_HINT)
     d = sub.add_parser("decrypt", help=S.CLI_DECRYPT, parents=[common])
     d.add_argument("file")
     d.add_argument("-d", "--dir", help=S.CLI_DIR)
+    d.add_argument("--password-file", help=S.CLI_PASSWORD_FILE)
     i = sub.add_parser("info", help=S.CLI_INFO, parents=[common])
     s = sub.add_parser("series", help=S.CLI_SERIES, parents=[common])
     ssub = s.add_subparsers(dest="series_cmd", required=True)
@@ -309,6 +359,8 @@ def main(argv: list[str] | None = None) -> int:
     si.add_argument("--label", help=S.CLI_SERIES_LABEL)
     si.add_argument("--prefix", help=S.CLI_PREFIX)
     si.add_argument("--start-number", type=int, help=S.CLI_START_NUMBER)
+    si.add_argument("--password", action="store_true", help=S.CLI_SERIES_PASSWORD)
+    si.add_argument("--password-hint", help=S.CLI_PASSWORD_HINT)
     sv = ssub.add_parser("show", help=S.CLI_SERIES_SHOW, parents=[common])
     sv.add_argument("file", help=S.CLI_SERIES_FILE)
     sc = ssub.add_parser("ics", help=S.CLI_SERIES_ICS, parents=[common])
@@ -318,6 +370,7 @@ def main(argv: list[str] | None = None) -> int:
     sr.add_argument("file", help=S.CLI_SERIES_FILE)
     sr.add_argument("--overwrite", action="store_true", help=S.CLI_OVERWRITE)
     sr.add_argument("--all", action="store_true", help=S.CLI_SERIES_ALL)
+    sr.add_argument("--password-file", help=S.CLI_PASSWORD_FILE)
     i.add_argument("file")
     a = p.parse_args(argv)
     st = Settings.load()

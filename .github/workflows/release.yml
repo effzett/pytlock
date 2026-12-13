@@ -8,6 +8,7 @@ permissions:
 
 env:
   TLE_VERSION: v1.2.0
+  AGE_VERSION: v1.2.1
 
 jobs:
   build:
@@ -54,6 +55,15 @@ jobs:
             github.com/drand/tlock/cmd/tle@${TLE_VERSION}
           ls -l vendor/tle
           echo "PYTLOCK_TLE=$PWD/vendor/tle/$( [ "$RUNNER_OS" = Windows ] && echo tle.exe || echo tle )" >> "$GITHUB_ENV"
+
+      # Gegenprobe der Kennwortschicht mit der age-Referenzbibliothek (nur Tests)
+      - name: age-Prüfprogramm bauen
+        run: |
+          cd tests/interop/agepw
+          go mod init pytlock/agepw-interop
+          go get filippo.io/age@${AGE_VERSION}
+          CGO_ENABLED=0 go build -trimpath -o "$GITHUB_WORKSPACE/vendor/agepw/agepw-interop$( [ "$RUNNER_OS" = Windows ] && echo .exe )" .
+          echo "PYTLOCK_AGEPW=$GITHUB_WORKSPACE/vendor/agepw/agepw-interop$( [ "$RUNNER_OS" = Windows ] && echo .exe )" >> "$GITHUB_ENV"
 
       # Auf dem macOS-Runner liegt sonst das veraltete OpenSSL 1.1 aus Homebrew
       # vorn im PATH; der Live-Test prüft die Zeitstempel mit openssl ts.

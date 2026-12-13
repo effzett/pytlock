@@ -14,6 +14,10 @@ Warum Salt/Commitment statt SHA-256(Klartext) offen? Bei kurzen oder
 erratbaren Inhalten (z. B. "ja"/"nein") könnte jeder mit Zugriff auf den
 Container Kandidaten hashen und vergleichen und so das Zeitschloss umgehen.
 Das Salt liegt deshalb ebenfalls zeitgesperrt in secret.age.
+
+Format v2 (nur mit Kennwort): payload.age und secret.age enthalten innen eine
+age-Kennwortdatei (scrypt), außen das tlock-Chiffrat. Ohne pytlock:
+`tle -d payload.age | age -d`. Container ohne Kennwort bleiben Version 1.
 """
 from __future__ import annotations
 
@@ -36,12 +40,15 @@ from . import strings as S
 from . import __version__
 from .drand import ChainInfo, DrandClient, QUICKNET
 from .tle import TLE_VERSION, Cancelled, Tle, TooEarly
+from . import agepw
 from . import folder as foldermod
 from . import sfx as sfxmod
 from . import tsa as tsamod
 
 FORMAT_NAME = "pytlock"
 FORMAT_VERSION = 1
+FORMAT_VERSION_PASSWORD = 2         # Container mit Kennwortschicht
+PASSWORD_SCHEME = "age-scrypt"
 META = "pytlock.json"
 PAYLOAD = "payload.age"
 SECRET = "secret.age"
@@ -70,6 +77,19 @@ class OutputExists(PytlockError):
 
 class IntegrityError(PytlockError):
     pass
+
+
+class PasswordRequired(PytlockError):
+    """Der Container ist zusätzlich mit Kennwort geschützt; keins angegeben."""
+    def __init__(self, hint: str | None = None):
+        super().__init__(S.E_PASSWORD_REQUIRED)
+        self.hint = hint
+
+
+class WrongPasswordError(PytlockError):
+    def __init__(self, hint: str | None = None):
+        super().__init__(S.E_PASSWORD_WRONG)
+        self.hint = hint
 
 
 class NotYet(PytlockError):
@@ -185,6 +205,8 @@ class EncryptResult:
     plain_size: int = 0
     payload_sha256: str = ""                 # SHA-256 des Chiffrats (payload.age)
     label: str | None = None
+    password_hint: str | None = None
+    password: bool = False                   # mit Kennwortschicht
 
     @property
     def outputs(self) -> list[Path]:
@@ -206,6 +228,14 @@ class ContainerInfo:
     def submission_time(self) -> datetime | None:
         times = [s.info.gen_time for s in self.stamps]
         return min(times) if times else None
+
+    @property
+    def password_required(self) -> bool:
+        return "password" in self.meta
+
+    @property
+    def password_hint(self) -> str | None:
+        return (self.meta.get("password") or {}).get("hint") or None
 
 
 @dataclass
@@ -234,7 +264,9 @@ def encrypt_file(src: Path, dst: Path, target: datetime, *,
                  overwrite: bool = False,
                  html_copy: Path | None = None,
                  label: str | None = None,
-                 notify: Callable[[str], None] | None = None) -> EncryptResult:
+                 notify: Callable[[str], None] | None = None,
+                 password: str | None = None,
+                 password_hint: str | None = None) -> EncryptResult:
     """Verschlüsselt src (Datei oder Ordner) nach dst. Ein Ordner wird als
     ZIP-Datenstrom verschlüsselt (siehe folder.py). Mit self_decrypting=True
     wird dst eine selbstentschlüsselnde HTML-Datei, die den Container enthält.
@@ -244,8 +276,14 @@ def encrypt_file(src: Path, dst: Path, target: datetime, *,
     selbstentschlüsselnde Datei (gleiche Zeitstempel, gleicher Inhalt);
     entweder entstehen beide Dateien oder keine.
     label ist eine optionale öffentliche Bezeichnung (unverschlüsselt in
-    pytlock.json, vor der Freigabe sichtbar)."""
+    pytlock.json, vor der Freigabe sichtbar).
+    Mit password bekommen Datei und secret.age innen eine age-Kennwortschicht
+    (Format v2). password_hint ist öffentlich (z. B. "Jahrgang 2026"); das
+    Kennwort selbst wird nirgends gespeichert."""
     label = (label or "").strip() or None
+    password = password or None
+    password_hint = ((password_hint or "").strip() or None) if password else None
+    pw_kw = {"password": password, "password_hint": password_hint}
     src = Path(src)
     dst = Path(dst)
     try:
@@ -266,7 +304,7 @@ def encrypt_file(src: Path, dst: Path, target: datetime, *,
         res = encrypt_file(src, dst, target, drand=drand, tle=tle, tsas=tsas, post=post,
                            anchors=anchors, progress=progress, cancel=cancel,
                            allow_past=allow_past, overwrite=overwrite, label=label,
-                           notify=notify)
+                           notify=notify, **pw_kw)
         part = html_copy.with_name(html_copy.name + ".part")
         try:
             sfxmod.wrap(dst, part, pins=sfxmod.default_pins(getattr(drand, "relays", None)))
@@ -284,7 +322,7 @@ def encrypt_file(src: Path, dst: Path, target: datetime, *,
         try:
             res = encrypt_file(src, tmp_container, target, drand=drand, tle=tle, tsas=tsas,
                                post=post, anchors=anchors, progress=progress, cancel=cancel,
-                               allow_past=allow_past, label=label, notify=notify)
+                               allow_past=allow_past, label=label, notify=notify, **pw_kw)
             part = dst.with_name(dst.name + ".part")
             try:
                 sfxmod.wrap(tmp_container, part,
@@ -350,14 +388,20 @@ def encrypt_file(src: Path, dst: Path, target: datetime, *,
         with zipfile.ZipFile(part, "w", compression=zipfile.ZIP_STORED, allowZip64=True) as zf:
             source = (foldermod.ZipStream(plan, cancel) if plan is not None
                       else open(src, "rb"))
+            plain_hooks = [h_plain.update, h_commit.update, count_plain]
+            if password:
+                # innen Kennwort (age/scrypt), außen tlock
+                source = agepw.EncryptingReader(source, password, hooks=plain_hooks)
+                plain_hooks = []
             with contextlib.closing(source) as fin, \
                     zf.open(PAYLOAD, "w", force_zip64=True) as zout:
                 try:
                     tle.run_stream(
                         tle.encrypt_args(round_no, force=allow_past), fin, zout,
-                        in_hooks=[h_plain.update, h_commit.update, count_plain],
+                        in_hooks=plain_hooks,
                         out_hooks=[h_payload.update, count],
-                        progress=(lambda d: progress("encrypt", d, total)) if progress else None,
+                        progress=((lambda d: progress("encrypt", min(d, total), total))
+                                  if progress else None),
                         cancel=cancel,
                     )
                 except foldermod.FolderError as exc:
@@ -373,8 +417,10 @@ def encrypt_file(src: Path, dst: Path, target: datetime, *,
                 # Ältere pytlock-Versionen ignorieren "kind" und liefern das ZIP.
                 secret["kind"] = foldermod.KIND_FOLDER
                 secret["folder"] = plan.top
-            secret_ct = tle.encrypt_bytes(json.dumps(secret).encode("utf-8"), round_no,
-                                          force=allow_past)
+            secret_pt = json.dumps(secret).encode("utf-8")
+            if password:
+                secret_pt = agepw.encrypt_bytes(secret_pt, password)
+            secret_ct = tle.encrypt_bytes(secret_pt, round_no, force=allow_past)
             zf.writestr(SECRET, secret_ct)
 
             if cancel is not None and cancel.is_set():
@@ -394,10 +440,13 @@ def encrypt_file(src: Path, dst: Path, target: datetime, *,
 
             meta = {
                 "format": FORMAT_NAME,
-                "version": FORMAT_VERSION,
+                "version": FORMAT_VERSION_PASSWORD if password else FORMAT_VERSION,
                 "created_by": f"pytlock {__version__}",
                 "tle_version": TLE_VERSION,
                 **({"label": label} if label else {}),
+                **({"password": {"scheme": PASSWORD_SCHEME,
+                                 **({"hint": password_hint} if password_hint else {})}}
+                   if password else {}),
                 "target_time_utc": _iso(target),
                 "drand": {
                     "beacon_id": chain.beacon_id,
@@ -434,7 +483,8 @@ def encrypt_file(src: Path, dst: Path, target: datetime, *,
                          plan=plan, source=Path(os.path.abspath(src)),
                          name=plan.top if plan is not None else src.name,
                          plain_sha256=h_plain.hexdigest(), plain_size=plain_size,
-                         payload_sha256=h_payload.hexdigest(), label=label)
+                         payload_sha256=h_payload.hexdigest(), label=label,
+                         password=bool(password), password_hint=password_hint)
 
 
 def _check_sfx_size(src: Path) -> None:
@@ -451,23 +501,34 @@ def _readme_text(meta: dict) -> str:
     """Anleitung im Container, immer zweisprachig (Empfänger können eine andere
     Sprache sprechen als der Absender)."""
     d = meta["drand"]
+    pw = "password" in meta
+    de_dec = ("tle -d payload.age | age -d -o datei      # fragt nach dem Kennwort"
+              if pw else "tle -d -o datei payload.age")
+    en_dec = ("tle -d payload.age | age -d -o file       # asks for the password"
+              if pw else "tle -d -o file payload.age")
+    de_sec = ("tle -d secret.age | age -d" if pw else "tle -d secret.age           ")
+    hint = (meta.get("password") or {}).get("hint")
+    de_pw = (f"\nZusätzlich mit Kennwort geschützt (age-scrypt)"
+             f"{f', Hinweis: {hint}' if hint else ''}.\n" if pw else "")
+    en_pw = (f"\nAdditionally password-protected (age-scrypt)"
+             f"{f', hint: {hint}' if hint else ''}.\n" if pw else "")
     return f"""pytlock-Container (Format {meta['version']}) / pytlock container (format {meta['version']})
 
 Entschlüsselbar ab / Decryptable from: {d['round_time_utc']}
 (drand {d['beacon_id']}, Runde / round {d['round']})
 
 === Deutsch ===
-
+{de_pw}
 Prüfung ohne pytlock (nach dem Entpacken dieses ZIP):
 
 1. Datei entschlüsseln (ab der Zielrunde):
-     tle -d -o datei payload.age
+     {de_dec}
 
 2. Zeitstempel über das Chiffrat prüfen:
      openssl ts -verify -in payload.tsr -data payload.age -CAfile <TSA-Wurzelzertifikat>
 
 3. Zeitstempel über den Klartext prüfen (Salt aus secret.age):
-     tle -d secret.age            # zeigt JSON mit "salt" (hex)
+     {de_sec}   # zeigt JSON mit "salt" (hex)
      (printf '%s' <salt-hex> | xxd -r -p; cat datei) > commit.bin
      openssl ts -verify -in commitment.tsr -data commit.bin -CAfile <TSA-Wurzelzertifikat>
 
@@ -477,17 +538,17 @@ Einlieferungszeit = genTime des Zeitstempels:
 Ist "kind" in secret.age "folder", ist die entschlüsselte Datei ein ZIP mit dem Ordner.
 
 === English ===
-
+{en_pw}
 Verification without pytlock (after unpacking this ZIP):
 
 1. Decrypt the file (from the target round on):
-     tle -d -o file payload.age
+     {en_dec}
 
 2. Verify the timestamp over the ciphertext:
      openssl ts -verify -in payload.tsr -data payload.age -CAfile <TSA-root-certificate>
 
 3. Verify the timestamp over the plaintext (salt from secret.age):
-     tle -d secret.age            # shows JSON with "salt" (hex)
+     {de_sec}   # shows JSON with "salt" (hex)
      (printf '%s' <salt-hex> | xxd -r -p; cat file) > commit.bin
      openssl ts -verify -in commitment.tsr -data commit.bin -CAfile <TSA-root-certificate>
 
@@ -548,8 +609,13 @@ def read_meta(zf: zipfile.ZipFile) -> dict:
         raise FormatError(S.E_META_UNREADABLE.format(detail=exc)) from exc
     if meta.get("format") != FORMAT_NAME:
         raise FormatError(S.E_NO_META)
-    if meta.get("version") != FORMAT_VERSION:
-        raise FormatError(S.E_VERSION.format(version=meta.get("version")))
+    version = meta.get("version")
+    if version not in (FORMAT_VERSION, FORMAT_VERSION_PASSWORD):
+        raise FormatError(S.E_VERSION.format(version=version))
+    has_pw = isinstance(meta.get("password"), dict)
+    if (version == FORMAT_VERSION_PASSWORD) != has_pw or \
+            (has_pw and meta["password"].get("scheme") != PASSWORD_SCHEME):
+        raise FormatError(S.E_VERSION.format(version=version))
     if meta["drand"]["chain_hash"] != QUICKNET.chain_hash:
         raise FormatError(S.E_CHAIN)
     return meta
@@ -612,7 +678,11 @@ def check_ready(info: ContainerInfo, drand: DrandClient) -> int:
 
 def decrypt_file(path: Path, out_dir: Path, *, drand: DrandClient, tle: Tle,
                  anchors=None, progress: Progress | None = None,
-                 cancel: threading.Event | None = None) -> DecryptResult:
+                 cancel: threading.Event | None = None,
+                 password: str | None = None) -> DecryptResult:
+    """Ist der Container mit Kennwort geschützt, wirft die Funktion ohne
+    Kennwort PasswordRequired (erst wenn die Zielrunde erreicht ist) und bei
+    falschem Kennwort WrongPasswordError – beides vor dem Schreiben."""
     path = Path(path)
     out_dir = Path(out_dir)
     info = inspect(path, anchors=anchors, check_payload_hash=False)
@@ -620,10 +690,20 @@ def decrypt_file(path: Path, out_dir: Path, *, drand: DrandClient, tle: Tle,
     check_ready(info, drand)
     tle.network = drand.active_relay or tle.network
     tle.chain_hash = info.meta["drand"]["chain_hash"]
+    if info.password_required and not password:
+        raise PasswordRequired(info.password_hint)
 
     with _open(path) as zf:
         try:
-            secret = json.loads(tle.decrypt_bytes(zf.read(SECRET)).decode("utf-8"))
+            raw = tle.decrypt_bytes(zf.read(SECRET))
+            if info.password_required:
+                try:
+                    raw = agepw.decrypt_bytes(raw, password)
+                except agepw.WrongPassword:
+                    raise WrongPasswordError(info.password_hint) from None
+                except agepw.AgeError as exc:
+                    raise IntegrityError(S.E_SECRET.format(detail=exc)) from exc
+            secret = json.loads(raw.decode("utf-8"))
             salt = bytes.fromhex(secret["salt"])
         except TooEarly:
             check_ready(info, drand)
@@ -654,13 +734,25 @@ def decrypt_file(path: Path, out_dir: Path, *, drand: DrandClient, tle: Tle,
         total = zf.getinfo(PAYLOAD).file_size
         try:
             with zf.open(PAYLOAD) as fin, open(part, "wb") as fout:
-                tle.run_stream(
-                    tle.decrypt_args(), fin, fout,
-                    in_hooks=[h_payload.update],
-                    out_hooks=[h_plain.update, h_commit.update, count],
-                    progress=(lambda d: progress("decrypt", d, total)) if progress else None,
-                    cancel=cancel,
-                )
+                plain_hooks = [h_plain.update, h_commit.update, count]
+                sink = fout
+                if info.password_required:
+                    sink = agepw.DecryptingWriter(fout, password, hooks=plain_hooks)
+                    plain_hooks = []
+                try:
+                    tle.run_stream(
+                        tle.decrypt_args(), fin, sink,
+                        in_hooks=[h_payload.update],
+                        out_hooks=plain_hooks,
+                        progress=(lambda d: progress("decrypt", d, total)) if progress else None,
+                        cancel=cancel,
+                    )
+                    if sink is not fout:
+                        sink.close()
+                except agepw.WrongPassword:
+                    raise WrongPasswordError(info.password_hint) from None
+                except agepw.AgeError as exc:
+                    raise IntegrityError(S.E_PAYLOAD_PW.format(detail=exc)) from exc
             if h_payload.hexdigest() != info.meta["payload"]["sha256"]:
                 raise IntegrityError(S.E_HASH_PAYLOAD)
             if h_plain.hexdigest() != secret.get("sha256"):

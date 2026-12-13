@@ -56,3 +56,10 @@ def _tsa_down_reset():
     _tsa.reset_down()
     yield
     _tsa.reset_down()
+
+
+@pytest.fixture(autouse=True)
+def _fast_scrypt(monkeypatch):
+    """Kennwortschicht in Tests mit kleinem scrypt-Aufwand (Format unverändert)."""
+    from pytlock import agepw
+    monkeypatch.setattr(agepw, "LOG_N", 10)

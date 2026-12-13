@@ -80,3 +80,93 @@ def test_cli_format_both_and_html_alias(tmp_path, monkeypatch):
         cli.main(["encrypt", str(src), "--at", when, "--html"])
     out, only_html, html = seen[-1]
     assert out.name.endswith(".tlock.html") and only_html and html is None
+
+
+def _cli_env(monkeypatch, tmp_path, fake_tle, tsa, latest):
+    from conftest import FakeDrand
+    from pytlock import cli
+    monkeypatch.setenv("PYTLOCK_CONFIG", str(tmp_path / "none.json"))
+    monkeypatch.setenv("PYTLOCK_LANG", "de")
+    state = {"latest": latest}
+    monkeypatch.setattr(cli.Settings, "tle", lambda self: fake_tle)
+    monkeypatch.setattr(cli.Settings, "drand", lambda self: FakeDrand(state["latest"]))
+    orig = cli.Settings.load
+
+    def load(*a, **k):
+        s = orig(*a, **k)
+        s.post, s.anchors = tsa.post, tsa.anchors
+        return s
+    monkeypatch.setattr(cli.Settings, "load", staticmethod(load))
+    return state
+
+
+def test_cli_password_encrypt_info_decrypt(tmp_path, monkeypatch, fake_tle, tsa, capsys):
+    from pytlock import cli
+    from pytlock.drand import QUICKNET
+    latest = 20_000_000
+    state = _cli_env(monkeypatch, tmp_path, fake_tle, tsa, latest)
+    src = tmp_path / "a.txt"
+    src.write_text("Lösung")
+    pw = tmp_path / "pw.txt"
+    pw.write_text("Jahrgang 2026\n", encoding="utf-8")
+    when = (QUICKNET.round_time(latest + 50)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    out = tmp_path / "a.pytlock"
+    assert cli.main(["encrypt", str(src), "--at", when, "-o", str(out),
+                     "--password-file", str(pw), "--prefix", "FI 2026"]) == 0
+    capsys.readouterr()
+    assert cli.main(["info", str(out)]) == 0
+    assert "Kennwort: ja, Hinweis: fi-2026" in capsys.readouterr().out
+    state["latest"] = latest + 60
+    fake_tle.set_latest(latest + 60)
+    dest = tmp_path / "dest"
+    dest.mkdir()
+    # ohne Kennwort und ohne Terminal: klare Meldung, nichts geschrieben
+    monkeypatch.setattr("sys.stdin.isatty", lambda: False)
+    assert cli.main(["decrypt", str(out), "-d", str(dest)]) == 1
+    assert "Kennwort" in capsys.readouterr().err and not list(dest.iterdir())
+    bad = tmp_path / "bad.txt"
+    bad.write_text("falsch")
+    assert cli.main(["decrypt", str(out), "-d", str(dest), "--password-file", str(bad)]) == 1
+    assert "falsch" in capsys.readouterr().err
+    assert cli.main(["decrypt", str(out), "-d", str(dest), "--password-file", str(pw)]) == 0
+    assert (dest / "a.txt").read_text() == "Lösung"
+
+
+def test_cli_password_prompt_mismatch(tmp_path, monkeypatch, fake_tle, tsa, capsys):
+    from pytlock import cli
+    _cli_env(monkeypatch, tmp_path, fake_tle, tsa, 20_000_000)
+    src = tmp_path / "a.txt"
+    src.write_text("x")
+    answers = iter(["eins", "zwei"])
+    monkeypatch.setattr("sys.stdin.isatty", lambda: True)
+    monkeypatch.setattr(cli.getpass, "getpass", lambda prompt="": next(answers))
+    assert cli.main(["encrypt", str(src), "--at", "2h", "--password"]) == 1
+    assert "stimmen nicht überein" in capsys.readouterr().err
+    assert not list(tmp_path.glob("*.pytlock"))
+
+
+def test_cli_series_password(tmp_path, monkeypatch, fake_tle, tsa, capsys):
+    import json
+    from pytlock import cli, core
+    _cli_env(monkeypatch, tmp_path, fake_tle, tsa, 20_000_000)
+    files = []
+    for i in (1, 2):
+        f = tmp_path / f"l{i}.txt"
+        f.write_text(f"L{i}")
+        files.append(str(f))
+    sfile = tmp_path / "kurs.pytlock-serie"
+    start = (datetime.now() + timedelta(days=2)).strftime("%Y-%m-%dT08:00")
+    assert cli.main(["series", "init", str(sfile), *files, "--start", start,
+                     "--prefix", "fi-2026", "--password"]) == 0
+    data = json.loads(sfile.read_text(encoding="utf-8"))
+    assert data["password"] == {"hint": "fi-2026"}
+    monkeypatch.setattr("sys.stdin.isatty", lambda: False)
+    assert cli.main(["series", "run", str(sfile)]) == 1          # kein Kennwort
+    pw = tmp_path / "pw"
+    pw.write_text("geheim")
+    assert cli.main(["series", "run", str(sfile), "--password-file", str(pw)]) == 0
+    outs = sorted(tmp_path.glob("fi-2026-*.pytlock"))
+    assert len(outs) == 2
+    info = core.inspect(outs[0])
+    assert info.password_required and info.password_hint == "fi-2026"
+    assert "geheim" not in sfile.read_text(encoding="utf-8")

@@ -37,7 +37,9 @@ const S = ctx.pytlockSfx;
     const st = await S.status(client, opened.meta);
     Object.assign(res, { ready: st.ready, latest: st.latest, remaining: st.remaining });
     if (st.ready) {
-      const r = await S.decrypt(client, opened);
+      res.needsPassword = S.needsPassword(opened);
+      res.hint = S.passwordHint(opened);
+      const r = await S.decrypt(client, opened, null, process.env.PYTLOCK_TEST_PW || undefined);
       fs.writeFileSync(outPath, Buffer.from(r.bytes));
       res.filename = r.filename;
       res.size = r.bytes.length;
@@ -45,6 +47,7 @@ const S = ctx.pytlockSfx;
     res.ok = true;
   } catch (e) {
     res.error = String(e && e.message || e);
+    res.code = (e && e.code) || null;
   }
   // Sofort beenden: offene Anfragen an tote/stumme Relays (parallele Abfrage)
   // sollen den Testlauf nicht aufhalten – im Browser stören sie nicht.

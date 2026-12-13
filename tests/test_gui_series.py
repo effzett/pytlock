@@ -334,3 +334,41 @@ def test_series_prefix_run_and_reload(qtbot, tmp_path, fake_tle, tsa, monkeypatc
     assert t2.load(Path(t.file.text()))
     assert t2.prefix.text() == "ae" and t2.start_no.value() == 1
     assert [_cell(t2, r, 5) for r in range(2)] == ["fertig", "fertig"]
+
+
+def test_series_with_password(qtbot, tmp_path, fake_tle, tsa, monkeypatch):
+    import shutil
+    import subprocess
+    from pytlock import core
+    w, t = _window(qtbot, fake_tle, tsa, monkeypatch, tmp_path)
+    files = _files(tmp_path, 2)
+    t.add_paths(files)
+    t.prefix.setText("fi-2026")
+    _future(t)
+    t.pw.enable.setChecked(True)
+    t.refresh()
+    assert not t.go.isEnabled() and "Kennwort fehlt" in t.check_lbl.text()
+    t.pw.pw1.setText("geheim-2026")
+    t.pw.pw2.setText("geheim-2026")
+    t.refresh()
+    assert t.go.isEnabled(), t.check_lbl.text()
+    t.go.click()
+    qtbot.waitUntil(lambda: t.worker is None and bool(t.result.toPlainText()), timeout=30000)
+    assert "2 von 2 verschlüsselt" in t.result.toPlainText(), t.result.toPlainText()
+    sfile = Path(t.file.text())
+    data = json.loads(sfile.read_text(encoding="utf-8"))
+    assert data["password"] == {"hint": "fi-2026"}
+    assert "geheim-2026" not in sfile.read_text(encoding="utf-8")
+    out = files[0].parent / data["results"][0]["outputs"][0]
+    assert core.inspect(out).password_hint == "fi-2026"
+    # Serienliste mit Kennwort: streng vertraulich auf jeder Seite
+    t.pw.receipt.setChecked(True)
+    lst = tmp_path / "liste.pdf"
+    t.write_list(lst)
+    if shutil.which("pdftotext"):
+        txt = subprocess.run(["pdftotext", str(lst), "-"], capture_output=True, text=True).stdout
+        assert "geheim-2026" in txt and "STRENG VERTRAULICH" in txt
+    # neu laden: Schutz und Hinweis da, Kennwort muss neu eingegeben werden
+    w2, t2 = _window(qtbot, fake_tle, tsa, monkeypatch, tmp_path)
+    assert t2.load(sfile)
+    assert t2.pw.enabled() and t2.pw.hint_text() == "fi-2026" and t2.pw.password() is None

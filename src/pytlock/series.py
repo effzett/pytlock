@@ -139,6 +139,8 @@ class Series:
     path: Path | None = None             # Ort der Seriendatei
     prefix: str | None = None            # Kennzeichen: Namen <kennzeichen>-<nr>-<datum>
     start: int = 1                       # erste Nummer bei Kennzeichen (fest gespeichert)
+    password: bool = False               # mit Kennwort (das Kennwort selbst nie gespeichert)
+    password_hint: str | None = None     # öffentlicher Hinweis
 
     @property
     def name(self) -> str:
@@ -188,7 +190,12 @@ class Series:
                 raise ValueError(start_no)
         except (TypeError, ValueError) as exc:
             raise SeriesError(S.SER_BAD_FILE.format(detail=exc)) from exc
-        return cls(prefix=prefix, start=start_no, rule=rule, items=items,
+        pw = data.get("password")
+        if pw is not None and not isinstance(pw, dict):
+            raise SeriesError(S.SER_BAD_FILE.format(detail="password"))
+        return cls(prefix=prefix, start=start_no, rule=rule,
+                   password=pw is not None,
+                   password_hint=(str(pw.get("hint") or "").strip() or None) if pw else None, items=items,
                    out_dir=_abs(base, out["dir"]) if out.get("dir") else None,
                    fmt=fmt, results=results, path=path)
 
@@ -206,6 +213,8 @@ class Series:
                       for it in self.items],
             **({"naming": {"prefix": self.prefix, "start": int(self.start)}}
                if self.prefix else {}),
+            **({"password": {**({"hint": self.password_hint} if self.password_hint else {})}}
+               if self.password else {}),
             "output": {**({"dir": _rel(base, self.out_dir)} if self.out_dir else {}),
                        "format": self.fmt},
             "results": [{"source": _rel(base, r.source),
@@ -364,14 +373,19 @@ def run(series: Series, *, drand, tle, tsas=None, post=None, anchors=None,
         progress: ItemProgress | None = None, cancel: threading.Event | None = None,
         overwrite: bool = False, include_done: bool = False,
         on_item: Callable[[Outcome], None] | None = None,
-        notify: Callable[[str], None] | None = None) -> list[Outcome]:
+        notify: Callable[[str], None] | None = None,
+        password: str | None = None) -> list[Outcome]:
     """Verschlüsselt alle offenen Einträge der Reihe nach (Zeitstempel nicht
     parallel, um die TSA nicht zu fluten). Ein Fehler bei einer Datei hält die
     übrigen nicht auf. Nach jeder fertigen Datei wird die Seriendatei
     gespeichert. Ein Abbruch (cancel) beendet die Serie nach dem Speichern."""
+    if series.password and not password:
+        raise SeriesError(S.SER_PASSWORD_MISSING)
     plan = series.plan()
     outcomes: list[Outcome] = []
     kw = {} if post is None else {"post": post}
+    if series.password:
+        kw.update(password=password, password_hint=series.password_hint)
     for e in plan:
         if e.done and not include_done:
             o = Outcome(e.index, True, skipped=True, outputs=e.outputs)
@@ -429,7 +443,8 @@ def _record(series: Series, e: PlanEntry, res: core.EncryptResult) -> None:
 def new(path: Path, *, start: datetime, sources: list[Path], repeat: str = "weekly",
         every: int = 1, out_dir: Path | None = None,
         fmt: str = "pytlock", label: str | None = None, prefix: str | None = None,
-        start_number: int | None = None) -> Series:
+        start_number: int | None = None, password: bool = False,
+        password_hint: str | None = None) -> Series:
     """Neue Serie. label darf {n} enthalten (wird durch die Nummer ersetzt).
     Mit Kennzeichen beginnt die Nummerierung ohne start_number bei der nächsten
     freien Nummer im Ausgabeordner."""
@@ -450,7 +465,8 @@ def new(path: Path, *, start: datetime, sources: list[Path], repeat: str = "week
         start_number = naming.next_number(out or path.parent, pre)
     return Series(rule=rule, items=items,
                   out_dir=out, fmt=fmt, path=path, prefix=pre,
-                  start=int(start_number or 1))
+                  start=int(start_number or 1), password=password,
+                  password_hint=((password_hint or "").strip() or pre) if password else None)
 
 
 def slug(name: str) -> str:

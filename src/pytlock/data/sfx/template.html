@@ -55,6 +55,9 @@
   button.secondary { background: #E6EAF0; color: var(--ink); }
   button.secondary:hover { background: #DCE1E8; }
   button[disabled] { opacity: .5; cursor: default; }
+  .pw-row { display: flex; gap: 10px; align-items: center; margin: 0 0 14px; }
+  .pw-row label { font-weight: 600; }
+  .pw-row input { flex: 1; font: inherit; padding: 10px 12px; border: 1px solid #C9D0DA; border-radius: 10px; }
   .ok { color: var(--ok); }
   .bad { color: var(--err); }
   details { margin-top: 20px; color: var(--muted); font-size: 14px; }
@@ -93,11 +96,17 @@
       <dt data-i18n="dtSubmitted">Eingeliefert</dt><dd id="f-submitted">…</dd>
       <dt data-i18n="dtSize">Größe</dt><dd id="f-size">…</dd>
       <dt data-i18n="dtContainer">Container</dt><dd id="f-integrity">…</dd>
+      <dt id="f-pw-dt" data-i18n="dtPassword" hidden>Kennwort</dt><dd id="f-pw" hidden></dd>
     </dl>
 
     <div id="status" class="status">
       <h2 id="s-title"><span class="spinner"></span><span data-i18n="asking">Frage das drand-Netz …</span></h2>
       <p id="s-text" data-i18n="askingText">Der Zeitpunkt wird beim drand-Netz geprüft, nicht an der Uhr dieses Rechners.</p>
+    </div>
+
+    <div id="pw-row" class="pw-row" hidden>
+      <label for="pw" data-i18n="pwLabel">Kennwort</label>
+      <input id="pw" type="password" autocomplete="off" spellcheck="false">
     </div>
 
     <div class="actions">
@@ -189,7 +198,11 @@
       relayText: 'Nur nötig, wenn die eingebauten Adressen nicht mehr erreichbar sind. Die Antwort '
         + 'wird gegen den eingebauten Schlüssel des drand-Netzes geprüft; ein falsches Relay kann '
         + 'nichts vortäuschen.',
-      relayTry: 'Verbinden', relayBad: 'Bitte eine Adresse mit https:// angeben.'
+      relayTry: 'Verbinden', relayBad: 'Bitte eine Adresse mit https:// angeben.',
+      dtPassword: 'Kennwort', pwYes: 'zusätzlich mit Kennwort geschützt', pwHint: 'Hinweis: {0}',
+      pwLabel: 'Kennwort', phPassword: 'Prüfe Kennwort …',
+      pwEnter: 'Bitte das Kennwort eingeben und dann auf „Entschlüsseln“ klicken.',
+      pwWrong: 'Das Kennwort ist falsch. Bitte erneut eingeben.'
     },
     en: {
       docTitle: 'Time-locked file – pytlock',
@@ -228,7 +241,11 @@
       relayText: 'Only needed if the built-in addresses can no longer be reached. The answer is '
         + 'checked against the drand network key built into this file; a wrong relay cannot fake '
         + 'anything.',
-      relayTry: 'Connect', relayBad: 'Please enter an address starting with https://.'
+      relayTry: 'Connect', relayBad: 'Please enter an address starting with https://.',
+      dtPassword: 'Password', pwYes: 'additionally password-protected', pwHint: 'hint: {0}',
+      pwLabel: 'Password', phPassword: 'Checking password …',
+      pwEnter: 'Please enter the password and then click “Decrypt”.',
+      pwWrong: 'The password is wrong. Please try again.'
     }
   };
   var L = S.setLang(S.detectLang(window.navigator));
@@ -302,6 +319,11 @@
       ? fmtDate(times[0]) + ' (' + tr('stampOf') + ', ' + (m.timestamps[0].tsa_name || 'TSA') + ')'
       : tr('unknown');
     $('f-size').textContent = fmtSize(m.payload.size) + ' (' + tr('encrypted') + ')';
+    if (S.needsPassword(opened)) {
+      var hint = S.passwordHint(opened);
+      $('f-pw').textContent = tr('pwYes') + (hint ? ' – ' + tr('pwHint', hint) : '');
+      $('f-pw').hidden = false; $('f-pw-dt').hidden = false;
+    }
     $('f-integrity').innerHTML = opened.payloadOk
       ? '<span class="ok">' + tr('intact') + '</span> ' + tr('intactNote')
       : '<span class="bad">' + tr('damaged') + '</span>';
@@ -319,8 +341,10 @@
     var p = client ? Promise.resolve(client) : S.connect(pins).then(function (c) { client = c; return c; });
     return p.then(function (c) { return S.status(c, opened.meta); }).then(function (st) {
       if (st.ready) {
-        setStatus('ready', tr('released'), tr('releasedText'));
+        setStatus('ready', tr('released'),
+                  tr('releasedText') + (S.needsPassword(opened) ? ' ' + tr('pwEnter') : ''));
         show('b-decrypt', true);
+        if (S.needsPassword(opened)) { show('pw-row', true); $('pw').focus(); }
       } else {
         remaining = st.remaining;
         var box = $('status');
@@ -357,16 +381,31 @@
   }
 
   function decrypt() {
+    var password = S.needsPassword(opened) ? $('pw').value : undefined;
+    if (S.needsPassword(opened) && !password) {
+      setStatus('ready', tr('released'), tr('pwEnter'));
+      $('pw').focus();
+      return;
+    }
     show('b-decrypt', false);
-    var phases = { secret: tr('phSecret'), payload: tr('phPayload'), verify: tr('phVerify') };
-    S.decrypt(client, opened, function (ph) { setStatus('', phases[ph] || '…', '', true); })
+    var phases = { secret: tr('phSecret'), payload: tr('phPayload'), verify: tr('phVerify'),
+                   password: tr('phPassword') };
+    S.decrypt(client, opened, function (ph) { setStatus('', phases[ph] || '…', '', true); }, password)
       .then(function (r) {
         result = r;
+        show('pw-row', false);
+        $('pw').value = '';
         saveBytes(r.bytes, r.filename);
         setStatus('ready', tr('decrypted', r.filename), tr('decryptedText', fmtSize(r.bytes.length)));
         show('b-save', true);
       })
       .catch(function (e) {
+        if (e && e.code === 'wrongPassword') {
+          setStatus('error', tr('failed'), tr('pwWrong'));
+          show('b-decrypt', true);
+          $('pw').value = ''; $('pw').focus();
+          return;
+        }
         if (S.isTooEarly(e)) { check(); return; }
         setStatus('error', tr('failed'), msg(e));
         show('b-retry', true);
@@ -374,6 +413,9 @@
   }
 
   $('b-decrypt').addEventListener('click', decrypt);
+  $('pw').addEventListener('keydown', function (ev) {
+    if (ev.key === 'Enter' && !$('b-decrypt').hidden) decrypt();
+  });
   $('b-save').addEventListener('click', function () { if (result) saveBytes(result.bytes, result.filename); });
   $('b-retry').addEventListener('click', check);
   $('b-relay').addEventListener('click', useRelay);

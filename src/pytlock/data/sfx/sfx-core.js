@@ -9,6 +9,8 @@
  *    Signatur jeder Runde dagegen.
  *  - Die lokale Uhr wird nicht verwendet. Ob die Zielrunde erreicht ist, sagt
  *    allein das drand-Netz; vorher existiert der Schlüssel nicht.
+ *  - Format 2: innen zusätzlich eine age-Kennwortdatei (scrypt), siehe
+ *    ageScryptDecrypt; gleiche Bytes wie pytlock/agepw.py und age.
  */
 (function (root) {
   'use strict';
@@ -34,6 +36,9 @@
       hashPlain: 'SHA-256 des Klartexts weicht ab',
       commit: 'Commitment passt nicht zum Klartext',
       size: 'Größe des Klartexts weicht ab',
+      needPw: 'Diese Datei ist zusätzlich mit einem Kennwort geschützt.',
+      wrongPw: 'Das Kennwort ist falsch.',
+      ageBad: 'Kennwortschicht beschädigt: {0}',
       fallbackName: 'entschluesselt.bin'
     },
     en: {
@@ -54,6 +59,9 @@
       hashPlain: 'SHA-256 of the plaintext differs',
       commit: 'Commitment does not match the plaintext',
       size: 'Plaintext size differs',
+      needPw: 'This file is additionally protected with a password.',
+      wrongPw: 'The password is wrong.',
+      ageBad: 'Password layer damaged: {0}',
       fallbackName: 'decrypted.bin'
     }
   };
@@ -189,12 +197,118 @@
     });
     var meta = JSON.parse(utf8(entries['pytlock.json']));
     if (meta.format !== 'pytlock') throw new Error(t('noMeta'));
-    if (meta.version !== 1) throw new Error(t('version', meta.version));
+    var hasPw = !!(meta.password && typeof meta.password === 'object');
+    if ((meta.version !== 1 && meta.version !== 2) || (meta.version === 2) !== hasPw ||
+        (hasPw && meta.password.scheme !== 'age-scrypt')) {
+      throw new Error(t('version', meta.version));
+    }
     if (meta.drand.chain_hash !== pins.chainHash) {
       throw new Error(t('chain'));
     }
     var payloadOk = sha256hex(entries['payload.age']) === meta.payload.sha256;
     return { entries: entries, meta: meta, payloadOk: payloadOk };
+  }
+
+  // ---------------------------------------------------------------- Kennwort
+  // age-Datei mit scrypt-Empfänger entschlüsseln (https://c2sp.org/age).
+
+  var AGE_V1 = 'age-encryption.org/v1';
+  var AGE_LABEL = 'age-encryption.org/v1/scrypt';
+  var AGE_CHUNK = 64 * 1024 + 16;
+  var AGE_MAX_LOG_N = 22;
+
+  function codeError(code, message) {
+    var e = new Error(message); e.code = code; return e;
+  }
+  function ageBad(why) { return codeError('ageBad', t('ageBad', why)); }
+
+  function b64raw(s, size) {
+    if (!/^[A-Za-z0-9+/]*$/.test(s) || s.length % 4 === 1) throw ageBad('base64');
+    var out = b64ToBytes(s + '==='.slice(0, (4 - s.length % 4) % 4));
+    if (out.length !== size) throw ageBad('base64');
+    return out;
+  }
+  function concat(a, b) {
+    var o = new Uint8Array(a.length + b.length); o.set(a, 0); o.set(b, a.length); return o;
+  }
+  function indexOf(u8, pat, from) {
+    outer: for (var i = from || 0; i <= u8.length - pat.length; i++) {
+      for (var j = 0; j < pat.length; j++) if (u8[i + j] !== pat[j]) continue outer;
+      return i;
+    }
+    return -1;
+  }
+  function eq(a, b) {
+    if (a.length !== b.length) return false;
+    var d = 0;
+    for (var i = 0; i < a.length; i++) d |= a[i] ^ b[i];
+    return d === 0;
+  }
+  function chunkNonce(counter, last) {
+    var n = new Uint8Array(12);
+    for (var i = 10, c = counter; i >= 0 && c > 0; i--) { n[i] = c % 256; c = Math.floor(c / 256); }
+    n[11] = last ? 1 : 0;
+    return n;
+  }
+
+  // -> Promise<Uint8Array>; Fehler mit code 'wrongPassword' oder 'ageBad'
+  function ageScryptDecrypt(u8, password) {
+    var T = lib(), enc = new TextEncoder();
+    return Promise.resolve().then(function () {
+      var macAt = indexOf(u8, enc.encode('\n--- '), 0);
+      if (macAt < 0 || macAt > 16384) throw ageBad('header');
+      var nl = indexOf(u8, [10], macAt + 1);
+      if (nl < 0) throw ageBad('header');
+      var lines = utf8(u8.subarray(0, nl)).split('\n');
+      if (lines[0] !== AGE_V1) throw ageBad('version');
+      var a = (lines[1] || '').split(' ');
+      if (a.length !== 4 || a[0] !== '->' || a[1] !== 'scrypt' || !/^[1-9][0-9]*$/.test(a[3])) {
+        throw ageBad('stanza');
+      }
+      var logN = Number(a[3]);
+      if (logN > AGE_MAX_LOG_N) throw ageBad('work factor');
+      var body = '', i = 2;
+      for (;;) {
+        var line = lines[i];
+        if (line === undefined || line.charAt(0) === '-') throw ageBad('header');
+        body += line; i++;
+        if (line.length < 64) break;
+        if (line.length !== 64) throw ageBad('header');
+      }
+      if (i !== lines.length - 1 || lines[i].indexOf('--- ') !== 0) throw ageBad('stanza');
+      var salt = b64raw(a[2], 16), wrapped = b64raw(body, 32), mac = b64raw(lines[i].slice(4), 32);
+      var pw = enc.encode(String(password).normalize('NFC'));
+      return T.scryptAsync(pw, concat(enc.encode(AGE_LABEL), salt),
+                           { N: Math.pow(2, logN), r: 8, p: 1, dkLen: 32, maxmem: Math.pow(2, 31) })
+        .then(function (wrapKey) {
+          var fileKey = new T.ChaCha20Poly1305(wrapKey).open(new Uint8Array(12), wrapped);
+          if (!fileKey) throw codeError('wrongPassword', t('wrongPw'));
+          var hk = T.hkdf(T.sha256, fileKey, undefined, 'header', 32);
+          if (!eq(T.hmac(T.sha256, hk, u8.subarray(0, macAt + 4)), mac)) throw ageBad('MAC');
+          var nonce = u8.subarray(nl + 1, nl + 17);
+          if (nonce.length !== 16) throw ageBad('nonce');
+          var aead = new T.ChaCha20Poly1305(T.hkdf(T.sha256, fileKey, nonce, 'payload', 32));
+          var rest = u8.subarray(nl + 17);
+          if (!rest.length) throw ageBad('payload');
+          var parts = [], total = 0, counter = 0;
+          for (var pos = 0; pos < rest.length; pos += AGE_CHUNK) {
+            var last = pos + AGE_CHUNK >= rest.length;
+            var pt = aead.open(chunkNonce(counter, last), rest.subarray(pos, pos + AGE_CHUNK));
+            if (!pt) throw ageBad('chunk ' + counter);
+            if (last && !pt.length && counter > 0) throw ageBad('empty final chunk');
+            parts.push(pt); total += pt.length; counter++;
+          }
+          var out = new Uint8Array(total), o = 0;
+          parts.forEach(function (p) { out.set(p, o); o += p.length; });
+          return out;
+        });
+    });
+  }
+
+  function needsPassword(opened) { return !!opened.meta.password; }
+  function passwordHint(opened) {
+    var h = opened.meta.password && opened.meta.password.hint;
+    return typeof h === 'string' && h ? h : null;
   }
 
   // ---------------------------------------------------------------- drand
@@ -241,20 +355,32 @@
     });
   }
 
-  function decrypt(client, opened, onPhase) {
+  function u8of(b) { return new Uint8Array(b.buffer, b.byteOffset, b.byteLength); }
+
+  function decrypt(client, opened, onPhase, password) {
     var T = lib();
     var phase = onPhase || function () {};
     var meta = opened.meta;
+    var pw = needsPassword(opened);
     var secret, plain;
+    if (pw && !password) return Promise.reject(codeError('needPassword', t('needPw')));
     phase('secret');
     return T.timelockDecrypt(bytesToBinaryString(opened.entries['secret.age']), client)
+      .then(function (s) {
+        if (!pw) return u8of(s);
+        phase('password');
+        return ageScryptDecrypt(u8of(s), password);
+      })
       .then(function (s) {
         secret = JSON.parse(utf8(s));
         phase('payload');
         return T.timelockDecrypt(bytesToBinaryString(opened.entries['payload.age']), client);
       })
       .then(function (pt) {
-        plain = new Uint8Array(pt.buffer, pt.byteOffset, pt.byteLength);
+        return pw ? ageScryptDecrypt(u8of(pt), password) : u8of(pt);
+      })
+      .then(function (p) {
+        plain = p;
         phase('verify');
         if (!opened.payloadOk) throw new Error(t('hashPayload'));
         if (sha256hex(plain) !== secret.sha256) throw new Error(t('hashPlain'));
@@ -283,6 +409,7 @@
     b64ToBytes: b64ToBytes, readZip: readZip, openContainer: openContainer,
     makeClient: makeClient, connect: connect, status: status, decrypt: decrypt,
     safeFilename: safeFilename, isTooEarly: isTooEarly, sha256hex: sha256hex, hex: hex,
+    ageScryptDecrypt: ageScryptDecrypt, needsPassword: needsPassword, passwordHint: passwordHint,
     detectLang: detectLang, setLang: setLang, getLang: getLang, t: t
   };
 })(typeof window !== 'undefined' ? window : globalThis);

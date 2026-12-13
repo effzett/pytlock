@@ -104,13 +104,13 @@ def server():
     s.close()
 
 
-def _make_html(tmp_path, server, tsa, data: bytes, round_no: int, pins=None) -> Path:
+def _make_html(tmp_path, server, tsa, data: bytes, round_no: int, pins=None, **kw) -> Path:
     tle = Tle(command=_real_tle(), network=server.url)
     src = tmp_path / "Lösung Aufgabe 3.pdf"
     src.write_bytes(data)
     container = tmp_path / "c.pytlock"
     core.encrypt_file(src, container, CHAIN.round_time(round_no), drand=FakeChainDrand(server),
-                      tle=tle, post=tsa.post, anchors=tsa.anchors, allow_past=True)
+                      tle=tle, post=tsa.post, anchors=tsa.anchors, allow_past=True, **kw)
     html = tmp_path / ("c" + sfx.SUFFIX)
     pins = pins or {"chainHash": NET["chain_hash"], "publicKey": NET["public_key"],
                     "relays": [server.url]}
@@ -118,9 +118,13 @@ def _make_html(tmp_path, server, tsa, data: bytes, round_no: int, pins=None) -> 
     return html
 
 
-def _run_node(html: Path, out: Path) -> dict:
+def _run_node(html: Path, out: Path, password: str | None = None) -> dict:
+    env = dict(os.environ)
+    env.pop("PYTLOCK_TEST_PW", None)
+    if password:
+        env["PYTLOCK_TEST_PW"] = password
     p = subprocess.run(["node", str(HERE / "js" / "run_sfx.cjs"), str(html), str(out)],
-                       capture_output=True, text=True, encoding="utf-8", timeout=120)
+                       capture_output=True, text=True, encoding="utf-8", timeout=120, env=env)
     assert p.returncode == 0, p.stderr
     return json.loads(p.stdout.strip().splitlines()[-1])
 
@@ -185,3 +189,16 @@ def test_dead_and_hanging_relays_do_not_block(tmp_path, server, tsa):
         assert (tmp_path / "out.bin").read_bytes() == b"parallel\n"
     finally:
         hang.close()
+
+
+def test_password_container_in_page_code(tmp_path, server, tsa):
+    data = os.urandom(150_000)
+    html = _make_html(tmp_path, server, tsa, data, 1001, password="Kurs-2026", password_hint="fi")
+    res = _run_node(html, tmp_path / "out.bin")                     # ohne Kennwort
+    assert res["ok"] is False and res["code"] == "needPassword"
+    assert res["needsPassword"] is True and res["hint"] == "fi"
+    res = _run_node(html, tmp_path / "out.bin", password="falsch")
+    assert res["ok"] is False and res["code"] == "wrongPassword"
+    res = _run_node(html, tmp_path / "out.bin", password="Kurs-2026")
+    assert res["ok"], res
+    assert (tmp_path / "out.bin").read_bytes() == data

@@ -258,6 +258,12 @@ class EncryptTab(OpPanel):
         self.prefix.setPlaceholderText(S.LBL_PREFIX_HINT)
         self.prefix.setMaxLength(40)
         self.prefix.textChanged.connect(lambda *_: self._suggest_output(force=False))
+        # Kennwort als zweites Schloss (Hinweis vorbelegt mit dem Kennzeichen)
+        from .password import PasswordBox
+        self.pw = PasswordBox()
+        self.pw.set_prefix(naming.normalize(self.prefix.text()))
+        self.prefix.textChanged.connect(lambda t: self.pw.set_prefix(naming.normalize(t)))
+        self._last_password: str | None = None
 
         # Ausgabeformat: eine oder beide Dateien aus demselben Container
         self._fmt_busy = False
@@ -311,6 +317,7 @@ class EncryptTab(OpPanel):
         form.addRow(S.LBL_OUTPUT, r3)
         form.addRow("", self.also_lbl)
         form.addRow(S.LBL_LABEL, self.label)
+        form.addRow("", self.pw)
 
         lay = QVBoxLayout(self)
         lay.addLayout(form)
@@ -472,6 +479,8 @@ class EncryptTab(OpPanel):
             problem = S.E_NOT_ABSOLUTE.format(path=out)
         elif out.is_dir():
             problem = S.E_OUTPUT_IS_DIR.format(path=out)
+        if problem is None:
+            problem = self.pw.problem()
         if problem:
             self.result.setPlainText(S.MSG_ERROR.format(detail=problem))
             return
@@ -487,6 +496,9 @@ class EncryptTab(OpPanel):
         st = self.settings
         self_decrypting = self.only_html()
         label = self.label.text().strip() or None
+        password = self.pw.password()
+        hint = self.pw.hint_text()
+        self._last_password = password
 
         def job(cancel, progress):
             return core.encrypt_file(src, out, target, drand=st.drand(), tle=st.tle(),
@@ -494,7 +506,8 @@ class EncryptTab(OpPanel):
                                      progress=progress, cancel=cancel,
                                      self_decrypting=self_decrypting, overwrite=overwrite,
                                      html_copy=html_copy, label=label,
-                                     notify=lambda msg: progress(msg, 0, 0))
+                                     notify=lambda msg: progress(msg, 0, 0),
+                                     password=password, password_hint=hint)
 
         self.start(job, self._done, [self.go])
 
@@ -541,8 +554,11 @@ class EncryptTab(OpPanel):
     def write_receipt(self, path: Path) -> None:
         from .. import report
         from .report_pdf import write_pdf
+        res = self.last_result
+        secret = self._last_password if (res.password and self.pw.in_receipt()) else None
         try:
-            write_pdf(report.receipt_html(self.last_result), path, title=S.RPT_RECEIPT_TITLE)
+            write_pdf(report.receipt_html(res, password=secret), path, title=S.RPT_RECEIPT_TITLE,
+                      header=S.RPT_CONFIDENTIAL if secret else None)
         except OSError as exc:
             QMessageBox.warning(self, S.APP_TITLE, S.MSG_ERROR.format(detail=exc))
             return
@@ -579,7 +595,7 @@ class DecryptTab(OpPanel):
         out_btn = QPushButton(S.BTN_CHOOSE)
         out_btn.clicked.connect(self._choose_dir)
         self.go = QPushButton(S.BTN_DECRYPT)
-        self.go.clicked.connect(self._run)
+        self.go.clicked.connect(lambda: self._run())
         self.go.setEnabled(False)
 
         form = _form()
@@ -645,7 +661,11 @@ class DecryptTab(OpPanel):
         self.details.setText(text)
         self.go.setEnabled(True)
 
-    def _run(self):
+    def ask_password(self, hint: str | None, wrong: bool) -> str | None:
+        from .password import ask_password
+        return ask_password(self, hint, wrong)
+
+    def _run(self, password: str | None = None):
         if not self.info:
             return
         path = self.info.path
@@ -662,11 +682,19 @@ class DecryptTab(OpPanel):
 
         def job(cancel, progress):
             return core.decrypt_file(path, out, drand=st.drand(), tle=st.tle(),
-                                     anchors=st.anchors, progress=progress, cancel=cancel)
+                                     anchors=st.anchors, progress=progress, cancel=cancel,
+                                     password=password)
 
         self.start(job, self._done, [self.go])
 
     def on_failed(self, exc):
+        if isinstance(exc, (core.PasswordRequired, core.WrongPasswordError)):
+            pw = self.ask_password(exc.hint, isinstance(exc, core.WrongPasswordError))
+            if pw:
+                self._run(password=pw)
+            else:
+                self.result.setPlainText(S.PW_CANCELLED)
+            return
         if isinstance(exc, core.NotYet):
             self.remaining = exc.remaining_seconds
             self.unlock_text = _local(exc.unlock_time)
@@ -781,7 +809,8 @@ class MainWindow(QMainWindow):
             "enc_src": e.src.text(), "enc_when": e.when.dateTime(), "enc_out": e.out.text(),
             "enc_sfx": e.sfx.isChecked(), "enc_pytlock": e.fmt_pytlock.isChecked(),
             "enc_label": e.label.text(), "enc_last": e.last_result,
-            "enc_prefix": e.prefix.text(),
+            "enc_prefix": e.prefix.text(), "enc_pw": e.pw.state(),
+            "enc_last_pw": e._last_password,
             "enc_result": e.result.toPlainText(),
             "dec_src": d.src.text(), "dec_outdir": d.outdir.text(),
             "dec_info": d.info, "dec_inspected": d._inspected,
@@ -811,6 +840,8 @@ class MainWindow(QMainWindow):
         e.prefix.blockSignals(True)
         e.prefix.setText(st["enc_prefix"])
         e.prefix.blockSignals(False)
+        e.pw.set_state(st["enc_pw"])
+        e._last_password = st["enc_last_pw"]
         if st["enc_last"] is not None:
             e.last_result = st["enc_last"]
             e.receipt_btn.setEnabled(True)

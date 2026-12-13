@@ -654,3 +654,112 @@ def test_prefix_names_and_numbers(qtbot, tmp_path, fake_tle, tsa, monkeypatch):
     assert w2.enc.prefix.text() == ""          # TestSettings liest die Datei nicht …
     from pytlock.config import Settings
     assert Settings.load().prefix == "FI 2026"  # … die echte Einstellung schon
+
+
+def _pdf_text(path):
+    import subprocess
+    return subprocess.run(["pdftotext", str(path), "-"], capture_output=True,
+                          text=True).stdout
+
+
+def test_password_encrypt_receipt_decrypt_via_gui(qtbot, tmp_path, fake_tle, tsa, monkeypatch):
+    import shutil
+    from pytlock import core
+    monkeypatch.setenv("PYTLOCK_CONFIG", str(tmp_path / "cfg.json"))
+    st = TestSettings(fake_tle, tsa, LATEST)
+    w = MainWindow(st)
+    qtbot.addWidget(w)
+    e = w.enc
+    e.sfx.setChecked(False)
+    src = tmp_path / "loesung.txt"
+    src.write_text("42")
+    target = QUICKNET.round_time(LATEST + 50) - timedelta(seconds=1)
+    e.src.setText(str(src))
+    e.when.setDateTime(QDateTime.fromSecsSinceEpoch(int(target.timestamp())))
+    e.prefix.setText("fi-2026")
+    assert not e.pw.fields.isVisibleTo(e)
+    e.pw.enable.setChecked(True)
+    assert e.pw.fields.isVisibleTo(e) and e.pw.hint.text() == "fi-2026"   # vorbelegt
+    e.pw.pw1.setText("Kurs-Geheim-26")
+    e.pw.pw2.setText("anders")
+    e.go.click()
+    assert "stimmen nicht überein" in e.result.toPlainText() and e.worker is None
+    e.pw.pw2.setText("Kurs-Geheim-26")
+    e.go.click()
+    qtbot.waitUntil(lambda: e.worker is None and "Fertig" in e.result.toPlainText(), timeout=20000)
+    out = e.last_result.output
+    info = core.inspect(out)
+    assert info.password_required and info.password_hint == "fi-2026"
+
+    # Beleg: ohne Häkchen kein Kennwort, mit Häkchen dunkelrot + Vermerk auf jeder Seite
+    plain = tmp_path / "beleg.pdf"
+    e.write_receipt(plain)
+    if shutil.which("pdftotext"):
+        t = _pdf_text(plain)
+        assert "Kurs-Geheim-26" not in t and "mit Kennwort geschützt" in t
+        assert "STRENG VERTRAULICH" not in t
+    e.pw.receipt.setChecked(True)
+    secret = tmp_path / "beleg-geheim.pdf"
+    e.write_receipt(secret)
+    assert secret.read_bytes().startswith(b"%PDF")
+    if shutil.which("pdftotext"):
+        t = _pdf_text(secret)
+        assert "Kurs-Geheim-26" in t and t.count("STRENG VERTRAULICH") >= 2
+
+    # Entschlüsseln: Abfrage, erst falsch, dann richtig
+    st.latest = LATEST + 60
+    fake_tle.set_latest(LATEST + 60)
+    answers = iter(["falsch", "Kurs-Geheim-26"])
+    asked = []
+
+    def ask(hint, wrong):
+        asked.append((hint, wrong))
+        return next(answers)
+    w.dec.ask_password = ask
+    w.dec.src.setText(str(out))
+    w.dec._inspect()
+    qtbot.waitUntil(lambda: w.dec.go.isEnabled(), timeout=20000)
+    assert "Kennwort: ja, Hinweis: fi-2026" in w.dec.details.text()
+    (tmp_path / "o").mkdir()
+    w.dec.outdir.setText(str(tmp_path / "o"))
+    w.dec.go.click()
+    qtbot.waitUntil(lambda: "Entschlüsselt" in w.dec.result.toPlainText(), timeout=20000)
+    assert asked == [("fi-2026", False), ("fi-2026", True)]
+    assert (tmp_path / "o" / "loesung.txt").read_text() == "42"
+
+
+def test_password_prompt_cancelled(qtbot, tmp_path, fake_tle, tsa):
+    from pytlock import core
+    src = tmp_path / "a.txt"
+    src.write_text("x")
+    out = tmp_path / "a.pytlock"
+    core.encrypt_file(src, out, QUICKNET.round_time(LATEST + 50) - timedelta(seconds=1),
+                      drand=FakeDrand(LATEST), tle=fake_tle, post=tsa.post,
+                      anchors=tsa.anchors, password="pw")
+    st = TestSettings(fake_tle, tsa, LATEST + 60)
+    fake_tle.set_latest(LATEST + 60)
+    w = MainWindow(st)
+    qtbot.addWidget(w)
+    w.dec.ask_password = lambda hint, wrong: None
+    w.dec.src.setText(str(out))
+    w.dec._inspect()
+    qtbot.waitUntil(lambda: w.dec.go.isEnabled(), timeout=20000)
+    w.dec.go.click()
+    qtbot.waitUntil(lambda: "Kein Kennwort" in w.dec.result.toPlainText(), timeout=20000)
+    assert not (tmp_path / "a.txt.part").exists()
+
+
+def test_password_box_survives_language_switch(qtbot, tmp_path, fake_tle, tsa, monkeypatch):
+    from pytlock import strings as S
+    w = MainWindow(TestSettings(fake_tle, tsa, LATEST))
+    qtbot.addWidget(w)
+    w.enc.pw.enable.setChecked(True)
+    w.enc.pw.pw1.setText("abc")
+    w.enc.pw.pw2.setText("abc")
+    w.enc.pw.hint.setText("Kurs B")
+    try:
+        assert w.change_language("en")
+        assert w.enc.pw.enabled() and w.enc.pw.password() == "abc"
+        assert w.enc.pw.hint_text() == "Kurs B"
+    finally:
+        S.set_language("de")
