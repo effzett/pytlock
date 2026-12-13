@@ -574,10 +574,21 @@ schafft der Download im Terminal per \texttt{curl}, wie in
 \section{Versionsgeschichte}
 \newcommand{\version}[2]{\par\Needspace{6\baselineskip}\medskip\noindent{\sffamily\bfseries\color{akzent}Version #1}\hfill{\sffamily\small\color{gray}#2}\par\nobreak}
 
-\version{0.7.0}{13.\,12.\,2026}
+\version{0.7.1}{13.\,12.\,2026}
   \begin{itemize}[topsep=1pt,itemsep=1pt]
+    \item Verschlüsseln: Der verbindliche Freigabezeitpunkt (erste drand-Runde
+          zum gewählten Zeitpunkt) steht groß neben dem Datumsfeld. Es gilt
+          genau die angezeigte Minute; zuvor wurden unsichtbare Sekunden
+          mitgenommen.
+    \item Unter den Feldern steht, was vor der Freigabe für jeden sichtbar ist
+          (Dateiname, Bezeichnung, Kennwort-Hinweis) und was verborgen bleibt.
+          Tooltips erklären Kennzeichen, Bezeichnung und Kennwort-Hinweis.
     \item Kompatibilitätszusage: Alle Formatversionen bleiben lesbar,
           abgesichert durch eingefrorene Referenz-Container in den Tests.
+  \end{itemize}
+
+\version{0.7.0}{13.\,12.\,2026}
+  \begin{itemize}[topsep=1pt,itemsep=1pt]
     \item Neu: Kennwort als zweites Schloss (innen age/scrypt, außen tlock,
           Containerformat 2). Öffentlicher Kennwort-Hinweis, vorbelegt mit dem
           Kennzeichen. Abfrage beim Entschlüsseln in pytlock und auf der
