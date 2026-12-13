@@ -11,7 +11,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-15, windows-latest]
+        # Ubuntu fest: ubuntu-latest wechselte im Dez. 2026 auf 26.04, dort scheitert
+        # apt-get update am vorinstallierten Microsoft-Paketquellen-Eintrag (403).
+        os: [ubuntu-24.04, macos-15, windows-latest]
     runs-on: ${{ matrix.os }}
     defaults:
       run:
