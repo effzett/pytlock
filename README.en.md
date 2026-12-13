@@ -189,6 +189,13 @@ The user interface writes `language` (`de` or `en`) itself when you switch; the
 other entries are kept. The environment variable `PYTLOCK_LANG` takes
 precedence; without either, the system language applies.
 
+## Citing
+
+Citation metadata is in [CITATION.cff](CITATION.cff) (GitHub: “Cite this
+repository”). Releases are archived with a DOI through the Zenodo integration,
+which reads [.zenodo.json](.zenodo.json). Both files must agree (checked by
+`tests/test_citation.py`).
+
 ## License
 
 MIT. Bundled third-party software: [packaging/THIRD_PARTY.txt](packaging/THIRD_PARTY.txt).

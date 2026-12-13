@@ -191,6 +191,13 @@ Optional in `~/.pytlock.json`:
 übrigen Einträge bleiben erhalten. Vorrang hat die Umgebungsvariable
 `PYTLOCK_LANG`, ohne beides gilt die Systemsprache.
 
+## Zitieren
+
+Metadaten zum Zitieren stehen in [CITATION.cff](CITATION.cff) (GitHub: „Cite
+this repository“). Releases werden über die Zenodo-Anbindung mit DOI archiviert;
+Zenodo liest dafür [.zenodo.json](.zenodo.json). Beide Dateien müssen
+übereinstimmen (geprüft von `tests/test_citation.py`).
+
 ## Lizenz
 
 MIT. Mitgelieferte Drittsoftware: [packaging/THIRD_PARTY.txt](packaging/THIRD_PARTY.txt).

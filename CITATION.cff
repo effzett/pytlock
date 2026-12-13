@@ -1,0 +1,35 @@
+cff-version: 1.2.0
+message: "If you use pytlock, please cite it using the metadata below."
+type: software
+title: "pytlock: A Cross-Platform Application for Verifiable Time-Lock Encryption and Scheduled Document Release"
+authors:
+  - family-names: Zimmermann
+    given-names: Frank
+    email: fz@zenmeister.de
+repository-code: "https://github.com/effzett/pytlock"
+url: "https://github.com/effzett/pytlock"
+license: MIT
+abstract: >-
+  pytlock is a desktop application (Python, Qt) and command-line tool for
+  macOS, Windows and Linux that encrypts files and folders so that they can
+  only be decrypted from a chosen point in time. The time lock relies on
+  timelock encryption with the drand threshold network (League of Entropy,
+  quicknet): the decryption key does not exist before the target round, so
+  changing the local clock does not help. Ciphertexts stay compatible with the
+  tlock reference implementation (tle). Each container carries two RFC 3161
+  timestamps, one over the ciphertext and one over a salted plaintext
+  commitment, which prove the time of submission without revealing the
+  content before release. Optionally, pytlock produces a self-decrypting HTML
+  file that recipients open in any browser without installing software.
+  Series of files can be scheduled by rule (daily, workdays, weekly, monthly
+  or all at one date), exported as a calendar, and documented with
+  submission receipts. A typical use is releasing exercise solutions to
+  learners at the time of discussion.
+keywords:
+  - timelock encryption
+  - drand
+  - tlock
+  - RFC 3161
+  - trusted timestamping
+  - education
+  - scheduled release
