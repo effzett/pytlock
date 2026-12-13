@@ -280,3 +280,38 @@ def test_series_list_pdf(qtbot, tmp_path, fake_tle, tsa, monkeypatch):
     out = tmp_path / "liste.pdf"
     t.write_list(out)
     assert out.read_bytes().startswith(b"%PDF") and "Gespeichert" in t.result.toPlainText()
+
+
+def test_series_prefix_and_start_number(qtbot, tmp_path, fake_tle, tsa, monkeypatch):
+    w, t = _window(qtbot, fake_tle, tsa, monkeypatch, tmp_path)
+    files = _files(tmp_path, 2)
+    t.add_paths(files)
+    assert not t.start_no.isEnabled()                       # ohne Kennzeichen
+    (files[0].parent / "fi-2026-07-20250101.pytlock").write_text("alt")
+    t.prefix.setText("fi-2026")
+    assert t.start_no.isEnabled() and t.start_no.value() == 8
+    t.first.setDateTime(QDateTime(QDate(2027, 1, 12), QTime(8, 0)))
+    assert [_cell(t, r, 4) for r in range(2)] == ["fi-2026-08-20270112.pytlock + fi-2026-08-20270112.tlock.html",
+                                                   "fi-2026-09-20270119.pytlock + fi-2026-09-20270119.tlock.html"]
+    t.start_no.setValue(20)                                 # von Hand
+    (files[0].parent / "fi-2026-30-20250101.pytlock").write_text("alt")
+    t.outdir.setText(str(files[0].parent))                  # löst keine Neuberechnung mehr aus
+    assert t.start_no.value() == 20
+    ser_ = t.build_series()
+    assert ser_.prefix == "fi-2026" and ser_.start == 20
+
+
+def test_series_prefix_run_and_reload(qtbot, tmp_path, fake_tle, tsa, monkeypatch):
+    w, t = _window(qtbot, fake_tle, tsa, monkeypatch, tmp_path)
+    files = _files(tmp_path, 2)
+    t.add_paths(files)
+    t.prefix.setText("ae")
+    _future(t)
+    t.go.click()
+    qtbot.waitUntil(lambda: t.worker is None and bool(t.result.toPlainText()), timeout=30000)
+    assert "2 von 2 verschlüsselt" in t.result.toPlainText()
+    assert t.start_no.value() == 1                          # fest, springt nicht auf 3
+    w2, t2 = _window(qtbot, fake_tle, tsa, monkeypatch, tmp_path)
+    assert t2.load(Path(t.file.text()))
+    assert t2.prefix.text() == "ae" and t2.start_no.value() == 1
+    assert [_cell(t2, r, 5) for r in range(2)] == ["fertig", "fertig"]

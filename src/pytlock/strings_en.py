@@ -418,3 +418,4 @@ CLI_START_NUMBER = "first number of the series (default: next free one in the ou
 LBL_PREFIX = "Prefix:"
 LBL_PREFIX_HINT = ("optional, e.g. “fi-2026” – name becomes <prefix>-<no>-<date>, "
                    "numbers run consecutively")
+SER_LBL_START_NO = "from no."

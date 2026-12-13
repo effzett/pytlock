@@ -18,6 +18,7 @@ from PySide6.QtWidgets import (
     QTableWidgetItem, QVBoxLayout,
 )
 
+from .. import naming
 from .. import series as seriesmod
 from .. import strings as S
 from ..config import Settings
@@ -103,6 +104,16 @@ class SeriesTab(OpPanel):
 
         self.name = QLineEdit(S.SER_DEFAULT_NAME)
         self.name.textChanged.connect(self._changed)
+        # Kennzeichen + Startnummer: Namen <kennzeichen>-<nr>-<datum>
+        self.prefix = QLineEdit(settings.prefix or "")
+        self.prefix.setPlaceholderText(S.LBL_PREFIX_HINT)
+        self.prefix.setMaxLength(40)
+        self.prefix.textChanged.connect(self._prefix_changed)
+        self.start_no = QSpinBox()
+        self.start_no.setRange(1, 99999)
+        self.start_no.valueChanged.connect(self._start_changed)
+        self.start_auto = True               # folgt der nächsten freien Nummer
+        self.start_lbl = QLabel(S.SER_LBL_START_NO)
 
         self.first = QDateTimeEdit(QDateTime.currentDateTime().addDays(7))
         self.first.setCalendarPopup(True)
@@ -184,6 +195,9 @@ class SeriesTab(OpPanel):
         r0 = QHBoxLayout(); r0.addWidget(self.file, 1); r0.addWidget(file_btn); r0.addWidget(open_btn)
         form.addRow(S.SER_LBL_FILE, r0)
         form.addRow(S.SER_LBL_NAME, self.name)
+        rp = QHBoxLayout(); rp.addWidget(self.prefix, 1); rp.addWidget(self.start_lbl)
+        rp.addWidget(self.start_no)
+        form.addRow(S.LBL_PREFIX, rp)
         r1 = QHBoxLayout()
         r1.addWidget(self.first)
         r1.addSpacing(12)
@@ -217,7 +231,9 @@ class SeriesTab(OpPanel):
         lay.addWidget(self.go)
         lay.addLayout(self.progress_row())
         lay.addWidget(self.result, 1)
-        self._edit_widgets = [self.file, open_btn, file_btn, self.name, self.first, self.repeat,
+        self._auto_start()
+        self._edit_widgets = [self.file, open_btn, file_btn, self.name, self.prefix,
+                              self.start_no, self.first, self.repeat,
                               self.every, self.label_tpl, self.fmt_pytlock, self.fmt_html,
                               self.outdir, out_btn, add_btn, add_dir_btn, self.remove_btn,
                               self.up_btn, self.down_btn, self.ics_btn, self.list_btn]
@@ -239,10 +255,12 @@ class SeriesTab(OpPanel):
     def build_series(self) -> seriesmod.Series:
         rule = seriesmod.Rule(self.first.dateTime().toPython().replace(second=0, microsecond=0),
                               self.repeat.currentData(), self.every.value())
+        prefix = naming.normalize(self.prefix.text()) or None
         return seriesmod.Series(name=self.name.text().strip() or S.SER_DEFAULT_NAME, rule=rule,
                                 items=list(self.items), out_dir=_user_path(self.outdir.text()),
                                 fmt=self.fmt(), results=list(self.results),
-                                path=self.series_path())
+                                path=self.series_path(), prefix=prefix,
+                                start=self.start_no.value())
 
     def _suggest_file(self) -> None:
         if not self.file_auto:
@@ -259,12 +277,38 @@ class SeriesTab(OpPanel):
         self._suggest_file()
         self.refresh()
 
+    def _auto_start(self) -> None:
+        """Startnummer = nächste freie Nummer im Ausgabeordner (solange sie
+        nicht von Hand gesetzt oder aus einer Seriendatei geladen wurde)."""
+        prefix = naming.normalize(self.prefix.text())
+        for w in (self.start_lbl, self.start_no):
+            w.setEnabled(bool(prefix) and not self.busy())
+        if not prefix or not self.start_auto:
+            return
+        out = _user_path(self.outdir.text())
+        n = naming.next_number(out, prefix) if out is not None else 1
+        self.start_no.blockSignals(True)
+        self.start_no.setValue(n)
+        self.start_no.blockSignals(False)
+
+    def _prefix_changed(self, *_):
+        if not self._building:
+            self._auto_start()
+        self.refresh()
+
+    def _start_changed(self, *_):
+        if not self._building:
+            self.start_auto = False
+        self.refresh()
+
     def _file_edited(self, *_):
         self.file_auto = not self.file.text().strip()
         self.refresh()
 
     def _outdir_changed(self, *_):
         self._suggest_file()
+        if not self._building:
+            self._auto_start()
         self.refresh()
 
     def _repeat_changed(self, *_):
@@ -495,6 +539,9 @@ class SeriesTab(OpPanel):
             self.items = list(ser.items)
             self.results = list(ser.results)
             self.name.setText(ser.name)
+            self.prefix.setText(ser.prefix or "")
+            self.start_no.setValue(int(ser.start))
+            self.start_auto = False          # Nummern der Serie bleiben fest
             r = ser.rule.start
             self.first.setDateTime(QDateTime(QDate(r.year, r.month, r.day), QTime(r.hour, r.minute)))
             self.repeat.setCurrentIndex(seriesmod.REPEATS.index(ser.rule.repeat))
@@ -506,6 +553,7 @@ class SeriesTab(OpPanel):
             self.file.setText(str(ser.path) if ser.path else "")
         finally:
             self._building = False
+        self._auto_start()
         self.refresh()
 
     # --- Anzeige --------------------------------------------------------------
@@ -586,6 +634,13 @@ class SeriesTab(OpPanel):
             QMessageBox.warning(self, S.APP_TITLE, S.MSG_ERROR.format(detail=exc))
             return
         self.loaded_path = ser.path
+        self.start_auto = False              # ab jetzt feste Nummern
+        if ser.prefix:
+            self.settings.prefix = self.prefix.text().strip()
+            try:
+                Settings.save_value("prefix", self.settings.prefix)
+            except OSError:
+                pass
         self.row_state = {e.index: S.SER_STATUS_WAIT for e in plan if not e.done}
         self._running = ser
         self._total = sum(1 for e in plan if not e.done)
@@ -644,6 +699,7 @@ class SeriesTab(OpPanel):
         super()._finish()
         for w in self._edit_widgets:
             w.setEnabled(True)
+        self._auto_start()                   # Startnummer nur mit Kennzeichen aktiv
         if self._running is not None:
             self.results = list(self._running.results)
         self._running = None
@@ -669,6 +725,8 @@ class SeriesTab(OpPanel):
         return {"items": list(self.items), "results": list(self.results),
                 "loaded": self.loaded_path, "file": self.file.text(),
                 "file_auto": self.file_auto, "name": self.name.text(),
+                "prefix": self.prefix.text(), "start_no": self.start_no.value(),
+                "start_auto": self.start_auto,
                 "start": self.first.dateTime(), "repeat": self.repeat.currentIndex(),
                 "every": self.every.value(), "tpl": self.label_tpl.text(),
                 "fmt_p": self.fmt_pytlock.isChecked(), "fmt_h": self.fmt_html.isChecked(),
@@ -681,6 +739,9 @@ class SeriesTab(OpPanel):
             self.items, self.results = st["items"], st["results"]
             self.loaded_path, self.file_auto = st["loaded"], st["file_auto"]
             self.name.setText(st["name"])
+            self.prefix.setText(st["prefix"])
+            self.start_no.setValue(st["start_no"])
+            self.start_auto = st["start_auto"]
             self.first.setDateTime(st["start"])
             self.repeat.setCurrentIndex(st["repeat"])
             self.every.setValue(st["every"])

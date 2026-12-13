@@ -416,3 +416,4 @@ CLI_START_NUMBER = "erste Nummer der Serie (Standard: nächste freie im Ausgabeo
 LBL_PREFIX = "Kennzeichen:"
 LBL_PREFIX_HINT = ("optional, z. B. „fi-2026“ – Name wird <kennzeichen>-<nr>-<datum>, "
                    "Nummer fortlaufend")
+SER_LBL_START_NO = "ab Nr."
