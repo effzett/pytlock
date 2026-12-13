@@ -501,3 +501,33 @@ def test_slug_drops_awkward_characters():
     assert ser.slug("Kurs & C") == "kurs-c"
     assert ser.slug("Frank's #1") == "frank-s-1"
     assert ser.slug("Übung (Teil 2)") == "übung-teil-2"
+
+
+def test_mixed_files_and_folders(tmp_path, fake_tle, tsa):
+    """Eine Serie darf Dateien und Ordner mischen; jeder Ordner wird ein Container."""
+    f = tmp_path / "loesung-1.txt"
+    f.write_text("Eins")
+    d = tmp_path / "Loesung 2"
+    (d / "src").mkdir(parents=True)
+    (d / "src" / "main.c").write_text("int main(void){return 0;}\n")
+    (d / "README.md").write_text("Zwei")
+    s = ser.new(tmp_path / "gemischt", start=_future_start(), sources=[f, d],
+                prefix="fi-2026", label="Aufgabe {n}", label_in_name=True)
+    s.save()
+    out = ser.run(s, **_runner(fake_tle, tsa))
+    assert all(o.ok for o in out), [o.error for o in out]
+    plan = s.plan()
+    assert [e.outputs[0].name.split("-")[-2:] for e in plan][0][-1] == "1.pytlock"
+    for e, expect in zip(plan, ("file", "folder")):
+        later = QUICKNET.round_at(e.time_local) + 1
+        fake_tle.set_latest(later)
+        dest = tmp_path / f"ziel-{expect}"
+        dest.mkdir()
+        r = core.decrypt_file(e.outputs[0], dest, drand=FakeDrand(later), tle=fake_tle,
+                              anchors=tsa.anchors)
+        if expect == "file":
+            assert r.output.read_text() == "Eins"
+        else:
+            assert r.kind == "folder"
+            assert (r.output / "src" / "main.c").is_file()
+            assert (r.output / "README.md").read_text() == "Zwei"
