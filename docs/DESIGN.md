@@ -264,6 +264,14 @@ Dateiname der Seriendatei. Vorher konnten Name, Dateiname und Kennzeichen drei
 verschiedene Bezeichnungen für dieselbe Serie sein. Der Dateiname wird aus dem
 Kennzeichen vorgeschlagen, solange man ihn nicht selbst gewählt hat.
 
+Ab 0.7.2 kann die Bezeichnung zusätzlich in den Dateinamen, hinter das Datum:
+`<kennzeichen>-<nr>-<datum>-<bezeichnung>`. Kein Sicherheitsverlust, die
+Bezeichnung ist ohnehin öffentlich. Hinter dem Datum, damit Sortierung und
+Nummernsuche unverändert bleiben; nur ASCII, damit Git, macOS (NFD) und Windows
+dieselben Namen sehen. Bei Serien ist das Bezeichnungsfeld nur eine Vorlage;
+maßgeblich ist jede Zeile. Sind Zeilen einzeln vergeben, bleibt die Vorlage
+leer und überschreibt die Zeilen erst nach Rückfrage.
+
 ## Einlieferungsbeleg und Serienliste (ab 0.5.7)
 
 Zwei PDF-Dokumente für den Ersteller, kein Nachweis für Dritte:

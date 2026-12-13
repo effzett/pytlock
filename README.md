@@ -29,7 +29,9 @@ wird über RFC-3161-Zeitstempel belegt.
   Einzeldateien und Serien einheitlich `<kennzeichen>-<nr>-<datum>`, die Nummer
   läuft je Kennzeichen und Ordner durch (Serie 01–12, danach Einzeldatei 13 …).
   So bleibt eine gemischte Sammlung in einem Repository übersichtlich. CLI:
-  `--prefix`, bei Serien zusätzlich `--start-number`.
+  `--prefix`, bei Serien zusätzlich `--start-number`. Auf Wunsch kommt die
+  Bezeichnung mit in den Namen (`…-<datum>-aufgabe-3.pytlock`, ab 0.7.2,
+  CLI `--label-in-name`).
 - **Kennwort als zweites Schloss (ab 0.7.0):** optional. Nach der Freigabe
   braucht man dann zusätzlich das Kennwort – etwa ein Kennwort je Jahrgang,
   wenn alle Lösungen in einem gemeinsamen Repository liegen. Innen age

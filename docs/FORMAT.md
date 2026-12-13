@@ -242,6 +242,9 @@ relativ zur Seriendatei (mit `/`), damit man den ganzen Ordner verschieben kann.
 - `password` (optional, ab 0.7.0): `{"hint": "fi-2026"}` – die Serie wird mit
   Kennwort verschlüsselt. Gespeichert werden nur der Schutz und der öffentliche
   Hinweis, nie das Kennwort; es wird bei jedem Lauf neu abgefragt.
+- `output.label_in_name` (optional, ab 0.7.2): `true` hängt die Bezeichnung jeder
+  Zeile an den Ausgabenamen an: `<prefix>-<Nr>-<JJJJMMTT>-<bezeichnung>` (ASCII,
+  klein, Umlaute als ae/oe/ue/ss, höchstens 40 Zeichen).
 - `output.dir` (optional, sonst Ordner der Seriendatei), `output.format`:
   `pytlock`, `html` oder `both`.
 - Serienname: der Dateiname der Seriendatei ohne Endung (ab 0.7.0; kein eigenes

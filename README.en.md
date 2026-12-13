@@ -25,7 +25,8 @@ proven with RFC 3161 timestamps.
 - **Prefix (from 0.6.0):** optional, e.g. `fi-2026`. Single files and series
   are then named `<prefix>-<no>-<date>`; numbers run consecutively per prefix
   and folder (series 01–12, then single file 13 …). CLI: `--prefix`, for series
-  also `--start-number`.
+  also `--start-number`. Optionally the label goes into the name as well
+  (`…-<date>-exercise-3.pytlock`, from 0.7.2, CLI `--label-in-name`).
 - **Password as a second lock (from 0.7.0):** optional. After the release the
   password is needed as well – e.g. one password per class when all solutions
   live in one shared repository. Inside age (scrypt), outside tlock; opens
