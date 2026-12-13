@@ -6,6 +6,7 @@ authors:
   - family-names: Zimmermann
     given-names: Frank
     email: fz@zenmeister.de
+    orcid: "https://orcid.org/0009-0006-1212-458X"
 repository-code: "https://github.com/effzett/pytlock"
 url: "https://github.com/effzett/pytlock"
 license: MIT
