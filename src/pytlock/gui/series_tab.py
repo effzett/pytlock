@@ -105,6 +105,7 @@ class SeriesTab(OpPanel):
         # Kennzeichen + Startnummer: Namen <kennzeichen>-<nr>-<datum>
         self.prefix = QLineEdit(settings.prefix or "")
         self.prefix.setPlaceholderText(S.LBL_PREFIX_HINT)
+        self.prefix.setToolTip(S.TIP_PREFIX + "\n\n" + S.TIP_PREFIX_SERIES)
         self.prefix.setMaxLength(40)
         from .password import PasswordBox
         self.pw = PasswordBox()
@@ -122,6 +123,8 @@ class SeriesTab(OpPanel):
         self.first.setCalendarPopup(True)
         self.first.setDisplayFormat("dd.MM.yyyy HH:mm")
         self.first.setTime(QTime(self.first.time().hour(), 0))
+        from .app import _big_datetime
+        _big_datetime(self.first)
         self.first.dateTimeChanged.connect(self._changed)
         self.repeat = QComboBox()
         for key in seriesmod.REPEATS:
@@ -136,6 +139,7 @@ class SeriesTab(OpPanel):
 
         self.label_tpl = QLineEdit()
         self.label_tpl.setPlaceholderText(S.SER_LABEL_HINT)
+        self.label_tpl.setToolTip(S.TIP_LABEL + "\n\n" + S.TIP_LABEL_SERIES)
         self.label_tpl.setMaxLength(200)
         self.label_tpl.textEdited.connect(self._template_edited)
 

@@ -229,6 +229,14 @@ class OpPanel(QWidget):
             self.worker.cancel.set()
 
 
+def _big_datetime(edit) -> None:
+    """Datums-/Zeitfeld gut lesbar: größere Schrift, genug Breite."""
+    f = edit.font()
+    f.setPointSizeF(f.pointSizeF() * 1.25)
+    edit.setFont(f)
+    edit.setMinimumWidth(edit.fontMetrics().horizontalAdvance("00.00.0000 00:00") + 70)
+
+
 class EncryptTab(OpPanel):
     def __init__(self, settings: Settings):
         super().__init__()
@@ -246,16 +254,26 @@ class EncryptTab(OpPanel):
         self.when.setDisplayFormat("dd.MM.yyyy HH:mm")
         self.when.dateTimeChanged.connect(self._update_utc)
         self.utc = QLabel()
+        _big_datetime(self.when)
+        # Verbindlicher Freigabezeitpunkt groß daneben (nur Anzeige)
+        self.when_big = QLabel()
+        f = self.when_big.font()
+        f.setPointSizeF(f.pointSizeF() * 1.6)
+        f.setBold(True)
+        self.when_big.setFont(f)
+        self.utc.setStyleSheet("color: palette(mid);")
 
         self.out = _path_edit(QLineEdit())
         out_btn = QPushButton(S.BTN_CHOOSE)
         out_btn.clicked.connect(self._choose_out)
         self.label = QLineEdit()
         self.label.setPlaceholderText(S.LBL_LABEL_HINT)
+        self.label.setToolTip(S.TIP_LABEL)
         self.label.setMaxLength(200)
         # Kennzeichen: Ausgabename <kennzeichen>-<nr>-<datum>, Nummer fortlaufend
         self.prefix = QLineEdit(settings.prefix or "")
         self.prefix.setPlaceholderText(S.LBL_PREFIX_HINT)
+        self.prefix.setToolTip(S.TIP_PREFIX)
         self.prefix.setMaxLength(40)
         self.prefix.textChanged.connect(lambda *_: self._suggest_output(force=False))
         # Kennwort als zweites Schloss (Hinweis vorbelegt mit dem Kennzeichen)
@@ -309,7 +327,9 @@ class EncryptTab(OpPanel):
         form = _form()
         r1 = QHBoxLayout(); r1.addWidget(self.src, 1); r1.addWidget(src_btn); r1.addWidget(dir_btn)
         form.addRow(S.LBL_SOURCE, r1)
-        r2 = QHBoxLayout(); r2.addWidget(self.when); r2.addWidget(self.utc, 1)
+        big = QVBoxLayout(); big.setSpacing(0)
+        big.addWidget(self.when_big); big.addWidget(self.utc)
+        r2 = QHBoxLayout(); r2.addWidget(self.when); r2.addSpacing(16); r2.addLayout(big, 1)
         form.addRow(S.LBL_TARGET, r2)
         form.addRow(fmt_box)
         r3 = QHBoxLayout(); r3.addWidget(self.out, 1); r3.addWidget(out_btn)
@@ -332,11 +352,24 @@ class EncryptTab(OpPanel):
         self._update_utc()
 
     def target(self) -> datetime:
-        return self.when.dateTime().toPython().astimezone()
+        # Sekunden zeigt das Feld nicht an – also auch nicht verwenden
+        return self.when.dateTime().toPython().replace(second=0, microsecond=0).astimezone()
 
     def _update_utc(self):
-        utc = self.target().astimezone(timezone.utc)
-        self.utc.setText(S.LBL_TARGET_UTC.format(utc=utc.strftime("%d.%m.%Y %H:%M")))
+        # Verbindlich ist die drand-Runde: erste Runde zum gewählten Zeitpunkt
+        # oder danach (quicknet: alle 3 s). Rechnung ohne Netz, nur Anzeige.
+        from ..drand import QUICKNET
+        target = self.target()
+        rnd = QUICKNET.round_at(target)
+        unlock = QUICKNET.round_time(rnd).astimezone()
+        self.when_big.setText(S.LBL_TARGET_BIG.format(
+            weekday=S.WEEKDAYS_LONG[unlock.weekday()], date=unlock.strftime("%d.%m.%Y"),
+            time=unlock.strftime("%H:%M")))
+        past = target <= datetime.now(timezone.utc)
+        self.when_big.setStyleSheet("color: #d93025;" if past else "")
+        utc = unlock.astimezone(timezone.utc)
+        self.utc.setText((S.LBL_TARGET_PAST + " · " if past else "")
+                         + S.LBL_TARGET_UTC.format(round=rnd, utc=utc.strftime("%d.%m.%Y %H:%M:%S")))
         self._suggest_output(force=False)
 
     def _choose_src(self):
