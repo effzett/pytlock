@@ -408,3 +408,8 @@ RPT_SERIES_COLS = ["Nr.", "Termin", "Bezeichnung", "Original", "Ausgabe", "Statu
 RPT_SERIES_NOTE = ("„fertig“ mit Kurz-Prüfsumme des Chiffrats; die vollständige Zuordnung "
                    "steht in der Seriendatei.")
 RPT_FOOT = "Erstellt mit pytlock {version} am {when}"
+
+# --- Kennzeichen / Nummerierung
+CLI_PREFIX = ("Kennzeichen, z. B. fi-2026: Ausgabename <kennzeichen>-<nr>-<JJJJMMTT>, "
+              "Nummer fortlaufend je Kennzeichen und Ordner")
+CLI_START_NUMBER = "erste Nummer der Serie (Standard: nächste freie im Ausgabeordner)"

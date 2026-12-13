@@ -138,6 +138,8 @@ class Series:
     fmt: str = "pytlock"
     results: list[Result] = field(default_factory=list)
     path: Path | None = None             # Ort der Seriendatei
+    prefix: str | None = None            # Kennzeichen: Namen <kennzeichen>-<nr>-<datum>
+    start: int = 1                       # erste Nummer bei Kennzeichen (fest gespeichert)
 
     # --- Laden/Speichern ---------------------------------------------------
 
@@ -171,8 +173,16 @@ class Series:
                 raise ValueError(fmt)
         except (KeyError, TypeError, ValueError) as exc:
             raise SeriesError(S.SER_BAD_FILE.format(detail=exc)) from exc
+        naming = data.get("naming") or {}
+        try:
+            prefix = (str(naming["prefix"]) or None) if naming.get("prefix") else None
+            start_no = int(naming.get("start", 1))
+            if start_no < 1:
+                raise ValueError(start_no)
+        except (TypeError, ValueError) as exc:
+            raise SeriesError(S.SER_BAD_FILE.format(detail=exc)) from exc
         default_name = path.name[: -len(SUFFIX)] if path.name.endswith(SUFFIX) else path.stem
-        return cls(name=data.get("name") or default_name,
+        return cls(prefix=prefix, start=start_no, name=data.get("name") or default_name,
                    rule=rule, items=items,
                    out_dir=_abs(base, out["dir"]) if out.get("dir") else None,
                    fmt=fmt, results=results, path=path)
@@ -190,6 +200,8 @@ class Series:
                        **({"pinned": it.pinned.replace(tzinfo=None).isoformat(timespec="minutes")}
                           if it.pinned else {})}
                       for it in self.items],
+            **({"naming": {"prefix": self.prefix, "start": int(self.start)}}
+               if self.prefix else {}),
             "output": {**({"dir": _rel(base, self.out_dir)} if self.out_dir else {}),
                        "format": self.fmt},
             "results": [{"source": _rel(base, r.source),
@@ -226,8 +238,14 @@ class Series:
 
     def plan(self) -> list["PlanEntry"]:
         times = self.rule.occurrences(len(self.items))
-        width = max(2, len(str(len(self.items))))
-        base = slug(self.name) or slug(S.SER_DEFAULT_NAME)
+        if self.prefix:
+            # Kennzeichen: Nummern laufen ab start, passend zu Einzeldateien
+            first = int(self.start)
+            base = slug(self.prefix)
+        else:
+            first = 1
+            base = slug(self.name) or slug(S.SER_DEFAULT_NAME)
+        width = max(2, len(str(first + len(self.items) - 1)))
         entries: list[PlanEntry] = []
         for i, (it, t) in enumerate(zip(self.items, times), start=1):
             when = it.pinned.replace(tzinfo=None) if it.pinned else t
@@ -237,7 +255,7 @@ class Series:
                 outputs = list(res.outputs)
             else:
                 primary = self.output_dir() / (
-                    f"{base}-{i:0{width}d}-{when:%Y%m%d}"
+                    f"{base}-{first + i - 1:0{width}d}-{when:%Y%m%d}"
                     + (".tlock.html" if self.fmt == "html" else ".pytlock"))
                 outputs = [primary] + ([core.html_sibling(primary)] if self.fmt == "both" else [])
             entries.append(PlanEntry(i, it, when, it.pinned is not None, outputs, done))
@@ -406,8 +424,11 @@ def _record(series: Series, e: PlanEntry, res: core.EncryptResult) -> None:
 
 def new(path: Path, *, start: datetime, sources: list[Path], repeat: str = "weekly",
         every: int = 1, name: str | None = None, out_dir: Path | None = None,
-        fmt: str = "pytlock", label: str | None = None) -> Series:
-    """Neue Serie. label darf {n} enthalten (wird durch die Nummer ersetzt)."""
+        fmt: str = "pytlock", label: str | None = None, prefix: str | None = None,
+        start_number: int | None = None) -> Series:
+    """Neue Serie. label darf {n} enthalten (wird durch die Nummer ersetzt).
+    Mit Kennzeichen beginnt die Nummerierung ohne start_number bei der nächsten
+    freien Nummer im Ausgabeordner."""
     path = Path(path)
     if not path.name.endswith(SUFFIX):
         path = path.with_name(path.name + SUFFIX)
@@ -418,9 +439,14 @@ def new(path: Path, *, start: datetime, sources: list[Path], repeat: str = "week
     items = [Item(Path(os.path.abspath(s)),
                   label.replace("{n}", str(i)) if label else None)
              for i, s in enumerate(sources, start=1)]
+    out = Path(os.path.abspath(out_dir)) if out_dir else None
+    pre = slug(prefix) if prefix and prefix.strip() else None
+    if pre and start_number is None:
+        from . import naming
+        start_number = naming.next_number(out or path.parent, pre)
     return Series(name=name or path.name[: -len(SUFFIX)], rule=rule, items=items,
-                  out_dir=Path(os.path.abspath(out_dir)) if out_dir else None, fmt=fmt,
-                  path=path)
+                  out_dir=out, fmt=fmt, path=path, prefix=pre,
+                  start=int(start_number or 1))
 
 
 def slug(name: str) -> str:

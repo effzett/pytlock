@@ -6,7 +6,7 @@ import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from . import __version__, core, series as seriesmod, strings as S
+from . import __version__, core, naming, series as seriesmod, strings as S
 from .config import Settings
 from .drand import DrandError
 from .tle import TleError, TleNotFound
@@ -106,9 +106,16 @@ def cmd_encrypt(a, st: Settings) -> int:
     if a.output:
         out = Path(a.output)
     else:
-        # Vorschlag: neutraler Name, bei Gleichstand "(1)", "(2)" … – nie überschreiben
-        out = core.unique_outputs(src.with_name(core.default_output_name(target, only_html)),
-                                  with_html=fmt == "both")
+        # Vorschlag: neutraler Name bzw. <kennzeichen>-<nr>-<datum>; bei
+        # Gleichstand "(1)", "(2)" … – nie überschreiben
+        prefix = naming.normalize(a.prefix)
+        if prefix:
+            folder = src.resolve().parent
+            name = naming.numbered_name(prefix, naming.next_number(folder, prefix), target,
+                                        html=only_html)
+        else:
+            name = core.default_output_name(target, only_html)
+        out = core.unique_outputs(src.with_name(name), with_html=fmt == "both")
     res = core.encrypt_file(src, out, target, drand=st.drand(), tle=st.tle(), tsas=st.tsas,
                             post=st.post, anchors=st.anchors, progress=_progress, notify=_notify,
                             self_decrypting=only_html, overwrite=a.overwrite,
@@ -156,7 +163,7 @@ def cmd_series(a, st: Settings) -> int:
         ser = seriesmod.new(Path(a.file), start=start, sources=[Path(s) for s in a.sources],
                             repeat=a.repeat, every=a.every, name=a.name,
                             out_dir=Path(a.out) if a.out else None, fmt=a.format,
-                            label=a.label)
+                            label=a.label, prefix=a.prefix, start_number=a.start_number)
         if ser.path.exists():
             print(S.SER_EXISTS.format(path=ser.path), file=sys.stderr)
             return 1
@@ -282,6 +289,7 @@ def main(argv: list[str] | None = None) -> int:
     e.add_argument("--format", choices=["pytlock", "html", "both"], help=S.CLI_FORMAT)
     e.add_argument("--html", action="store_true", help=S.CLI_HTML)
     e.add_argument("--label", help=S.CLI_LABEL)
+    e.add_argument("--prefix", help=S.CLI_PREFIX)
     d = sub.add_parser("decrypt", help=S.CLI_DECRYPT, parents=[common])
     d.add_argument("file")
     d.add_argument("-d", "--dir", help=S.CLI_DIR)
@@ -300,6 +308,8 @@ def main(argv: list[str] | None = None) -> int:
     si.add_argument("--format", choices=list(seriesmod.FORMATS), default="pytlock",
                     help=S.CLI_FORMAT)
     si.add_argument("--label", help=S.CLI_SERIES_LABEL)
+    si.add_argument("--prefix", help=S.CLI_PREFIX)
+    si.add_argument("--start-number", type=int, help=S.CLI_START_NUMBER)
     sv = ssub.add_parser("show", help=S.CLI_SERIES_SHOW, parents=[common])
     sv.add_argument("file", help=S.CLI_SERIES_FILE)
     sc = ssub.add_parser("ics", help=S.CLI_SERIES_ICS, parents=[common])
