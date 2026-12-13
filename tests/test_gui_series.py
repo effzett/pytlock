@@ -54,6 +54,25 @@ def test_infer_template():
     assert infer_template(["Aufgabe 1", None]) == ""
 
 
+def _name(t, name):
+    """Seriendatei von Hand benennen (wie Tippen im Feld)."""
+    t.file.setText(str(Path(t.outdir.text()) / (name + ".pytlock-serie")))
+    t._file_edited()
+
+
+def test_series_name_is_file_name(qtbot, tmp_path, fake_tle, tsa, monkeypatch):
+    w, t = _window(qtbot, fake_tle, tsa, monkeypatch, tmp_path)
+    files = _files(tmp_path, 2)
+    t.add_paths(files)
+    assert Path(t.file.text()).name == "Serie.pytlock-serie"
+    _name(t, "Teil 2")
+    t.prefix.setText("fi26")                               # von Hand benannt: bleibt
+    assert Path(t.file.text()).name == "Teil 2.pytlock-serie"
+    s = t.build_series()
+    assert s.name == "Teil 2"
+    assert "name" not in s.to_json(s.path)
+
+
 def test_add_files_template_and_suggestions(qtbot, tmp_path, fake_tle, tsa, monkeypatch):
     w, t = _window(qtbot, fake_tle, tsa, monkeypatch, tmp_path)
     files = _files(tmp_path, 3)
@@ -61,10 +80,10 @@ def test_add_files_template_and_suggestions(qtbot, tmp_path, fake_tle, tsa, monk
     t.label_tpl.setText("Aufgabe {n}")
     t._template_edited("Aufgabe {n}")
     t.add_paths(files + [files[0]])                       # doppelt wird ignoriert
-    t.name.setText("Kurs C")
+    t.prefix.setText("Kurs C")                            # Seriendatei folgt dem Kennzeichen
     assert t.table.rowCount() == 3
     assert t.outdir.text() == str(files[0].parent)
-    assert t.file.text() == str(files[0].parent / "Kurs C.pytlock-serie")
+    assert t.file.text() == str(files[0].parent / "kurs-c.pytlock-serie")
     assert [_cell(t, r, COL_LABEL) for r in range(3)] == ["Aufgabe 1", "Aufgabe 2", "Aufgabe 3"]
     # Zeile verschieben: Bezeichnungen folgen der Nummer
     t.table.selectRow(2)
@@ -108,7 +127,7 @@ def test_run_series_in_gui_and_reload(qtbot, tmp_path, fake_tle, tsa, monkeypatc
     t.label_tpl.setText("Aufgabe {n}")
     t._template_edited("Aufgabe {n}")
     t.add_paths(files)
-    t.name.setText("Kurs")
+    _name(t, "Kurs")
     _future(t)
     t.repeat.setCurrentIndex(ser.REPEATS.index("daily"))
     t.fmt_html.setChecked(True)
@@ -132,7 +151,7 @@ def test_run_series_in_gui_and_reload(qtbot, tmp_path, fake_tle, tsa, monkeypatc
     # in einem neuen Fenster laden: alles wieder da, fertig markiert
     w2, t2 = _window(qtbot, fake_tle, tsa, monkeypatch, tmp_path)
     assert t2.load(sfile)
-    assert t2.name.text() == "Kurs" and t2.label_tpl.text() == "Aufgabe {n}"
+    assert t2.build_series().name == "Kurs" and t2.label_tpl.text() == "Aufgabe {n}"
     assert t2.repeat.currentData() == "daily" and t2.fmt() == "both"
     assert [_cell(t2, r, COL_STATUS) for r in range(3)] == ["fertig"] * 3
     # Datei ergänzen und weiterführen: nur die neue wird verschlüsselt
@@ -181,12 +200,12 @@ def test_inputs_locked_while_running_and_cancel(qtbot, tmp_path, fake_tle, tsa, 
     w.confirm_quit = lambda: True          # bei einem Fehlschlag nicht am Dialog hängen
     qtbot.waitUntil(lambda: _cell(t, 0, COL_STATUS).startswith("läuft"), timeout=3000)
     assert "Hole Zeitstempel 50 %" in _cell(t, 0, COL_STATUS)
-    assert not t.name.isEnabled() and not t.remove_btn.isEnabled()
+    assert not t.prefix.isEnabled() and not t.remove_btn.isEnabled()
     w.inform = lambda text: None
     assert not w.change_language("en")
     t._cancel()
     qtbot.waitUntil(lambda: t.worker is None, timeout=5000)
-    assert t.name.isEnabled() and t.result.toPlainText()
+    assert t.prefix.isEnabled() and t.result.toPlainText()
     assert not _cell(t, 0, COL_STATUS).startswith("läuft")
 
 
@@ -194,13 +213,13 @@ def test_language_switch_keeps_series(qtbot, tmp_path, fake_tle, tsa, monkeypatc
     from pytlock import strings as S
     w, t = _window(qtbot, fake_tle, tsa, monkeypatch, tmp_path)
     t.add_paths(_files(tmp_path, 2))
-    t.name.setText("Kurs")
+    _name(t, "Kurs")
     t.items[1].label = "Spezial"
     t.refresh()
     try:
         w.change_language("en")
         t2 = w.ser
-        assert t2 is not t and t2.name.text() == "Kurs" and t2.table.rowCount() == 2
+        assert t2 is not t and Path(t2.file.text()).name == "Kurs.pytlock-serie" and t2.table.rowCount() == 2
         assert t2.table.horizontalHeaderItem(1).text() == "Date"
         assert t2.items[1].label == "Spezial"
         assert _cell(t2, 0, COL_STATUS) == "open"
@@ -274,7 +293,7 @@ def test_series_list_pdf(qtbot, tmp_path, fake_tle, tsa, monkeypatch):
     w, t = _window(qtbot, fake_tle, tsa, monkeypatch, tmp_path)
     assert not t.list_btn.isEnabled()
     t.add_paths(_files(tmp_path, 2))
-    t.name.setText("Kurs")
+    _name(t, "Kurs")
     assert t.list_btn.isEnabled()
     assert t.list_path(t.build_series()).name == "Kurs-liste.pdf"
     out = tmp_path / "liste.pdf"

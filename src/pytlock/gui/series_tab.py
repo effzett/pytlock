@@ -86,7 +86,7 @@ class SeriesTab(OpPanel):
         self.items: list[seriesmod.Item] = []
         self.results: list[seriesmod.Result] = []
         self.loaded_path: Path | None = None     # aus dieser Datei geladen
-        self.file_auto = True                    # Seriendatei-Name folgt Name/Ordner
+        self.file_auto = True                    # Seriendatei-Name folgt Kennzeichen/Ordner
         self.row_state: dict[int, str] = {}      # Nr. -> Statustext während des Laufs
         self.plan: list[seriesmod.PlanEntry] = []
         self._running: seriesmod.Series | None = None
@@ -102,8 +102,6 @@ class SeriesTab(OpPanel):
         file_btn.setToolTip(S.TIP_SAVE_AS)
         file_btn.clicked.connect(self._choose_file)
 
-        self.name = QLineEdit(S.SER_DEFAULT_NAME)
-        self.name.textChanged.connect(self._changed)
         # Kennzeichen + Startnummer: Namen <kennzeichen>-<nr>-<datum>
         self.prefix = QLineEdit(settings.prefix or "")
         self.prefix.setPlaceholderText(S.LBL_PREFIX_HINT)
@@ -194,7 +192,6 @@ class SeriesTab(OpPanel):
         form = _form()
         r0 = QHBoxLayout(); r0.addWidget(self.file, 1); r0.addWidget(file_btn); r0.addWidget(open_btn)
         form.addRow(S.SER_LBL_FILE, r0)
-        form.addRow(S.SER_LBL_NAME, self.name)
         rp = QHBoxLayout(); rp.addWidget(self.prefix, 1); rp.addWidget(self.start_lbl)
         rp.addWidget(self.start_no)
         form.addRow(S.LBL_PREFIX, rp)
@@ -232,7 +229,7 @@ class SeriesTab(OpPanel):
         lay.addLayout(self.progress_row())
         lay.addWidget(self.result, 1)
         self._auto_start()
-        self._edit_widgets = [self.file, open_btn, file_btn, self.name, self.prefix,
+        self._edit_widgets = [self.file, open_btn, file_btn, self.prefix,
                               self.start_no, self.first, self.repeat,
                               self.every, self.label_tpl, self.fmt_pytlock, self.fmt_html,
                               self.outdir, out_btn, add_btn, add_dir_btn, self.remove_btn,
@@ -256,7 +253,7 @@ class SeriesTab(OpPanel):
         rule = seriesmod.Rule(self.first.dateTime().toPython().replace(second=0, microsecond=0),
                               self.repeat.currentData(), self.every.value())
         prefix = naming.normalize(self.prefix.text()) or None
-        return seriesmod.Series(name=self.name.text().strip() or S.SER_DEFAULT_NAME, rule=rule,
+        return seriesmod.Series(rule=rule,
                                 items=list(self.items), out_dir=_user_path(self.outdir.text()),
                                 fmt=self.fmt(), results=list(self.results),
                                 path=self.series_path(), prefix=prefix,
@@ -268,7 +265,7 @@ class SeriesTab(OpPanel):
         out = _user_path(self.outdir.text())
         if out is None:
             return
-        name = self.name.text().strip() or S.SER_DEFAULT_NAME
+        name = naming.normalize(self.prefix.text()) or S.SER_DEFAULT_NAME
         self.file.setText(str(out / (name + seriesmod.SUFFIX)))
 
     # --- Änderungen -----------------------------------------------------------
@@ -294,6 +291,7 @@ class SeriesTab(OpPanel):
     def _prefix_changed(self, *_):
         if not self._building:
             self._auto_start()
+            self._suggest_file()
         self.refresh()
 
     def _start_changed(self, *_):
@@ -538,7 +536,6 @@ class SeriesTab(OpPanel):
             self.file_auto = False
             self.items = list(ser.items)
             self.results = list(ser.results)
-            self.name.setText(ser.name)
             self.prefix.setText(ser.prefix or "")
             self.start_no.setValue(int(ser.start))
             self.start_auto = False          # Nummern der Serie bleiben fest
@@ -724,7 +721,7 @@ class SeriesTab(OpPanel):
     def get_state(self) -> dict:
         return {"items": list(self.items), "results": list(self.results),
                 "loaded": self.loaded_path, "file": self.file.text(),
-                "file_auto": self.file_auto, "name": self.name.text(),
+                "file_auto": self.file_auto,
                 "prefix": self.prefix.text(), "start_no": self.start_no.value(),
                 "start_auto": self.start_auto,
                 "start": self.first.dateTime(), "repeat": self.repeat.currentIndex(),
@@ -738,7 +735,6 @@ class SeriesTab(OpPanel):
         try:
             self.items, self.results = st["items"], st["results"]
             self.loaded_path, self.file_auto = st["loaded"], st["file_auto"]
-            self.name.setText(st["name"])
             self.prefix.setText(st["prefix"])
             self.start_no.setValue(st["start_no"])
             self.start_auto = st["start_auto"]

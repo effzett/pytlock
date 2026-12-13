@@ -131,7 +131,6 @@ class Result:
 
 @dataclass
 class Series:
-    name: str
     rule: Rule
     items: list[Item] = field(default_factory=list)
     out_dir: Path | None = None          # None = Ordner der Seriendatei
@@ -140,6 +139,14 @@ class Series:
     path: Path | None = None             # Ort der Seriendatei
     prefix: str | None = None            # Kennzeichen: Namen <kennzeichen>-<nr>-<datum>
     start: int = 1                       # erste Nummer bei Kennzeichen (fest gespeichert)
+
+    @property
+    def name(self) -> str:
+        """Serienname = Dateiname der Seriendatei ohne Endung."""
+        if self.path is None:
+            return S.SER_DEFAULT_NAME
+        n = self.path.name
+        return n[: -len(SUFFIX)] if n.endswith(SUFFIX) else self.path.stem
 
     # --- Laden/Speichern ---------------------------------------------------
 
@@ -181,9 +188,7 @@ class Series:
                 raise ValueError(start_no)
         except (TypeError, ValueError) as exc:
             raise SeriesError(S.SER_BAD_FILE.format(detail=exc)) from exc
-        default_name = path.name[: -len(SUFFIX)] if path.name.endswith(SUFFIX) else path.stem
-        return cls(prefix=prefix, start=start_no, name=data.get("name") or default_name,
-                   rule=rule, items=items,
+        return cls(prefix=prefix, start=start_no, rule=rule, items=items,
                    out_dir=_abs(base, out["dir"]) if out.get("dir") else None,
                    fmt=fmt, results=results, path=path)
 
@@ -192,7 +197,6 @@ class Series:
         return {
             "format": FORMAT_NAME,
             "version": FORMAT_VERSION,
-            "name": self.name,
             "rule": {"start": self.rule.start.replace(tzinfo=None).isoformat(timespec="minutes"),
                      "repeat": self.rule.repeat, "every": int(self.rule.every)},
             "items": [{"source": _rel(base, it.source),
@@ -423,7 +427,7 @@ def _record(series: Series, e: PlanEntry, res: core.EncryptResult) -> None:
 # --------------------------------------------------------------------------
 
 def new(path: Path, *, start: datetime, sources: list[Path], repeat: str = "weekly",
-        every: int = 1, name: str | None = None, out_dir: Path | None = None,
+        every: int = 1, out_dir: Path | None = None,
         fmt: str = "pytlock", label: str | None = None, prefix: str | None = None,
         start_number: int | None = None) -> Series:
     """Neue Serie. label darf {n} enthalten (wird durch die Nummer ersetzt).
@@ -444,7 +448,7 @@ def new(path: Path, *, start: datetime, sources: list[Path], repeat: str = "week
     if pre and start_number is None:
         from . import naming
         start_number = naming.next_number(out or path.parent, pre)
-    return Series(name=name or path.name[: -len(SUFFIX)], rule=rule, items=items,
+    return Series(rule=rule, items=items,
                   out_dir=out, fmt=fmt, path=path, prefix=pre,
                   start=int(start_number or 1))
 

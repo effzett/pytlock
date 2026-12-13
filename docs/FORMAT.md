@@ -178,7 +178,6 @@ relativ zur Seriendatei (mit `/`), damit man den ganzen Ordner verschieben kann.
 {
   "format": "pytlock-serie",
   "version": 1,
-  "name": "Kurs C",
   "rule":  { "start": "2027-01-12T08:00", "repeat": "weekly", "every": 1 },
   "items": [
     { "source": "q/a.txt", "label": "Aufgabe 1", "pinned": "2027-01-13T10:00" }
@@ -207,8 +206,10 @@ relativ zur Seriendatei (mit `/`), damit man den ganzen Ordner verschieben kann.
   Einzeldateien mit demselben Kennzeichen setzen die Nummerierung fort.
 - `output.dir` (optional, sonst Ordner der Seriendatei), `output.format`:
   `pytlock`, `html` oder `both`.
-- Ausgabenamen: `<name als slug>-<Nr.>-<JJJJMMTT>.pytlock` (bzw. `.tlock.html`);
-  die Nummer hat so viele Stellen, wie die Serie braucht.
+- Serienname: der Dateiname der Seriendatei ohne Endung (ab 0.6.1; kein eigenes
+  Feld mehr). Er erscheint in Kalender und Serienliste.
+- Ausgabenamen ohne Kennzeichen: `<Serienname als slug>-<Nr.>-<JJJJMMTT>.pytlock`
+  (bzw. `.tlock.html`); die Nummer hat so viele Stellen, wie die Serie braucht.
 - `results`: nach jedem fertigen Eintrag geschrieben. Damit lässt sich jede
   Ausgabedatei ihrer Quelle zuordnen (auch per `payload_sha256` gegen
   `pytlock.json`), und ein abgebrochener Lauf setzt beim nächsten Eintrag fort.

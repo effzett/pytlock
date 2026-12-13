@@ -161,7 +161,7 @@ def cmd_series(a, st: Settings) -> int:
         if start.tzinfo is not None:
             start = start.astimezone().replace(tzinfo=None)
         ser = seriesmod.new(Path(a.file), start=start, sources=[Path(s) for s in a.sources],
-                            repeat=a.repeat, every=a.every, name=a.name,
+                            repeat=a.repeat, every=a.every,
                             out_dir=Path(a.out) if a.out else None, fmt=a.format,
                             label=a.label, prefix=a.prefix, start_number=a.start_number)
         if ser.path.exists():
@@ -303,7 +303,6 @@ def main(argv: list[str] | None = None) -> int:
     si.add_argument("--repeat", choices=list(seriesmod.REPEATS), default="weekly",
                     help=S.CLI_SERIES_REPEAT)
     si.add_argument("--every", type=int, default=1, help=S.CLI_SERIES_EVERY)
-    si.add_argument("--name", help=S.CLI_SERIES_NAME)
     si.add_argument("--out", help=S.CLI_SERIES_OUT)
     si.add_argument("--format", choices=list(seriesmod.FORMATS), default="pytlock",
                     help=S.CLI_FORMAT)

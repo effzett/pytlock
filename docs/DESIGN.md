@@ -259,6 +259,11 @@ würden sich die Namen offener Einträge nach jedem fertigen verschieben. Ohne
 Kennzeichen bleibt alles wie bisher. Vorbereitung für das Kennwort: Das
 Kennzeichen wird dort zum vorbelegten Kennwort-Hinweis.
 
+Ab 0.6.1 gibt es kein eigenes Namensfeld für Serien mehr: Serienname ist der
+Dateiname der Seriendatei. Vorher konnten Name, Dateiname und Kennzeichen drei
+verschiedene Bezeichnungen für dieselbe Serie sein. Der Dateiname wird aus dem
+Kennzeichen vorgeschlagen, solange man ihn nicht selbst gewählt hat.
+
 ## Einlieferungsbeleg und Serienliste (ab 0.5.7)
 
 Zwei PDF-Dokumente für den Ersteller, kein Nachweis für Dritte:
