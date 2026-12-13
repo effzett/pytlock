@@ -245,6 +245,7 @@ def test_once_hides_interval_and_uses_one_date(qtbot, tmp_path, fake_tle, tsa, m
 def test_pin_row_and_save(qtbot, tmp_path, fake_tle, tsa, monkeypatch):
     w, t = _window(qtbot, fake_tle, tsa, monkeypatch, tmp_path)
     t.add_paths(_files(tmp_path, 3))
+    t.repeat.setCurrentIndex(ser.REPEATS.index("weekly"))
     t.first.setDateTime(QDateTime(QDate(2027, 1, 12), QTime(8, 0)))
     assert t.pin_row(1, datetime(2027, 2, 3, 10, 30, 45))
     assert t.items[1].pinned == datetime(2027, 2, 3, 10, 30)
@@ -309,9 +310,10 @@ def test_series_prefix_and_start_number(qtbot, tmp_path, fake_tle, tsa, monkeypa
     (files[0].parent / "fi-2026-07-20250101.pytlock").write_text("alt")
     t.prefix.setText("fi-2026")
     assert t.start_no.isEnabled() and t.start_no.value() == 8
+    t.repeat.setCurrentIndex(ser.REPEATS.index("weekly"))
     t.first.setDateTime(QDateTime(QDate(2027, 1, 12), QTime(8, 0)))
-    assert [_cell(t, r, 4) for r in range(2)] == ["fi-2026-08-20270112.pytlock + fi-2026-08-20270112.tlock.html",
-                                                   "fi-2026-09-20270119.pytlock + fi-2026-09-20270119.tlock.html"]
+    assert [_cell(t, r, 4) for r in range(2)] == ["fi-2026-08-20270112  (.pytlock und .tlock.html)",
+                                                   "fi-2026-09-20270119  (.pytlock und .tlock.html)"]
     t.start_no.setValue(20)                                 # von Hand
     (files[0].parent / "fi-2026-30-20250101.pytlock").write_text("alt")
     t.outdir.setText(str(files[0].parent))                  # löst keine Neuberechnung mehr aus
@@ -371,3 +373,15 @@ def test_series_with_password(qtbot, tmp_path, fake_tle, tsa, monkeypatch):
     w2, t2 = _window(qtbot, fake_tle, tsa, monkeypatch, tmp_path)
     assert t2.load(sfile)
     assert t2.pw.enabled() and t2.pw.hint_text() == "fi-2026" and t2.pw.password() is None
+
+
+def test_series_defaults_and_binding_date(qtbot, tmp_path, fake_tle, tsa, monkeypatch):
+    w, t = _window(qtbot, fake_tle, tsa, monkeypatch, tmp_path)
+    assert t.repeat.currentData() == "daily"                # Standard: täglich
+    t.add_paths(_files(tmp_path, 3))
+    t.first.setDateTime(QDateTime(QDate(2027, 1, 12), QTime(8, 0)))
+    assert t.when_big.text() == "Dienstag, 12.01.2027 · 08:00 Uhr"
+    assert "drand-Runde" in t.when_small.text()
+    assert "3 Termine, letzter: Do 14.01.2027 08:00" in t.when_small.text()
+    t.fmt_html.setChecked(False)
+    assert _cell(t, 0, 4).endswith("-20270112.pytlock")    # nur ein Format: voller Name

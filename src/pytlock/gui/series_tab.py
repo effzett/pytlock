@@ -76,6 +76,14 @@ class FileTable(QTableWidget):
             self.dropped.emit(paths)
 
 
+def _outputs_text(outputs: list[Path]) -> str:
+    """Ausgabe(n) eines Eintrags: bei beiden Formaten Name einmal, Endungen dahinter."""
+    if len(outputs) == 2 and outputs[0].name.endswith(".pytlock"):
+        base = outputs[0].name[: -len(".pytlock")]
+        return f"{base}  ({S.SER_OUT_BOTH})"
+    return " · ".join(o.name for o in outputs)
+
+
 class SeriesTab(OpPanel):
     row_progress = Signal(int, str, int, int)    # Nr., Phase, erledigt, gesamt
     item_done = Signal(object)                   # series.Outcome
@@ -129,13 +137,18 @@ class SeriesTab(OpPanel):
         self.repeat = QComboBox()
         for key in seriesmod.REPEATS:
             self.repeat.addItem(S.REPEAT_NAMES[key], key)
-        self.repeat.setCurrentIndex(seriesmod.REPEATS.index("weekly"))
+        self.repeat.setCurrentIndex(seriesmod.REPEATS.index("daily"))
         self.repeat.currentIndexChanged.connect(self._repeat_changed)
         self.every = QSpinBox()
         self.every.setRange(1, 99)
         self.every.valueChanged.connect(self._changed)
         self.every_unit = QLabel()
         self.every_lbl = QLabel(S.SER_LBL_EVERY)
+        # verbindlicher erster Termin groß daneben (wie im Verschlüsseln-Reiter)
+        from .app import _big_label
+        self.when_big = _big_label()
+        self.when_small = QLabel()
+        self.when_small.setStyleSheet("color: palette(mid);")
 
         self.label_tpl = QLineEdit()
         self.label_tpl.setPlaceholderText(S.SER_LABEL_HINT)
@@ -204,14 +217,20 @@ class SeriesTab(OpPanel):
         rp = QHBoxLayout(); rp.addWidget(self.prefix, 1); rp.addWidget(self.start_lbl)
         rp.addWidget(self.start_no)
         form.addRow(S.LBL_PREFIX, rp)
+        big = QVBoxLayout(); big.setSpacing(0)
+        big.addWidget(self.when_big); big.addWidget(self.when_small)
         r1 = QHBoxLayout()
         r1.addWidget(self.first)
-        r1.addSpacing(12)
-        r1.addWidget(self.repeat)
-        r1.addWidget(self.every_lbl)
-        r1.addWidget(self.every)
-        r1.addWidget(self.every_unit, 1)
+        r1.addSpacing(16)
+        r1.addLayout(big, 1)
         form.addRow(S.SER_LBL_START, r1)
+        r1b = QHBoxLayout()
+        r1b.addWidget(self.repeat)
+        r1b.addSpacing(12)
+        r1b.addWidget(self.every_lbl)
+        r1b.addWidget(self.every)
+        r1b.addWidget(self.every_unit, 1)
+        form.addRow(S.SER_LBL_REPEAT, r1b)
         form.addRow(S.LBL_LABEL, self.label_tpl)
         form.addRow("", self.pw)
         r2 = QHBoxLayout(); r2.addWidget(self.fmt_pytlock); r2.addWidget(self.fmt_html); r2.addStretch(1)
@@ -571,6 +590,20 @@ class SeriesTab(OpPanel):
 
     # --- Anzeige --------------------------------------------------------------
 
+    def _update_when(self) -> None:
+        """Erster und letzter Termin wie im Verschlüsseln-Reiter: verbindlich ist
+        die erste drand-Runde zum Termin oder danach (Rechnung ohne Netz)."""
+        from .app import binding_texts
+        first = self.first.dateTime().toPython().replace(second=0, microsecond=0).astimezone()
+        big, small, past = binding_texts(first)
+        times = sorted({e.time for e in self.plan})
+        if len(times) > 1:
+            small += " · " + S.SER_LAST_TERM.format(n=len(times),
+                                                     last=seriesmod.fmt_time(times[-1]))
+        self.when_big.setText(big)
+        self.when_big.setStyleSheet("color: #d93025;" if past else "")
+        self.when_small.setText(small)
+
     def refresh(self) -> None:
         if self._building:
             return
@@ -581,6 +614,7 @@ class SeriesTab(OpPanel):
             self.plan = []
             self.check_lbl.setText(str(exc))
             return
+        self._update_when()
         self._building = True
         try:
             self.table.setRowCount(len(self.plan))
@@ -590,7 +624,7 @@ class SeriesTab(OpPanel):
                 status = self.row_state.get(e.index) or (
                     S.SER_STATUS_DONE if e.done else S.SER_STATUS_OPEN)
                 values = [str(e.index), time, e.item.source.name, label,
-                          " + ".join(o.name for o in e.outputs), status]
+                          _outputs_text(e.outputs), status]
                 for col, val in enumerate(values):
                     cell = QTableWidgetItem(val)
                     flags = Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsSelectable

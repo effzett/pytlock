@@ -229,6 +229,31 @@ class OpPanel(QWidget):
             self.worker.cancel.set()
 
 
+def _big_label() -> QLabel:
+    lbl = QLabel()
+    f = lbl.font()
+    f.setPointSizeF(f.pointSizeF() * 1.6)
+    f.setBold(True)
+    lbl.setFont(f)
+    return lbl
+
+
+def binding_texts(target: datetime) -> tuple[str, str, bool]:
+    """(groß, klein, vergangen) für einen Zielzeitpunkt. Verbindlich ist die
+    erste drand-Runde zum Zeitpunkt oder danach (quicknet: alle 3 s);
+    gerechnet ohne Netz, nur zur Anzeige."""
+    from ..drand import QUICKNET
+    rnd = QUICKNET.round_at(target)
+    unlock = QUICKNET.round_time(rnd).astimezone()
+    big = S.LBL_TARGET_BIG.format(weekday=S.WEEKDAYS_LONG[unlock.weekday()],
+                                  date=unlock.strftime("%d.%m.%Y"), time=unlock.strftime("%H:%M"))
+    past = target <= datetime.now(timezone.utc)
+    utc = unlock.astimezone(timezone.utc)
+    small = ((S.LBL_TARGET_PAST + " · " if past else "")
+             + S.LBL_TARGET_UTC.format(round=rnd, utc=utc.strftime("%d.%m.%Y %H:%M:%S")))
+    return big, small, past
+
+
 def _big_datetime(edit) -> None:
     """Datums-/Zeitfeld gut lesbar: größere Schrift, genug Breite."""
     f = edit.font()
@@ -256,11 +281,7 @@ class EncryptTab(OpPanel):
         self.utc = QLabel()
         _big_datetime(self.when)
         # Verbindlicher Freigabezeitpunkt groß daneben (nur Anzeige)
-        self.when_big = QLabel()
-        f = self.when_big.font()
-        f.setPointSizeF(f.pointSizeF() * 1.6)
-        f.setBold(True)
-        self.when_big.setFont(f)
+        self.when_big = _big_label()
         self.utc.setStyleSheet("color: palette(mid);")
 
         self.out = _path_edit(QLineEdit())
@@ -390,20 +411,10 @@ class EncryptTab(OpPanel):
         return self.when.dateTime().toPython().replace(second=0, microsecond=0).astimezone()
 
     def _update_utc(self):
-        # Verbindlich ist die drand-Runde: erste Runde zum gewählten Zeitpunkt
-        # oder danach (quicknet: alle 3 s). Rechnung ohne Netz, nur Anzeige.
-        from ..drand import QUICKNET
-        target = self.target()
-        rnd = QUICKNET.round_at(target)
-        unlock = QUICKNET.round_time(rnd).astimezone()
-        self.when_big.setText(S.LBL_TARGET_BIG.format(
-            weekday=S.WEEKDAYS_LONG[unlock.weekday()], date=unlock.strftime("%d.%m.%Y"),
-            time=unlock.strftime("%H:%M")))
-        past = target <= datetime.now(timezone.utc)
+        big, small, past = binding_texts(self.target())
+        self.when_big.setText(big)
         self.when_big.setStyleSheet("color: #d93025;" if past else "")
-        utc = unlock.astimezone(timezone.utc)
-        self.utc.setText((S.LBL_TARGET_PAST + " · " if past else "")
-                         + S.LBL_TARGET_UTC.format(round=rnd, utc=utc.strftime("%d.%m.%Y %H:%M:%S")))
+        self.utc.setText(small)
         self._suggest_output(force=False)
 
     def _choose_src(self):
