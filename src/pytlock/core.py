@@ -133,10 +133,14 @@ def unique_outputs(primary: Path, with_html: bool) -> Path:
     raise PytlockError(S.E_NO_FREE_NAME.format(path=primary))
 
 
-def default_output_name(target: datetime, self_decrypting: bool = False) -> str:
-    # bewusst neutral: der Originaldateiname liegt verschlüsselt im Container
+def default_output_name(target: datetime, self_decrypting: bool = False,
+                        label: str | None = None) -> str:
+    # bewusst neutral: der Originaldateiname liegt verschlüsselt im Container;
+    # die (ohnehin öffentliche) Bezeichnung nur auf Wunsch
+    from .naming import label_part
     suffix = sfxmod.SUFFIX if self_decrypting else ".pytlock"
-    return f"pytlock-{target.astimezone(timezone.utc):%Y%m%d-%H%M}Z{suffix}"
+    lp = label_part(label)
+    return f"pytlock-{target.astimezone(timezone.utc):%Y%m%d-%H%M}Z{'-' + lp if lp else ''}{suffix}"
 
 
 def safe_filename(name: str) -> str:

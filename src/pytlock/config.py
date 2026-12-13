@@ -31,6 +31,7 @@ class Settings:
     anchors: list | None = None       # None = gebündelte Anker + certifi
     language: str | None = None       # "de"/"en"; None = Systemsprache
     prefix: str | None = None         # zuletzt benutztes Kennzeichen (Vorschlag)
+    label_in_name: bool = False       # Bezeichnung im Dateinamen (zuletzt gewählt)
 
     @classmethod
     def load(cls) -> "Settings":
@@ -46,6 +47,8 @@ class Settings:
                 s.language = data["language"]
             if isinstance(data.get("prefix"), str):
                 s.prefix = data["prefix"]
+            if isinstance(data.get("label_in_name"), bool):
+                s.label_in_name = data["label_in_name"]
         return s
 
     @staticmethod

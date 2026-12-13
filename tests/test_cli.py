@@ -170,3 +170,27 @@ def test_cli_series_password(tmp_path, monkeypatch, fake_tle, tsa, capsys):
     info = core.inspect(outs[0])
     assert info.password_required and info.password_hint == "fi-2026"
     assert "geheim" not in sfile.read_text(encoding="utf-8")
+
+
+def test_cli_label_in_name(tmp_path, monkeypatch):
+    import pytest
+    from pytlock import cli, core
+    monkeypatch.setenv("PYTLOCK_CONFIG", str(tmp_path / "none.json"))
+    seen = []
+
+    class Stop(Exception):
+        pass
+
+    def fake_encrypt(src, out, target, **kw):
+        seen.append(out)
+        raise Stop()
+    monkeypatch.setattr(core, "encrypt_file", fake_encrypt)
+    monkeypatch.setattr(cli.Settings, "tle", lambda self: object())
+    monkeypatch.setattr(cli.Settings, "drand", lambda self: object())
+    src = tmp_path / "a.txt"
+    src.write_text("x")
+    with pytest.raises(Stop):
+        cli.main(["encrypt", str(src), "--at", "2030-01-01T12:00Z", "--prefix", "fi",
+                  "--label", "Aufgabe 7", "--label-in-name"])
+    assert seen[-1].name == "fi-01-20300101-aufgabe-7.pytlock" or \
+        seen[-1].name.endswith("-aufgabe-7.pytlock")

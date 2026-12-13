@@ -789,3 +789,24 @@ def test_public_summary_shows_what_is_visible(qtbot, tmp_path, fake_tle, tsa, mo
     assert "Kennwort-Hinweis „fi-2026“" in t and "nur mit Kennwort" in t
     e.label.setText("")
     assert "keine Bezeichnung" in e.public_lbl.text()
+
+
+def test_label_in_file_name(qtbot, tmp_path, fake_tle, tsa, monkeypatch):
+    import json
+    monkeypatch.setenv("PYTLOCK_CONFIG", str(tmp_path / "cfg.json"))
+    w = MainWindow(TestSettings(fake_tle, tsa, LATEST))
+    qtbot.addWidget(w)
+    e = w.enc
+    e.sfx.setChecked(False)
+    src = tmp_path / "a.txt"
+    src.write_text("x")
+    e.src.setText(str(src))
+    e.prefix.setText("fi-2026")
+    e._suggest_output(force=True)
+    e.label.setText("Aufgabe 3")
+    assert "aufgabe" not in Path(e.out.text()).name
+    e.label_in_name.setChecked(True)
+    assert Path(e.out.text()).name.endswith("-aufgabe-3.pytlock")
+    e.label.setText("Aufgabe 4")
+    assert Path(e.out.text()).name.endswith("-aufgabe-4.pytlock")
+    assert json.loads((tmp_path / "cfg.json").read_text())["label_in_name"] is True

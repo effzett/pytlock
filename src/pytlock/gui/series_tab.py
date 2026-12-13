@@ -54,12 +54,30 @@ def infer_template(labels: list[str | None]) -> str:
 class FileTable(QTableWidget):
     """Tabelle, die Dateien und Ordner per Drag & Drop annimmt."""
     dropped = Signal(list)
+    # Restbreite für die Textspalten: Ausgabe bekommt am meisten
+    WEIGHTS = {COL_FILE: 2, COL_LABEL: 2, COL_OUT: 4}
 
     def __init__(self):
         super().__init__(0, 6)
         self.setAcceptDrops(True)
         self.viewport().setAcceptDrops(True)
         self.setDragDropMode(QAbstractItemView.DragDropMode.DropOnly)
+
+    def fit_columns(self) -> None:
+        """Feste Spalten nach Inhalt, der Rest anteilig auf Datei, Bezeichnung und
+        Ausgabe (2 : 2 : 4). Zu lange Texte werden in der Mitte gekürzt; der
+        Tooltip zeigt sie vollständig."""
+        hh = self.horizontalHeader()
+        fixed = sum(hh.sectionSize(c) for c in range(self.columnCount())
+                    if c not in self.WEIGHTS)
+        rest = max(0, self.viewport().width() - fixed)
+        total = sum(self.WEIGHTS.values())
+        for col, w in self.WEIGHTS.items():
+            hh.resizeSection(col, max(60, rest * w // total))
+
+    def resizeEvent(self, e):  # noqa: N802
+        super().resizeEvent(e)
+        self.fit_columns()
 
     def dragEnterEvent(self, e):  # noqa: N802
         if e.mimeData().hasUrls():
@@ -153,6 +171,11 @@ class SeriesTab(OpPanel):
         self.label_tpl = QLineEdit()
         self.label_tpl.setPlaceholderText(S.SER_LABEL_HINT)
         self.label_tpl.setToolTip(S.TIP_LABEL + "\n\n" + S.TIP_LABEL_SERIES)
+        self._labels_custom = False          # Zeilen einzeln geändert -> Vorlage gilt nicht mehr
+        self.label_in_name = QCheckBox(S.CB_LABEL_IN_NAME)
+        self.label_in_name.setToolTip(S.TIP_LABEL_IN_NAME)
+        self.label_in_name.setChecked(bool(settings.label_in_name))
+        self.label_in_name.toggled.connect(self._changed)
         self.label_tpl.setMaxLength(200)
         self.label_tpl.textEdited.connect(self._template_edited)
 
@@ -176,8 +199,12 @@ class SeriesTab(OpPanel):
                                    | QAbstractItemView.EditTrigger.EditKeyPressed)
         hh = self.table.horizontalHeader()
         for col in range(6):
-            hh.setSectionResizeMode(col, QHeaderView.ResizeMode.ResizeToContents)
-        hh.setSectionResizeMode(COL_STATUS, QHeaderView.ResizeMode.Stretch)
+            mode = (QHeaderView.ResizeMode.Interactive if col in FileTable.WEIGHTS
+                    else QHeaderView.ResizeMode.ResizeToContents)
+            hh.setSectionResizeMode(col, mode)
+        hh.setStretchLastSection(False)
+        self.table.setTextElideMode(Qt.TextElideMode.ElideMiddle)
+        self.table.setWordWrap(False)
         self.table.itemChanged.connect(self._cell_changed)
         self.table.cellDoubleClicked.connect(self._cell_double_clicked)
         self.table.dropped.connect(self.add_paths)
@@ -231,7 +258,8 @@ class SeriesTab(OpPanel):
         r1b.addWidget(self.every)
         r1b.addWidget(self.every_unit, 1)
         form.addRow(S.SER_LBL_REPEAT, r1b)
-        form.addRow(S.LBL_LABEL, self.label_tpl)
+        rl = QHBoxLayout(); rl.addWidget(self.label_tpl, 1); rl.addWidget(self.label_in_name)
+        form.addRow(S.SER_LBL_LABEL_TPL, rl)
         form.addRow("", self.pw)
         r2 = QHBoxLayout(); r2.addWidget(self.fmt_pytlock); r2.addWidget(self.fmt_html); r2.addStretch(1)
         form.addRow(S.SER_LBL_FORMAT, r2)
@@ -258,7 +286,7 @@ class SeriesTab(OpPanel):
         lay.addLayout(self.progress_row())
         lay.addWidget(self.result, 1)
         self._auto_start()
-        self._edit_widgets = [self.file, open_btn, file_btn, self.prefix, self.pw,
+        self._edit_widgets = [self.file, open_btn, file_btn, self.prefix, self.pw, self.label_in_name,
                               self.start_no, self.first, self.repeat,
                               self.every, self.label_tpl, self.fmt_pytlock, self.fmt_html,
                               self.outdir, out_btn, add_btn, add_dir_btn, self.remove_btn,
@@ -288,7 +316,8 @@ class SeriesTab(OpPanel):
                                 path=self.series_path(), prefix=prefix,
                                 start=self.start_no.value(),
                                 password=self.pw.enabled(),
-                                password_hint=self.pw.hint_text())
+                                password_hint=self.pw.hint_text(),
+                                label_in_name=self.label_in_name.isChecked())
 
     def _suggest_file(self) -> None:
         if not self.file_auto:
@@ -357,9 +386,26 @@ class SeriesTab(OpPanel):
             return
         self.refresh()
 
+    def confirm_overwrite_labels(self) -> bool:
+        return QMessageBox.question(self, S.APP_TITLE, S.SER_ASK_OVERWRITE_LABELS) == \
+            QMessageBox.StandardButton.Yes
+
+    def _show_template(self, tpl: str) -> None:
+        self.label_tpl.blockSignals(True)
+        self.label_tpl.setText(tpl)
+        self.label_tpl.blockSignals(False)
+        self.label_tpl.setPlaceholderText(S.SER_LABEL_INDIVIDUAL if self._labels_custom
+                                          else S.SER_LABEL_HINT)
+
     def _template_edited(self, text: str):
         """Die Vorlage gilt für alle Zeilen; einzelne lassen sich danach in der
-        Tabelle ändern."""
+        Tabelle ändern. Sind Zeilen einzeln vergeben, wird vorher gefragt."""
+        if self._labels_custom and any(it.label for it in self.items):
+            if not self.confirm_overwrite_labels():
+                self._show_template("")
+                return
+        self._labels_custom = False
+        self.label_tpl.setPlaceholderText(S.SER_LABEL_HINT)
         tpl = text.strip()
         for i, it in enumerate(self.items, 1):
             it.label = tpl.replace("{n}", str(i)) if tpl else None
@@ -371,6 +417,10 @@ class SeriesTab(OpPanel):
         row = cell.row()
         if 0 <= row < len(self.items):
             self.items[row].label = cell.text().strip()[:200] or None
+            # passt die Liste nicht mehr zur Vorlage: Vorlage leeren, Hinweis zeigen
+            tpl = infer_template([it.label for it in self.items])
+            self._labels_custom = not tpl and any(it.label for it in self.items)
+            self._show_template(tpl)
             self.refresh()
 
     # --- Dateien --------------------------------------------------------------
@@ -578,7 +628,10 @@ class SeriesTab(OpPanel):
             self.first.setDateTime(QDateTime(QDate(r.year, r.month, r.day), QTime(r.hour, r.minute)))
             self.repeat.setCurrentIndex(seriesmod.REPEATS.index(ser.rule.repeat))
             self.every.setValue(int(ser.rule.every))
-            self.label_tpl.setText(infer_template([it.label for it in ser.items]))
+            tpl = infer_template([it.label for it in ser.items])
+            self._labels_custom = not tpl and any(it.label for it in ser.items)
+            self._show_template(tpl)
+            self.label_in_name.setChecked(ser.label_in_name)
             self.fmt_pytlock.setChecked(ser.fmt in ("pytlock", "both"))
             self.fmt_html.setChecked(ser.fmt in ("html", "both"))
             self.outdir.setText(str(ser.output_dir()))
@@ -644,6 +697,8 @@ class SeriesTab(OpPanel):
                     self.table.setItem(row, col, cell)
         finally:
             self._building = False
+        self.table.resizeColumnsToContents()
+        self.table.fit_columns()
         self._show_check(ser)
 
     def _show_check(self, ser: seriesmod.Series) -> None:
@@ -782,7 +837,9 @@ class SeriesTab(OpPanel):
                 "every": self.every.value(), "tpl": self.label_tpl.text(),
                 "fmt_p": self.fmt_pytlock.isChecked(), "fmt_h": self.fmt_html.isChecked(),
                 "outdir": self.outdir.text(), "result": self.result.toPlainText(),
-                "row_state": dict(self.row_state), "pw": self.pw.state()}
+                "row_state": dict(self.row_state), "pw": self.pw.state(),
+                "label_in_name": self.label_in_name.isChecked(),
+                "labels_custom": self._labels_custom}
 
     def set_state(self, st: dict) -> None:
         self._building = True
@@ -802,6 +859,8 @@ class SeriesTab(OpPanel):
             self.file.setText(st["file"])
             self.row_state = st["row_state"]
             self.pw.set_state(st["pw"])
+            self.label_in_name.setChecked(st["label_in_name"])
+            self._labels_custom = st["labels_custom"]
         finally:
             self._building = False
         self.result.setPlainText(st["result"])

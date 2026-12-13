@@ -141,6 +141,7 @@ class Series:
     start: int = 1                       # erste Nummer bei Kennzeichen (fest gespeichert)
     password: bool = False               # mit Kennwort (das Kennwort selbst nie gespeichert)
     password_hint: str | None = None     # öffentlicher Hinweis
+    label_in_name: bool = False          # Bezeichnung jeder Zeile im Dateinamen
 
     @property
     def name(self) -> str:
@@ -178,6 +179,7 @@ class Series:
                        for x in data.get("results", [])]
             out = data.get("output", {})
             fmt = out.get("format", "pytlock")
+            label_in_name = bool(out.get("label_in_name", False))
             if fmt not in FORMATS:
                 raise ValueError(fmt)
         except (KeyError, TypeError, ValueError) as exc:
@@ -193,7 +195,7 @@ class Series:
         pw = data.get("password")
         if pw is not None and not isinstance(pw, dict):
             raise SeriesError(S.SER_BAD_FILE.format(detail="password"))
-        return cls(prefix=prefix, start=start_no, rule=rule,
+        return cls(prefix=prefix, start=start_no, rule=rule, label_in_name=label_in_name,
                    password=pw is not None,
                    password_hint=(str(pw.get("hint") or "").strip() or None) if pw else None, items=items,
                    out_dir=_abs(base, out["dir"]) if out.get("dir") else None,
@@ -216,6 +218,7 @@ class Series:
             **({"password": {**({"hint": self.password_hint} if self.password_hint else {})}}
                if self.password else {}),
             "output": {**({"dir": _rel(base, self.out_dir)} if self.out_dir else {}),
+                       **({"label_in_name": True} if self.label_in_name else {}),
                        "format": self.fmt},
             "results": [{"source": _rel(base, r.source),
                          "outputs": [_rel(base, o) for o in r.outputs],
@@ -267,8 +270,11 @@ class Series:
             if done:
                 outputs = list(res.outputs)
             else:
+                from .naming import label_part
+                lp = label_part(it.label) if self.label_in_name else ""
                 primary = self.output_dir() / (
                     f"{base}-{first + i - 1:0{width}d}-{when:%Y%m%d}"
+                    + (f"-{lp}" if lp else "")
                     + (".tlock.html" if self.fmt == "html" else ".pytlock"))
                 outputs = [primary] + ([core.html_sibling(primary)] if self.fmt == "both" else [])
             entries.append(PlanEntry(i, it, when, it.pinned is not None, outputs, done))
@@ -444,7 +450,7 @@ def new(path: Path, *, start: datetime, sources: list[Path], repeat: str = "week
         every: int = 1, out_dir: Path | None = None,
         fmt: str = "pytlock", label: str | None = None, prefix: str | None = None,
         start_number: int | None = None, password: bool = False,
-        password_hint: str | None = None) -> Series:
+        password_hint: str | None = None, label_in_name: bool = False) -> Series:
     """Neue Serie. label darf {n} enthalten (wird durch die Nummer ersetzt).
     Mit Kennzeichen beginnt die Nummerierung ohne start_number bei der nächsten
     freien Nummer im Ausgabeordner."""
@@ -466,7 +472,8 @@ def new(path: Path, *, start: datetime, sources: list[Path], repeat: str = "week
     return Series(rule=rule, items=items,
                   out_dir=out, fmt=fmt, path=path, prefix=pre,
                   start=int(start_number or 1), password=password,
-                  password_hint=((password_hint or "").strip() or pre) if password else None)
+                  password_hint=((password_hint or "").strip() or pre) if password else None,
+                  label_in_name=label_in_name)
 
 
 def slug(name: str) -> str:

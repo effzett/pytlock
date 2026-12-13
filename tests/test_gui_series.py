@@ -385,3 +385,38 @@ def test_series_defaults_and_binding_date(qtbot, tmp_path, fake_tle, tsa, monkey
     assert "3 Termine, letzter: Do 14.01.2027 08:00" in t.when_small.text()
     t.fmt_html.setChecked(False)
     assert _cell(t, 0, 4).endswith("-20270112.pytlock")    # nur ein Format: voller Name
+
+
+def test_template_and_individual_labels(qtbot, tmp_path, fake_tle, tsa, monkeypatch):
+    w, t = _window(qtbot, fake_tle, tsa, monkeypatch, tmp_path)
+    t.add_paths(_files(tmp_path, 3))
+    t.label_tpl.setText("Aufgabe {n}")
+    t._template_edited("Aufgabe {n}")
+    t.table.item(1, COL_LABEL).setText("Sonderaufgabe")
+    t.table.item(0, COL_LABEL).setText("Einleitung")
+    t.table.item(2, COL_LABEL).setText("Schluss")
+    assert t.label_tpl.text() == "" and "einzeln vergeben" in t.label_tpl.placeholderText()
+    t.confirm_overwrite_labels = lambda: False                # Nein: nichts überschrieben
+    t.label_tpl.setText("X {n}")
+    t._template_edited("X {n}")
+    assert [it.label for it in t.items] == ["Einleitung", "Sonderaufgabe", "Schluss"]
+    assert t.label_tpl.text() == ""
+    t.confirm_overwrite_labels = lambda: True                 # Ja: Vorlage gilt wieder
+    t.label_tpl.setText("X {n}")
+    t._template_edited("X {n}")
+    assert [it.label for it in t.items] == ["X 1", "X 2", "X 3"]
+
+
+def test_series_label_in_name(qtbot, tmp_path, fake_tle, tsa, monkeypatch):
+    w, t = _window(qtbot, fake_tle, tsa, monkeypatch, tmp_path)
+    t.add_paths(_files(tmp_path, 2))
+    t.prefix.setText("fi-2026")
+    t.fmt_html.setChecked(False)
+    t.label_tpl.setText("Aufgabe {n}")
+    t._template_edited("Aufgabe {n}")
+    assert "aufgabe" not in _cell(t, 0, 4)
+    t.label_in_name.setChecked(True)
+    assert _cell(t, 0, 4).endswith("-aufgabe-1.pytlock")
+    assert _cell(t, 1, 4).endswith("-aufgabe-2.pytlock")
+    s = t.build_series()
+    assert s.to_json(tmp_path / "x.pytlock-serie")["output"]["label_in_name"] is True

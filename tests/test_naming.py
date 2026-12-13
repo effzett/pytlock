@@ -89,3 +89,26 @@ def test_cli_single_files_continue_after_series(tmp_path, fake_tle, tsa, monkeyp
     names = sorted(p.name for p in srcs[0].parent.glob("fi-2026-*"))
     assert [n.split("-")[2] for n in names] == ["01", "02", "03"]
     assert naming.next_number(srcs[0].parent, "fi-2026") == 4
+
+
+def test_label_in_name():
+    from datetime import datetime
+    from pytlock import core, naming
+    when = datetime(2027, 1, 12, 8, 0)
+    assert naming.label_part("Aufgabe 3: Bäume & Ketten!") == "aufgabe-3-baeume-ketten"
+    assert naming.label_part("Größe/Café") == "groesse-cafe"
+    assert naming.label_part("  ") == "" and naming.label_part(None) == ""
+    assert len(naming.label_part("x" * 200)) == naming.LABEL_MAX
+    assert naming.numbered_name("fi-2026", 3, when, label="Aufgabe 3") == \
+        "fi-2026-03-20270112-aufgabe-3.pytlock"
+    assert core.default_output_name(when.astimezone(), label="Aufgabe 3").endswith(
+        "Z-aufgabe-3.pytlock")
+
+
+def test_numbering_counts_names_with_label(tmp_path):
+    from pytlock import naming
+    (tmp_path / "fi-2026-04-20270112-aufgabe-4.pytlock").write_text("x")
+    (tmp_path / "fi-2026-05-20270113.tlock.html").write_text("x")
+    (tmp_path / "fi-2026-x-20270113.pytlock").write_text("x")          # kein Muster
+    assert naming.used_numbers(tmp_path, "fi-2026") == {4, 5}
+    assert naming.next_number(tmp_path, "fi-2026") == 6

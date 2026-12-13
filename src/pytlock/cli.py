@@ -132,9 +132,11 @@ def cmd_encrypt(a, st: Settings) -> int:
         if prefix:
             folder = src.resolve().parent
             name = naming.numbered_name(prefix, naming.next_number(folder, prefix), target,
-                                        html=only_html)
+                                        html=only_html,
+                                        label=a.label if a.label_in_name else None)
         else:
-            name = core.default_output_name(target, only_html)
+            name = core.default_output_name(target, only_html,
+                                            label=a.label if a.label_in_name else None)
         out = core.unique_outputs(src.with_name(name), with_html=fmt == "both")
     password = _read_password(a, confirm=True) if (a.password or a.password_file) else None
     hint = ((a.password_hint if a.password_hint is not None else naming.normalize(a.prefix))
@@ -187,7 +189,8 @@ def cmd_series(a, st: Settings) -> int:
                             repeat=a.repeat, every=a.every,
                             out_dir=Path(a.out) if a.out else None, fmt=a.format,
                             label=a.label, prefix=a.prefix, start_number=a.start_number,
-                            password=a.password, password_hint=a.password_hint)
+                            password=a.password, password_hint=a.password_hint,
+                            label_in_name=a.label_in_name)
         if ser.path.exists():
             print(S.SER_EXISTS.format(path=ser.path), file=sys.stderr)
             return 1
@@ -336,6 +339,7 @@ def main(argv: list[str] | None = None) -> int:
     e.add_argument("--html", action="store_true", help=S.CLI_HTML)
     e.add_argument("--label", help=S.CLI_LABEL)
     e.add_argument("--prefix", help=S.CLI_PREFIX)
+    e.add_argument("--label-in-name", action="store_true", help=S.CLI_LABEL_IN_NAME)
     e.add_argument("--password", action="store_true", help=S.CLI_PASSWORD)
     e.add_argument("--password-file", help=S.CLI_PASSWORD_FILE)
     e.add_argument("--password-hint", help=S.CLI_PASSWORD_HINT)
@@ -359,6 +363,7 @@ def main(argv: list[str] | None = None) -> int:
     si.add_argument("--label", help=S.CLI_SERIES_LABEL)
     si.add_argument("--prefix", help=S.CLI_PREFIX)
     si.add_argument("--start-number", type=int, help=S.CLI_START_NUMBER)
+    si.add_argument("--label-in-name", action="store_true", help=S.CLI_LABEL_IN_NAME)
     si.add_argument("--password", action="store_true", help=S.CLI_SERIES_PASSWORD)
     si.add_argument("--password-hint", help=S.CLI_PASSWORD_HINT)
     sv = ssub.add_parser("show", help=S.CLI_SERIES_SHOW, parents=[common])

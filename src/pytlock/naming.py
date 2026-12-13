@@ -25,7 +25,28 @@ def normalize(prefix: str | None) -> str:
 
 def _pattern(prefix: str) -> re.Pattern:
     suf = "|".join(re.escape(s) for s in SUFFIXES)
-    return re.compile(rf"^{re.escape(prefix)}-(\d+)-\d{{8}}(?:{suf})$")
+    # optional: -<bezeichnung> nach dem Datum (ab 0.7.2)
+    return re.compile(rf"^{re.escape(prefix)}-(\d+)-\d{{8}}(?:-[^/\\]+?)?(?:{suf})$")
+
+
+LABEL_MAX = 40
+
+
+def label_part(label: str | None) -> str:
+    """Bezeichnung als Namensteil: klein, nur ASCII [a-z0-9_-] (Umlaute als ae,
+    oe, ue, ss – sicher für Git und alle Dateisysteme), höchstens LABEL_MAX
+    Zeichen; leer, wenn nichts Brauchbares übrig bleibt."""
+    if not label:
+        return ""
+    import unicodedata
+    s = label.strip().lower()
+    for a, b in (("ä", "ae"), ("ö", "oe"), ("ü", "ue"), ("ß", "ss")):
+        s = s.replace(a, b)
+    # übrige Akzente entfernen, dann nur ASCII-Buchstaben, Ziffern, - und _
+    s = unicodedata.normalize("NFKD", s).encode("ascii", "ignore").decode("ascii")
+    s = re.sub(r"[^a-z0-9_]+", "-", s)
+    s = re.sub(r"-{2,}", "-", s).strip("-_")[:LABEL_MAX]
+    return s.strip("-_")
 
 
 def used_numbers(folder: Path, prefix: str) -> set[int]:
@@ -50,8 +71,10 @@ def next_number(folder: Path, prefix: str) -> int:
 
 
 def numbered_name(prefix: str, number: int, when: datetime, *, html: bool = False,
-                  width: int = 2) -> str:
-    """<kennzeichen>-<nr>-<JJJJMMTT> mit dem Datum der Freigabe in Ortszeit."""
+                  width: int = 2, label: str | None = None) -> str:
+    """<kennzeichen>-<nr>-<JJJJMMTT>[-<bezeichnung>] mit dem Datum der Freigabe
+    in Ortszeit."""
     local = when.astimezone() if when.tzinfo is not None else when
     suffix = sfxmod.SUFFIX if html else ".pytlock"
-    return f"{prefix}-{number:0{width}d}-{local:%Y%m%d}{suffix}"
+    lp = label_part(label)
+    return f"{prefix}-{number:0{width}d}-{local:%Y%m%d}{'-' + lp if lp else ''}{suffix}"

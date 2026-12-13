@@ -290,6 +290,11 @@ class EncryptTab(OpPanel):
         self.label = QLineEdit()
         self.label.setPlaceholderText(S.LBL_LABEL_HINT)
         self.label.setToolTip(S.TIP_LABEL)
+        self.label.textChanged.connect(lambda *_: self._label_changed())
+        self.label_in_name = QCheckBox(S.CB_LABEL_IN_NAME)
+        self.label_in_name.setToolTip(S.TIP_LABEL_IN_NAME)
+        self.label_in_name.setChecked(bool(settings.label_in_name))
+        self.label_in_name.toggled.connect(self._label_in_name_toggled)
         self.label.setMaxLength(200)
         # Kennzeichen: Ausgabename <kennzeichen>-<nr>-<datum>, Nummer fortlaufend
         self.prefix = QLineEdit(settings.prefix or "")
@@ -362,7 +367,8 @@ class EncryptTab(OpPanel):
         form.addRow(S.LBL_PREFIX, self.prefix)
         form.addRow(S.LBL_OUTPUT, r3)
         form.addRow("", self.also_lbl)
-        form.addRow(S.LBL_LABEL, self.label)
+        rl = QHBoxLayout(); rl.addWidget(self.label, 1); rl.addWidget(self.label_in_name)
+        form.addRow(S.LBL_LABEL, rl)
         form.addRow("", self.pw)
         form.addRow("", self.public_lbl)
         for sig in (self.out.textChanged, self.label.textChanged, self.src.textChanged,
@@ -382,6 +388,18 @@ class EncryptTab(OpPanel):
         self._update_sfx_state()
         self._update_utc()
         self._update_public()
+
+    def _label_changed(self) -> None:
+        if self.label_in_name.isChecked():
+            self._suggest_output(force=False)
+
+    def _label_in_name_toggled(self, on: bool) -> None:
+        self.settings.label_in_name = on
+        try:
+            Settings.save_value("label_in_name", on)
+        except OSError:
+            pass
+        self._suggest_output(force=False)
 
     def _update_public(self) -> None:
         """Zeigt, was vor der Freigabe für jeden sichtbar ist – und was nicht."""
@@ -438,12 +456,13 @@ class EncryptTab(OpPanel):
         cur = self.out.text()
         if force or not cur or cur.endswith((".pytlock", sfx.SUFFIX)):
             prefix = naming.normalize(self.prefix.text())
+            label = self.label.text() if self.label_in_name.isChecked() else None
             if prefix:
                 name = naming.numbered_name(
                     prefix, naming.next_number(Path(src).parent, prefix), self.target(),
-                    html=self.only_html())
+                    html=self.only_html(), label=label)
             else:
-                name = core.default_output_name(self.target(), self.only_html())
+                name = core.default_output_name(self.target(), self.only_html(), label=label)
             # freier Name: zwei Dateien mit gleichem Zeitpunkt -> "… (1).pytlock";
             # bei beiden Formaten müssen beide Namen frei sein
             self.out.setText(str(core.unique_outputs(Path(src).with_name(name),
@@ -887,6 +906,7 @@ class MainWindow(QMainWindow):
             "enc_src": e.src.text(), "enc_when": e.when.dateTime(), "enc_out": e.out.text(),
             "enc_sfx": e.sfx.isChecked(), "enc_pytlock": e.fmt_pytlock.isChecked(),
             "enc_label": e.label.text(), "enc_last": e.last_result,
+            "enc_label_in_name": e.label_in_name.isChecked(),
             "enc_prefix": e.prefix.text(), "enc_pw": e.pw.state(),
             "enc_last_pw": e._last_password,
             "enc_result": e.result.toPlainText(),
@@ -914,6 +934,9 @@ class MainWindow(QMainWindow):
         if not st["enc_pytlock"] and e.sfx.isChecked():
             e.fmt_pytlock.setChecked(False)
         e.out.setText(st["enc_out"])          # Formatwechsel kann die Endung ändern
+        e.label_in_name.blockSignals(True)
+        e.label_in_name.setChecked(st["enc_label_in_name"])
+        e.label_in_name.blockSignals(False)
         e.label.setText(st["enc_label"])
         e.prefix.blockSignals(True)
         e.prefix.setText(st["enc_prefix"])
