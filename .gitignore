@@ -8,6 +8,7 @@ dist/
 *.egg-info/
 vendor/
 *.pytlock
+!tests/fixtures/golden/*.pytlock
 *.part
 .DS_Store
 .idea/workspace.xml
