@@ -25,6 +25,11 @@ wird über RFC-3161-Zeitstempel belegt.
   sonst Englisch); umschalten über das Menü „Sprache / Language“, auf der
   Kommandozeile mit `--lang de|en`. Die selbstentschlüsselnde Seite richtet
   sich nach der Browsersprache des Empfängers.
+- **Kennzeichen (ab 0.6.0):** optional, z. B. `fi-2026`. Dann heißen
+  Einzeldateien und Serien einheitlich `<kennzeichen>-<nr>-<datum>`, die Nummer
+  läuft je Kennzeichen und Ordner durch (Serie 01–12, danach Einzeldatei 13 …).
+  So bleibt eine gemischte Sammlung in einem Repository übersichtlich. CLI:
+  `--prefix`, bei Serien zusätzlich `--start-number`.
 - **Einlieferungsbeleg (PDF, ab 0.5.7):** Nach dem Verschlüsseln hält „Beleg
   (PDF) …“ fest, welche Originaldatei in welchem Container steckt – mit
   Prüfsummen, Freigabe und Zeitstempeln. Nur für den Ersteller, nicht mit den

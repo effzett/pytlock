@@ -201,6 +201,10 @@ relativ zur Seriendatei (mit `/`), damit man den ganzen Ordner verschieben kann.
   Tag, danach wieder der 31.
 - `items`: Reihenfolge = Nr. in der Serie. `pinned` legt einen Termin fest und
   belegt den Regeltermin dieser Nummer (die übrigen verschieben sich nicht).
+- `naming` (optional, ab 0.6.0): `{"prefix": "fi-2026", "start": 14}`. Mit
+  Kennzeichen heißen die Ausgaben `<prefix>-<Nr>-<JJJJMMTT>`, Nummern ab
+  `start` (beim Anlegen die nächste freie im Ausgabeordner, danach fest).
+  Einzeldateien mit demselben Kennzeichen setzen die Nummerierung fort.
 - `output.dir` (optional, sonst Ordner der Seriendatei), `output.format`:
   `pytlock`, `html` oder `both`.
 - Ausgabenamen: `<name als slug>-<Nr.>-<JJJJMMTT>.pytlock` (bzw. `.tlock.html`);

@@ -440,6 +440,14 @@ Für Übungsaufgaben bietet sich folgender Ablauf an:
 Mit selbstentschlüsselnden Dateien (\texttt{.tlock.html}) brauchen die
 Lernenden dafür kein eigenes Programm; ein Browser genügt.
 
+\subsection*{Kennzeichen: mehrere Jahrgänge in einem Repository}
+Wer Einzeldateien und Serien mehrerer Jahrgänge an einem Ort sammelt, trägt im
+Feld \enquote{Kennzeichen} z.\,B.\ \texttt{fi-2026} ein. Dann heißen alle
+Ausgaben \texttt{fi-2026-01-20270112.pytlock}, \texttt{fi-2026-02-…} usw.; die
+Nummer läuft je Kennzeichen durch, egal ob Serie oder Einzeldatei. pytlock merkt
+sich das zuletzt benutzte Kennzeichen. Ohne Kennzeichen bleiben die bisherigen
+Namen.
+
 \subsection*{Serien: viele Lösungen, regelmäßige Termine}
 Wer ein ganzes Semester vorbereitet, legt eine \emph{Serie} an. Im Reiter
 \enquote{Serie} (ab Version 0.5.2) zieht man die Dateien in die Liste, wählt
@@ -534,6 +542,15 @@ schafft der Download im Terminal per \texttt{curl}, wie in
 \Needspace{12\baselineskip}
 \section{Versionsgeschichte}
 \newcommand{\version}[2]{\par\Needspace{6\baselineskip}\medskip\noindent{\sffamily\bfseries\color{akzent}Version #1}\hfill{\sffamily\small\color{gray}#2}\par\nobreak}
+
+\version{0.6.0}{13.\,12.\,2026}
+  \begin{itemize}[topsep=1pt,itemsep=1pt]
+    \item Neu: Kennzeichen für einheitliche Namen
+          \texttt{<kennzeichen>-<nr>-<datum>} bei Einzeldateien und Serien,
+          Nummer fortlaufend je Kennzeichen und Ordner; Serien mit fester
+          Startnummer; Kommandozeile \texttt{--prefix} und
+          \texttt{--start-number}. Vorbereitung für ein Kennwort je Jahrgang.
+  \end{itemize}
 
 \version{0.5.7}{12.\,12.\,2026}
   \begin{itemize}[topsep=1pt,itemsep=1pt]

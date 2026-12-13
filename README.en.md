@@ -22,6 +22,10 @@ proven with RFC 3161 timestamps.
   English); switch via the menu “Sprache / Language”, on the command line with
   `--lang de|en`. The self-decrypting page follows the recipient's browser
   language.
+- **Prefix (from 0.6.0):** optional, e.g. `fi-2026`. Single files and series
+  are then named `<prefix>-<no>-<date>`; numbers run consecutively per prefix
+  and folder (series 01–12, then single file 13 …). CLI: `--prefix`, for series
+  also `--start-number`.
 - **Submission receipt (PDF, from 0.5.7):** after encrypting, “Receipt (PDF) …”
   records which original file is in which container – with checksums, release
   time and timestamps. For the creator only; do not pass it on with the files.

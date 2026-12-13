@@ -248,6 +248,17 @@ Container untereinander.
 - **Keine Feiertage:** „Werktags“ heißt Mo–Fr. Feiertage sind regional
   verschieden; einzelne Termine lassen sich festlegen (`pinned`).
 
+## Kennzeichen und Nummerierung (ab 0.6.0)
+
+Anlass: Lösungen mehrerer Jahrgänge in einem Repository, gemischt aus
+Einzeldateien und Serien. Ein optionales Kennzeichen (z. B. `fi-2026`) ergibt
+einheitlich `<kennzeichen>-<nr>-<JJJJMMTT>`. Die Nummer ist die nächste freie
+je Kennzeichen im Zielordner (gezählt werden nur Namen genau dieses Musters).
+Eine Serie legt ihre Startnummer beim Anlegen fest und speichert sie; sonst
+würden sich die Namen offener Einträge nach jedem fertigen verschieben. Ohne
+Kennzeichen bleibt alles wie bisher. Vorbereitung für das Kennwort: Das
+Kennzeichen wird dort zum vorbelegten Kennwort-Hinweis.
+
 ## Einlieferungsbeleg und Serienliste (ab 0.5.7)
 
 Zwei PDF-Dokumente für den Ersteller, kein Nachweis für Dritte:
