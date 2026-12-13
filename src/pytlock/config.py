@@ -30,6 +30,7 @@ class Settings:
     post: object = http_post          # austauschbar für Tests
     anchors: list | None = None       # None = gebündelte Anker + certifi
     language: str | None = None       # "de"/"en"; None = Systemsprache
+    prefix: str | None = None         # zuletzt benutztes Kennzeichen (Vorschlag)
 
     @classmethod
     def load(cls) -> "Settings":
@@ -43,6 +44,8 @@ class Settings:
                 s.tsas = [dict(t) for t in data["tsas"]]
             if isinstance(data.get("language"), str):
                 s.language = data["language"]
+            if isinstance(data.get("prefix"), str):
+                s.prefix = data["prefix"]
         return s
 
     @staticmethod
@@ -58,6 +61,11 @@ class Settings:
     @staticmethod
     def save_language(code: str) -> None:
         """Schreibt nur "language" und lässt alle anderen Einträge unverändert."""
+        Settings.save_value("language", code)
+
+    @staticmethod
+    def save_value(key: str, value) -> None:
+        """Schreibt einen Eintrag und lässt alle anderen unverändert."""
         p = config_path()
         try:
             data = json.loads(p.read_text(encoding="utf-8")) if p.is_file() else {}
@@ -65,7 +73,7 @@ class Settings:
             return   # fremde, kaputte Datei nicht überschreiben
         if not isinstance(data, dict):
             return
-        data["language"] = code
+        data[key] = value
         tmp = p.with_name(p.name + ".tmp")
         tmp.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
         os.replace(tmp, p)

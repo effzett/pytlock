@@ -624,3 +624,33 @@ def test_receipt_button(qtbot, tmp_path, fake_tle, tsa):
     out = tmp_path / "beleg.pdf"
     w.enc.write_receipt(out)
     assert out.read_bytes().startswith(b"%PDF") and "Gespeichert" in w.enc.result.toPlainText()
+
+
+def test_prefix_names_and_numbers(qtbot, tmp_path, fake_tle, tsa, monkeypatch):
+    import json
+    monkeypatch.setenv("PYTLOCK_CONFIG", str(tmp_path / "cfg.json"))
+    w = MainWindow(TestSettings(fake_tle, tsa, LATEST))
+    qtbot.addWidget(w)
+    w.enc.sfx.setChecked(False)
+    (tmp_path / "fi-2026-04-20250101.pytlock").write_text("alt")      # schon vergeben
+    src = tmp_path / "a.txt"
+    src.write_text("x")
+    target = QUICKNET.round_time(LATEST + 50) - timedelta(seconds=1)
+    w.enc.src.setText(str(src))
+    w.enc.when.setDateTime(QDateTime.fromSecsSinceEpoch(int(target.timestamp())))
+    w.enc._suggest_output(force=True)
+    assert Path(w.enc.out.text()).name.startswith("pytlock-")           # ohne Kennzeichen wie bisher
+    w.enc.prefix.setText("FI 2026")                                    # Vorschlag folgt sofort
+    day = target.astimezone().strftime("%Y%m%d")
+    assert Path(w.enc.out.text()).name == f"fi-2026-05-{day}.pytlock"
+    w.enc.go.click()
+    qtbot.waitUntil(lambda: w.enc.worker is None and "Fertig" in w.enc.result.toPlainText(),
+                    timeout=20000)
+    assert (tmp_path / f"fi-2026-05-{day}.pytlock").is_file()
+    assert Path(w.enc.out.text()).name == f"fi-2026-06-{day}.pytlock"    # nächste Nummer
+    assert json.loads((tmp_path / "cfg.json").read_text())["prefix"] == "FI 2026"
+    w2 = MainWindow(TestSettings(fake_tle, tsa, LATEST))               # beim nächsten Start
+    qtbot.addWidget(w2)
+    assert w2.enc.prefix.text() == ""          # TestSettings liest die Datei nicht …
+    from pytlock.config import Settings
+    assert Settings.load().prefix == "FI 2026"  # … die echte Einstellung schon

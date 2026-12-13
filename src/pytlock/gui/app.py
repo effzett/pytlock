@@ -20,7 +20,7 @@ from PySide6.QtWidgets import (
     QMessageBox, QSizePolicy, QTabWidget, QVBoxLayout, QWidget,
 )
 
-from .. import __version__, core, folder, sfx, strings as S
+from .. import __version__, core, folder, naming, sfx, strings as S
 from ..cli import _local, decrypt_text, encrypt_details, format_info
 from ..config import Settings
 from ..drand import DrandError
@@ -253,6 +253,11 @@ class EncryptTab(OpPanel):
         self.label = QLineEdit()
         self.label.setPlaceholderText(S.LBL_LABEL_HINT)
         self.label.setMaxLength(200)
+        # Kennzeichen: Ausgabename <kennzeichen>-<nr>-<datum>, Nummer fortlaufend
+        self.prefix = QLineEdit(settings.prefix or "")
+        self.prefix.setPlaceholderText(S.LBL_PREFIX_HINT)
+        self.prefix.setMaxLength(40)
+        self.prefix.textChanged.connect(lambda *_: self._suggest_output(force=False))
 
         # Ausgabeformat: eine oder beide Dateien aus demselben Container
         self._fmt_busy = False
@@ -302,6 +307,7 @@ class EncryptTab(OpPanel):
         form.addRow(S.LBL_TARGET, r2)
         form.addRow(fmt_box)
         r3 = QHBoxLayout(); r3.addWidget(self.out, 1); r3.addWidget(out_btn)
+        form.addRow(S.LBL_PREFIX, self.prefix)
         form.addRow(S.LBL_OUTPUT, r3)
         form.addRow("", self.also_lbl)
         form.addRow(S.LBL_LABEL, self.label)
@@ -346,7 +352,13 @@ class EncryptTab(OpPanel):
         src = str(p)
         cur = self.out.text()
         if force or not cur or cur.endswith((".pytlock", sfx.SUFFIX)):
-            name = core.default_output_name(self.target(), self.only_html())
+            prefix = naming.normalize(self.prefix.text())
+            if prefix:
+                name = naming.numbered_name(
+                    prefix, naming.next_number(Path(src).parent, prefix), self.target(),
+                    html=self.only_html())
+            else:
+                name = core.default_output_name(self.target(), self.only_html())
             # freier Name: zwei Dateien mit gleichem Zeitpunkt -> "… (1).pytlock";
             # bei beiden Formaten müssen beide Namen frei sein
             self.out.setText(str(core.unique_outputs(Path(src).with_name(name),
@@ -501,6 +513,17 @@ class EncryptTab(OpPanel):
         # Ausgabefeld auf den nächsten freien Namen setzen (gewählter Name
         # bleibt, bekommt nur "(1)"), damit ein weiterer Lauf mit gleichem
         # Zeitpunkt nicht dieselbe Datei trifft
+        prefix = naming.normalize(self.prefix.text())
+        if prefix:
+            # Kennzeichen merken (Vorschlag beim nächsten Start) und gleich die
+            # nächste Nummer vorschlagen
+            self.settings.prefix = self.prefix.text().strip()
+            try:
+                Settings.save_value("prefix", self.settings.prefix)
+            except OSError:
+                pass
+            self._suggest_output(force=True)
+            return
         out = _user_path(self.out.text())
         if out is not None and (out.exists() or (self.both() and core.html_sibling(out).exists())):
             self.out.setText(str(core.unique_outputs(out, with_html=self.both())))
@@ -758,6 +781,7 @@ class MainWindow(QMainWindow):
             "enc_src": e.src.text(), "enc_when": e.when.dateTime(), "enc_out": e.out.text(),
             "enc_sfx": e.sfx.isChecked(), "enc_pytlock": e.fmt_pytlock.isChecked(),
             "enc_label": e.label.text(), "enc_last": e.last_result,
+            "enc_prefix": e.prefix.text(),
             "enc_result": e.result.toPlainText(),
             "dec_src": d.src.text(), "dec_outdir": d.outdir.text(),
             "dec_info": d.info, "dec_inspected": d._inspected,
@@ -784,6 +808,9 @@ class MainWindow(QMainWindow):
             e.fmt_pytlock.setChecked(False)
         e.out.setText(st["enc_out"])          # Formatwechsel kann die Endung ändern
         e.label.setText(st["enc_label"])
+        e.prefix.blockSignals(True)
+        e.prefix.setText(st["enc_prefix"])
+        e.prefix.blockSignals(False)
         if st["enc_last"] is not None:
             e.last_result = st["enc_last"]
             e.receipt_btn.setEnabled(True)

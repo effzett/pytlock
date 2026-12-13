@@ -413,3 +413,6 @@ RPT_FOOT = "Erstellt mit pytlock {version} am {when}"
 CLI_PREFIX = ("Kennzeichen, z. B. fi-2026: Ausgabename <kennzeichen>-<nr>-<JJJJMMTT>, "
               "Nummer fortlaufend je Kennzeichen und Ordner")
 CLI_START_NUMBER = "erste Nummer der Serie (Standard: nächste freie im Ausgabeordner)"
+LBL_PREFIX = "Kennzeichen:"
+LBL_PREFIX_HINT = ("optional, z. B. „fi-2026“ – Name wird <kennzeichen>-<nr>-<datum>, "
+                   "Nummer fortlaufend")

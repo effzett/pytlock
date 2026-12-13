@@ -415,3 +415,6 @@ RPT_FOOT = "Created with pytlock {version} on {when}"
 CLI_PREFIX = ("prefix, e.g. fi-2026: output name <prefix>-<no>-<YYYYMMDD>, numbers run "
               "consecutively per prefix and folder")
 CLI_START_NUMBER = "first number of the series (default: next free one in the output folder)"
+LBL_PREFIX = "Prefix:"
+LBL_PREFIX_HINT = ("optional, e.g. “fi-2026” – name becomes <prefix>-<no>-<date>, "
+                   "numbers run consecutively")
