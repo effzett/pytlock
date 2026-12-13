@@ -337,8 +337,6 @@ def test_series_prefix_run_and_reload(qtbot, tmp_path, fake_tle, tsa, monkeypatc
 
 
 def test_series_with_password(qtbot, tmp_path, fake_tle, tsa, monkeypatch):
-    import shutil
-    import subprocess
     from pytlock import core
     w, t = _window(qtbot, fake_tle, tsa, monkeypatch, tmp_path)
     files = _files(tmp_path, 2)
@@ -365,8 +363,9 @@ def test_series_with_password(qtbot, tmp_path, fake_tle, tsa, monkeypatch):
     t.pw.receipt.setChecked(True)
     lst = tmp_path / "liste.pdf"
     t.write_list(lst)
-    if shutil.which("pdftotext"):
-        txt = subprocess.run(["pdftotext", str(lst), "-"], capture_output=True, text=True).stdout
+    from test_gui import _pdf_text
+    txt = _pdf_text(lst)
+    if txt is not None:                      # Windows-Runner: altes pdftotext liest nichts
         assert "geheim-2026" in txt and "STRENG VERTRAULICH" in txt
     # neu laden: Schutz und Hinweis da, Kennwort muss neu eingegeben werden
     w2, t2 = _window(qtbot, fake_tle, tsa, monkeypatch, tmp_path)

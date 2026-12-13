@@ -657,13 +657,18 @@ def test_prefix_names_and_numbers(qtbot, tmp_path, fake_tle, tsa, monkeypatch):
 
 
 def _pdf_text(path):
+    """Text des PDFs per pdftotext; None, wenn das Werkzeug fehlt oder (wie das
+    alte pdftotext auf den Windows-Runnern) aus Qt-PDFs keinen Text liest."""
+    import shutil
     import subprocess
-    return subprocess.run(["pdftotext", str(path), "-"], capture_output=True,
-                          text=True).stdout
+    if not shutil.which("pdftotext"):
+        return None
+    txt = subprocess.run(["pdftotext", str(path), "-"], capture_output=True,
+                         text=True, encoding="utf-8", errors="replace").stdout
+    return txt if txt.strip() else None
 
 
 def test_password_encrypt_receipt_decrypt_via_gui(qtbot, tmp_path, fake_tle, tsa, monkeypatch):
-    import shutil
     from pytlock import core
     monkeypatch.setenv("PYTLOCK_CONFIG", str(tmp_path / "cfg.json"))
     st = TestSettings(fake_tle, tsa, LATEST)
@@ -694,16 +699,16 @@ def test_password_encrypt_receipt_decrypt_via_gui(qtbot, tmp_path, fake_tle, tsa
     # Beleg: ohne Häkchen kein Kennwort, mit Häkchen dunkelrot + Vermerk auf jeder Seite
     plain = tmp_path / "beleg.pdf"
     e.write_receipt(plain)
-    if shutil.which("pdftotext"):
-        t = _pdf_text(plain)
+    t = _pdf_text(plain)
+    if t is not None:
         assert "Kurs-Geheim-26" not in t and "mit Kennwort geschützt" in t
         assert "STRENG VERTRAULICH" not in t
     e.pw.receipt.setChecked(True)
     secret = tmp_path / "beleg-geheim.pdf"
     e.write_receipt(secret)
     assert secret.read_bytes().startswith(b"%PDF")
-    if shutil.which("pdftotext"):
-        t = _pdf_text(secret)
+    t = _pdf_text(secret)
+    if t is not None:
         assert "Kurs-Geheim-26" in t and t.count("STRENG VERTRAULICH") >= 2
 
     # Entschlüsseln: Abfrage, erst falsch, dann richtig
