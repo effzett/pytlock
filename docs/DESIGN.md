@@ -259,7 +259,7 @@ würden sich die Namen offener Einträge nach jedem fertigen verschieben. Ohne
 Kennzeichen bleibt alles wie bisher. Vorbereitung für das Kennwort: Das
 Kennzeichen wird dort zum vorbelegten Kennwort-Hinweis.
 
-Ab 0.6.1 gibt es kein eigenes Namensfeld für Serien mehr: Serienname ist der
+Ab 0.7.0 gibt es kein eigenes Namensfeld für Serien mehr: Serienname ist der
 Dateiname der Seriendatei. Vorher konnten Name, Dateiname und Kennzeichen drei
 verschiedene Bezeichnungen für dieselbe Serie sein. Der Dateiname wird aus dem
 Kennzeichen vorgeschlagen, solange man ihn nicht selbst gewählt hat.
@@ -320,3 +320,33 @@ Zwei PDF-Dokumente für den Ersteller, kein Nachweis für Dritte:
 - **Nicht übersetzt:** die Formatbeschreibung (FORMAT.md, DESIGN.md) und das
   LaTeX-Handbuch; es gibt eine englische README.
 
+## Kennwort als zweites Schloss (ab 0.7.0)
+
+Anlass: Lösungen mehrerer Jahrgänge in einem gemeinsamen privaten Repository.
+Nach der Freigabe soll nur der jeweilige Jahrgang öffnen können.
+
+- Verschachtelt statt eigenes Verfahren: innen age mit scrypt-Empfänger,
+  außen tlock. Beides Standard, ohne pytlock mit `tle` und `age` zu öffnen.
+- Eigene Umsetzung von age/scrypt (`agepw.py`, Standardbibliothek plus
+  `cryptography`) statt eines weiteren Binärprogramms; streamend wie bisher.
+  Gegenprobe mit der age-Referenzbibliothek in der Release-CI
+  (`tests/interop/agepw`), die HTML-Seite nutzt eine zweite, unabhängige
+  Umsetzung (noble-hashes, stablelib) und wird gegen Python getestet.
+- Beide tlock-Teile bekommen die Schicht, sonst wären Originalname und Salt
+  nach der Freigabe ohne Kennwort lesbar.
+- Container mit Kennwort sind Version 2, damit ältere pytlock-Versionen sie
+  klar ablehnen.
+- Ein Kennwort je Datei. Mehrere alternative Kennwörter gingen nur mit einem
+  eigenen Verfahren und brächen die Kompatibilität mit age.
+- Das Kennwort wird nirgends gespeichert (auch nicht in der Seriendatei). Im
+  Beleg steht es nur auf ausdrücklichen Wunsch, dann dunkelrot und mit
+  „STRENG VERTRAULICH“ auf jeder Seite.
+- Zuerst die Zeit, dann das Kennwort: Vor der Zielrunde meldet pytlock nur die
+  Restzeit; nach dem Kennwort wird erst gefragt, wenn entschlüsselt werden kann.
+- scrypt-Aufwand: age-Standard 2^18 (≈ 256 MB, im Browser unter 1 s je Schicht
+  auf einem aktuellen Rechner). Ältere Telefone brauchen spürbar länger.
+
+Grenzen: Der Schutz ist nur so gut wie die Geheimhaltung des Kennworts; ein
+Kurskennwort verbreitet sich leicht. Kurze Kennwörter lassen sich nach der
+Freigabe durchprobieren (scrypt verteuert das nur). Ein vergessenes Kennwort
+lässt sich nicht wiederherstellen.

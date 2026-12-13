@@ -30,6 +30,15 @@ wird über RFC-3161-Zeitstempel belegt.
   läuft je Kennzeichen und Ordner durch (Serie 01–12, danach Einzeldatei 13 …).
   So bleibt eine gemischte Sammlung in einem Repository übersichtlich. CLI:
   `--prefix`, bei Serien zusätzlich `--start-number`.
+- **Kennwort als zweites Schloss (ab 0.7.0):** optional. Nach der Freigabe
+  braucht man dann zusätzlich das Kennwort – etwa ein Kennwort je Jahrgang,
+  wenn alle Lösungen in einem gemeinsamen Repository liegen. Innen age
+  (scrypt), außen tlock; ohne pytlock mit `tle -d … | age -d` zu öffnen. Ein
+  öffentlicher Hinweis (vorbelegt mit dem Kennzeichen) sagt, welches Kennwort
+  gemeint ist. pytlock speichert das Kennwort nirgends; im Beleg nur auf Wunsch
+  (dann „STRENG VERTRAULICH“). Die HTML-Seite fragt nach der Freigabe danach.
+  CLI: `--password` (verdeckte Abfrage) oder `--password-file`,
+  `--password-hint`.
 - **Einlieferungsbeleg (PDF, ab 0.5.7):** Nach dem Verschlüsseln hält „Beleg
   (PDF) …“ fest, welche Originaldatei in welchem Container steckt – mit
   Prüfsummen, Freigabe und Zeitstempeln. Nur für den Ersteller, nicht mit den

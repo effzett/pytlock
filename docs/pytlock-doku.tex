@@ -448,6 +448,25 @@ Nummer läuft je Kennzeichen durch, egal ob Serie oder Einzeldatei. pytlock merk
 sich das zuletzt benutzte Kennzeichen. Ohne Kennzeichen bleiben die bisherigen
 Namen.
 
+\subsection*{Kennwort: ein Repository für mehrere Jahrgänge}
+Liegen die Lösungen mehrerer Jahrgänge in einem gemeinsamen Repository, sollen
+nach der Freigabe nur die Lernenden des jeweiligen Jahrgangs öffnen können. Dafür
+gibt es das Kästchen \enquote{Zusätzlich mit Kennwort schützen} (ab Version
+0.7.0, in beiden Reitern). Das Kennwort wird zweimal eingegeben; der
+\enquote{öffentliche Hinweis} ist mit dem Kennzeichen vorbelegt und steht
+unverschlüsselt in der Datei, damit klar ist, welches Kennwort gemeint ist.
+
+Beim Öffnen meldet pytlock vor dem Freigabezeitpunkt wie gewohnt die Restzeit.
+Danach fragt es nach dem Kennwort; die HTML-Datei zeigt dann ein Kennwortfeld.
+Ohne pytlock geht es mit \texttt{tle -d payload.age | age -d}.
+
+pytlock speichert das Kennwort nirgends, auch nicht in der Seriendatei: Wer eine
+Serie fortsetzt, gibt es erneut ein. Soll es im Beleg bzw.\ in der Serienliste
+stehen, setzt man \enquote{Kennwort im Beleg vermerken}; das Blatt trägt dann
+auf jeder Seite \enquote{STRENG VERTRAULICH} in Dunkelrot. Wichtig: Ein
+vergessenes Kennwort lässt sich nicht wiederherstellen, und ein Kurskennwort
+verbreitet sich leicht -- es ist ein Gruppenschutz, kein Schutz gegen Weitergabe.
+
 \subsection*{Serien: viele Lösungen, regelmäßige Termine}
 Wer ein ganzes Semester vorbereitet, legt eine \emph{Serie} an. Im Reiter
 \enquote{Serie} (ab Version 0.5.2) zieht man die Dateien in die Liste, wählt
@@ -546,6 +565,19 @@ schafft der Download im Terminal per \texttt{curl}, wie in
 \Needspace{12\baselineskip}
 \section{Versionsgeschichte}
 \newcommand{\version}[2]{\par\Needspace{6\baselineskip}\medskip\noindent{\sffamily\bfseries\color{akzent}Version #1}\hfill{\sffamily\small\color{gray}#2}\par\nobreak}
+
+\version{0.7.0}{13.\,12.\,2026}
+  \begin{itemize}[topsep=1pt,itemsep=1pt]
+    \item Neu: Kennwort als zweites Schloss (innen age/scrypt, außen tlock,
+          Containerformat 2). Öffentlicher Kennwort-Hinweis, vorbelegt mit dem
+          Kennzeichen. Abfrage beim Entschlüsseln in pytlock und auf der
+          HTML-Seite; Kommandozeile \texttt{--password}, \texttt{--password-file},
+          \texttt{--password-hint}.
+    \item Beleg und Serienliste nennen das Kennwort nur auf Wunsch, dann mit
+          \enquote{STRENG VERTRAULICH} auf jeder Seite.
+    \item Serien: Das Feld \enquote{Name} entfällt; Serienname ist der
+          Dateiname der Seriendatei, vorgeschlagen aus dem Kennzeichen.
+  \end{itemize}
 
 \version{0.6.0}{13.\,12.\,2026}
   \begin{itemize}[topsep=1pt,itemsep=1pt]

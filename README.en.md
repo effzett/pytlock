@@ -26,6 +26,14 @@ proven with RFC 3161 timestamps.
   are then named `<prefix>-<no>-<date>`; numbers run consecutively per prefix
   and folder (series 01–12, then single file 13 …). CLI: `--prefix`, for series
   also `--start-number`.
+- **Password as a second lock (from 0.7.0):** optional. After the release the
+  password is needed as well – e.g. one password per class when all solutions
+  live in one shared repository. Inside age (scrypt), outside tlock; opens
+  without pytlock via `tle -d … | age -d`. A public hint (prefilled with the
+  prefix) says which password is meant. pytlock never stores the password; the
+  receipt contains it only on request (then marked “STRICTLY CONFIDENTIAL”). The
+  HTML page asks for it after the release. CLI: `--password` (hidden prompt) or
+  `--password-file`, `--password-hint`.
 - **Submission receipt (PDF, from 0.5.7):** after encrypting, “Receipt (PDF) …”
   records which original file is in which container – with checksums, release
   time and timestamps. For the creator only; do not pass it on with the files.

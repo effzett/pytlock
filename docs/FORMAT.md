@@ -1,4 +1,8 @@
-# pytlock-Containerformat, Version 1
+# pytlock-Containerformat, Version 1 und 2
+
+Version 2 (ab pytlock 0.7.0) unterscheidet sich nur durch eine zusätzliche
+Kennwortschicht, siehe [Kennwort (Version 2)](#kennwort-version-2). Container
+ohne Kennwort bleiben Version 1.
 
 Eine `.pytlock`-Datei ist ein gewöhnliches ZIP-Archiv (alle Einträge
 unkomprimiert, ZIP64 erlaubt). Sie lässt sich mit jedem Entpacker öffnen. Alle
@@ -54,6 +58,9 @@ nicht gebraucht.
   200 Zeichen. Sie steht **unverschlüsselt** in den Metadaten und ist schon vor dem
   Freigabezeitpunkt für jeden lesbar. Anzeigeprogramme behandeln sie als reinen Text.
   Leser ohne Kenntnis des Feldes ignorieren es; die Formatversion bleibt 1.
+- `password` (nur Version 2): `{"scheme": "age-scrypt", "hint": "fi-2026"}`.
+  `hint` ist optional, öffentlich und vor der Freigabe lesbar; er sagt nur,
+  welches Kennwort gemeint ist. Das Kennwort selbst steht nirgends.
 
 ## secret.age (Klartext nach Entschlüsselung)
 
@@ -123,6 +130,33 @@ Originaldateiname nur dort.
 Offen bleiben weiterhin die **Größe** (das Chiffrat ist nur wenige hundert
 Bytes größer als der Klartext) und der **Zielzeitpunkt**.
 
+## Kennwort (Version 2)
+
+Mit Kennwort liegen in `payload.age` und `secret.age` zwei Schichten, beide
+Standardformate:
+
+```
+tlock-Chiffrat (außen, drand-Runde)
+  └─ age-Datei mit scrypt-Empfänger (innen, Kennwort)
+       └─ Klartext bzw. secret-JSON
+```
+
+- Innere Schicht nach [age v1](https://c2sp.org/age), einziger Empfänger
+  `scrypt`, Aufwand `log2 N = 18` (age-Standard, r = 8, p = 1). Das Kennwort
+  wird vor der Verwendung in Unicode-NFC gebracht.
+- Beide Teile tragen die Schicht: Ohne Kennwort sind nach der Freigabe weder
+  Inhalt noch Originalname, Größe oder Commitment-Salt lesbar.
+- Zeitstempel und Hashes sind unverändert definiert: `payload.sha256` und
+  `payload.tsr` beziehen sich auf das äußere Chiffrat, `commitment.tsr` auf
+  `SHA-256(salt ‖ Klartext)`.
+- Eine Datei hat genau ein Kennwort (age erlaubt bei scrypt nur einen
+  Empfänger).
+- Ältere pytlock-Versionen lehnen Version 2 mit „Formatversion 2 wird nicht
+  unterstützt“ ab, statt die innere Schicht als Klartext auszugeben.
+
+Ohne pytlock: `tle -d payload.age | age -d -o klartext` (age fragt nach dem
+Kennwort), entsprechend `tle -d secret.age | age -d`.
+
 ## Externe Prüfung
 
 ```sh
@@ -130,6 +164,7 @@ unzip datei.pytlock -d x && cd x
 
 # 1. Entschlüsseln (ab Zielrunde)
 tle -d -o klartext payload.age
+#    Version 2 (mit Kennwort): tle -d payload.age | age -d -o klartext
 
 # 2. Einlieferungszeit lesen und Stempel über das Chiffrat prüfen
 openssl ts -reply -in payload.tsr -text
@@ -204,9 +239,12 @@ relativ zur Seriendatei (mit `/`), damit man den ganzen Ordner verschieben kann.
   Kennzeichen heißen die Ausgaben `<prefix>-<Nr>-<JJJJMMTT>`, Nummern ab
   `start` (beim Anlegen die nächste freie im Ausgabeordner, danach fest).
   Einzeldateien mit demselben Kennzeichen setzen die Nummerierung fort.
+- `password` (optional, ab 0.7.0): `{"hint": "fi-2026"}` – die Serie wird mit
+  Kennwort verschlüsselt. Gespeichert werden nur der Schutz und der öffentliche
+  Hinweis, nie das Kennwort; es wird bei jedem Lauf neu abgefragt.
 - `output.dir` (optional, sonst Ordner der Seriendatei), `output.format`:
   `pytlock`, `html` oder `both`.
-- Serienname: der Dateiname der Seriendatei ohne Endung (ab 0.6.1; kein eigenes
+- Serienname: der Dateiname der Seriendatei ohne Endung (ab 0.7.0; kein eigenes
   Feld mehr). Er erscheint in Kalender und Serienliste.
 - Ausgabenamen ohne Kennzeichen: `<Serienname als slug>-<Nr.>-<JJJJMMTT>.pytlock`
   (bzw. `.tlock.html`); die Nummer hat so viele Stellen, wie die Serie braucht.
