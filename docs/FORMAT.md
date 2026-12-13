@@ -252,8 +252,26 @@ relativ zur Seriendatei (mit `/`), damit man den ganzen Ordner verschieben kann.
   Ausgabedatei ihrer Quelle zuordnen (auch per `payload_sha256` gegen
   `pytlock.json`), und ein abgebrochener Lauf setzt beim nächsten Eintrag fort.
 
-## Versionierung
+## Versionierung und Kompatibilität
 
-Leser lehnen unbekannte `version`-Werte ab. Neue Felder ohne geänderte Semantik
-dürfen hinzukommen. Wer Felder entfernt oder ihre Bedeutung ändert, muss die
-Version erhöhen.
+- Die Formatversion steht in `pytlock.json` (`"version"`) und in `LIESMICH.txt`.
+- **pytlock liest alle jemals veröffentlichten Formatversionen.** Neue
+  Versionen kommen hinzu, alte werden nie entfernt.
+- pytlock schreibt die niedrigste Version, die für die gewählten Optionen
+  genügt: ohne Kennwort Version 1, mit Kennwort Version 2. So bleiben Dateien
+  ohne Kennwort auch für ältere pytlock-Versionen lesbar.
+- Neue, optionale Felder ohne geänderte Bedeutung dürfen ohne neue Version
+  hinzukommen (Beispiele: `label`, `password.hint`); Leser ignorieren
+  unbekannte Felder. Wer Felder entfernt oder ihre Bedeutung ändert, muss die
+  Version erhöhen.
+- Leser lehnen unbekannte Versionen mit einer klaren Meldung ab, statt zu raten.
+- Abgesichert durch eingefrorene Referenz-Container in `tests/fixtures/golden`
+  (Version 1 als Datei und Ordner, Version 2 mit Kennwort, jeweils auch als
+  HTML), erzeugt mit pytlock 0.7.0. Jede Version muss sie in der CI prüfen und
+  entschlüsseln können (`tests/test_golden.py`); sie werden nie neu erzeugt.
+
+Grenze, die kein Format lösen kann: Der Schlüssel entsteht erst mit der
+Signatur der Zielrunde von drand quicknet. Stellt die League of Entropy das
+Netz vor dem Zielzeitpunkt ein, bleibt die Datei dauerhaft verschlossen. Für
+Sperrzeiten von Tagen bis Monaten ist das unerheblich; für viele Jahre ist es
+ein echtes Risiko.

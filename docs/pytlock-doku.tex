@@ -274,6 +274,14 @@ Ehrlich betrachtet gilt der Schutz unter folgenden Bedingungen:
         praktisch ohne Bedeutung.
   \item \textbf{Zeitstempel} belegen, \emph{wann} Daten existierten, nicht
         \emph{wer} sie eingereicht hat.
+  \item \textbf{Fortbestand von drand:} Der Schlüssel entsteht erst mit der
+        Signatur der Zielrunde. Würde die League of Entropy das Netz quicknet vor
+        dem Zielzeitpunkt einstellen, bliebe die Datei für immer verschlossen. Für
+        Sperrzeiten von Tagen bis Monaten ist das unerheblich, für viele Jahre ein
+        echtes Risiko.
+  \item \textbf{Formatversionen:} pytlock liest alle jemals veröffentlichten
+        Containerformate; eingefrorene Referenzdateien in den Tests sichern das ab
+        (Details in \texttt{docs/FORMAT.md}).
 \end{itemize}
 
 % ---------------------------------------------------------------------------
@@ -568,6 +576,8 @@ schafft der Download im Terminal per \texttt{curl}, wie in
 
 \version{0.7.0}{13.\,12.\,2026}
   \begin{itemize}[topsep=1pt,itemsep=1pt]
+    \item Kompatibilitätszusage: Alle Formatversionen bleiben lesbar,
+          abgesichert durch eingefrorene Referenz-Container in den Tests.
     \item Neu: Kennwort als zweites Schloss (innen age/scrypt, außen tlock,
           Containerformat 2). Öffentlicher Kennwort-Hinweis, vorbelegt mit dem
           Kennzeichen. Abfrage beim Entschlüsseln in pytlock und auf der

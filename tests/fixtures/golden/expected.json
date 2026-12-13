@@ -1,0 +1,45 @@
+{
+  "created_by": "pytlock 0.7.0",
+  "round": 1001,
+  "files": {
+    "v1-file.pytlock": {
+      "version": 1,
+      "kind": "file",
+      "name": "Lösung Aufgabe 3.txt",
+      "sha256": "772ecdc1d04b435bfc1faabf22dcf7c0d02d449b1d6d8d07c8189786c12b95e8",
+      "label": "Aufgabe 3"
+    },
+    "v1-folder.pytlock": {
+      "version": 1,
+      "kind": "folder",
+      "name": "Loesungen",
+      "files": {
+        "a.c": "2ad75d95660563887d8d3f1d0ae1dcf18c2379cbd83a5c72f5ab276351ee6949",
+        "teil b/b.txt": "58b4477ecce4216fae601200e1ddd4dd4bcbf60e742c8f8a4c9646493cbf48f7"
+      }
+    },
+    "v2-password.pytlock": {
+      "version": 2,
+      "password": "Jahrgang-2026 äöü",
+      "hint": "fi-2026",
+      "kind": "file",
+      "name": "loesung-jahrgang.bin",
+      "sha256": "b56c58471e5e93f1329a5878b818e0cd23ab1a59925a7dc2b1576063a9109955"
+    },
+    "v1-file.tlock.html": {
+      "version": 1,
+      "kind": "file",
+      "name": "Lösung Aufgabe 3.txt",
+      "sha256": "772ecdc1d04b435bfc1faabf22dcf7c0d02d449b1d6d8d07c8189786c12b95e8",
+      "label": "Aufgabe 3"
+    },
+    "v2-password.tlock.html": {
+      "version": 2,
+      "password": "Jahrgang-2026 äöü",
+      "hint": "fi-2026",
+      "kind": "file",
+      "name": "loesung-jahrgang.bin",
+      "sha256": "b56c58471e5e93f1329a5878b818e0cd23ab1a59925a7dc2b1576063a9109955"
+    }
+  }
+}

@@ -3,3 +3,5 @@
 src/pytlock/data/sfx/** -text
 # Shell-Skripte immer mit LF
 *.sh text eol=lf
+# Referenz-Container: Bytes nie verändern (keine Zeilenend-Umwandlung)
+tests/fixtures/golden/** binary
