@@ -65,6 +65,8 @@ wird über RFC-3161-Zeitstempel belegt.
 
 - **Neue Serie (ab 0.7.3):** leert Liste und Ausgabeordner, behält Kennzeichen
   und Kennwort – für jahrgangsweises Arbeiten.
+- **Kennwort an Kennzeichen gebunden, Ablageordner (ab 0.8.0):** siehe
+  [Einstellungen](#einstellungen).
 - **Bezeichnung aus Dateinamen (ab 0.7.4):** Kästchen „aus Dateinamen“ bzw.
   Vorlage `{name}` (kombinierbar: `Aufgabe {n}: {name}`). Die Bezeichnung ist
   öffentlich – der Originalname ist dann vor der Freigabe sichtbar.
@@ -213,7 +215,18 @@ Optional in `~/.pytlock.json`:
 ```
 
 `language` (`de` oder `en`) schreibt die Oberfläche beim Umschalten selbst; die
-übrigen Einträge bleiben erhalten. Vorrang hat die Umgebungsvariable
+übrigen Einträge bleiben erhalten.
+
+Ab 0.8.0 gibt es dafür auch einen Dialog (Datei → Einstellungen …, macOS im
+Programm-Menü):
+- **Ablageordner** für Belege, Listen, Seriendateien und Kalender, wahlweise je
+  Kennzeichen; Seriendateien werden dort nummeriert (`fi-2026-serie-01…`).
+  pytlock warnt, wenn solche Unterlagen neben Container, Quellen oder in ein
+  Git-Repository sollen.
+- **Kennwort an Kennzeichen binden:** pytlock merkt sich je Kennzeichen Hinweis
+  und einen Prüfwert (nie das Kennwort) und weist ein anderes Kennwort für
+  dasselbe Kennzeichen ab. Global und je Kennzeichen abschaltbar; CLI
+  `--no-password-check`. Vorrang hat die Umgebungsvariable
 `PYTLOCK_LANG`, ohne beides gilt die Systemsprache.
 
 ## Zitieren

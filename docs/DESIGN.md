@@ -354,6 +354,13 @@ Nach der Freigabe soll nur der jeweilige Jahrgang öffnen können.
 - scrypt-Aufwand: age-Standard 2^18 (≈ 256 MB, im Browser unter 1 s je Schicht
   auf einem aktuellen Rechner). Ältere Telefone brauchen spürbar länger.
 
+Ab 0.8.0 bindet pytlock das Kennwort optional an das Kennzeichen: Gespeichert
+wird nur ein Prüfwert (scrypt, eigenes Salt, Aufwand wie die Kennwortschicht)
+und der Hinweis, nie das Kennwort. Der Prüfwert dient als Wachhund gegen den
+typischen Fehler beim Jahrgangswechsel (altes Kennwort für neues Kennzeichen
+oder umgekehrt). Bewusst kein Speichern im Schlüsselbund: Wer das Kennwort
+nie mehr tippt, vergisst es irgendwann.
+
 Grenzen: Der Schutz ist nur so gut wie die Geheimhaltung des Kennworts; ein
 Kurskennwort verbreitet sich leicht. Kurze Kennwörter lassen sich nach der
 Freigabe durchprobieren (scrypt verteuert das nur). Ein vergessenes Kennwort

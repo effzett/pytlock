@@ -493,6 +493,33 @@ auf jeder Seite \enquote{STRENG VERTRAULICH} in Dunkelrot. Wichtig: Ein
 vergessenes Kennwort lässt sich nicht wiederherstellen, und ein Kurskennwort
 verbreitet sich leicht -- es ist ein Gruppenschutz, kein Schutz gegen Weitergabe.
 
+\subsection*{Kennwort an das Kennzeichen binden (ab 0.8.0)}
+Damit beim Wechsel auf einen neuen Jahrgang nicht versehentlich das alte
+Kennwort weiterbenutzt wird (oder umgekehrt), merkt sich pytlock beim ersten
+Verschlüsseln mit Kennzeichen und Kennwort einen \emph{Prüfwert} und den Hinweis.
+Der Prüfwert verrät das Kennwort nicht; er ist mit scrypt genauso aufwendig
+geschützt wie die Kennwortschicht selbst. Tippt man das Kennzeichen später
+wieder ein, erscheint der zugehörige Hinweis. Passt das eingegebene Kennwort
+nicht zum Prüfwert, verweigert pytlock das Verschlüsseln; ist für ein
+Kennzeichen ein Kennwort hinterlegt, der Kennwortschutz aber aus, fragt es
+nach. Unter \enquote{Datei \textrightarrow{} Einstellungen …} (macOS:
+Programm-Menü) lässt sich das global oder je Kennzeichen abschalten, ein
+Prüfwert zurücksetzen (für ein bewusst neues Kennwort) oder ein Kennzeichen
+löschen. Das Kennwort selbst speichert pytlock weiterhin nirgends -- man muss
+es also weiter kennen. Auf der Kommandozeile übergeht
+\texttt{--no-password-check} die Prüfung.
+
+\subsection*{Ablageordner für Belege und Listen (ab 0.8.0)}
+Belege, Serienlisten, Seriendateien und Kalender nennen Originalnamen und
+Prüfsummen, der Beleg auf Wunsch sogar das Kennwort. Sie gehören nie neben die
+Container oder in ein Repository. In den Einstellungen lässt sich deshalb ein
+\emph{Ablageordner} festlegen, wahlweise mit einem Unterordner je Kennzeichen.
+pytlock schlägt diese Unterlagen dann dort vor; Seriendateien werden
+automatisch nummeriert (\texttt{fi-2026-serie-01.pytlock-serie}), Liste und
+Kalender heißen gleich, sodass alles zu einer Serie beieinanderliegt. Soll
+eine solche Datei doch neben die Container, die Quellen oder in einen Ordner
+unter Git, warnt pytlock vorher.
+
 \subsection*{Serien: viele Lösungen, regelmäßige Termine}
 Wer ein ganzes Semester vorbereitet, legt eine \emph{Serie} an. Im Reiter
 \enquote{Serie} (ab Version 0.5.2) zieht man die Dateien in die Liste, wählt
@@ -599,6 +626,19 @@ schafft der Download im Terminal per \texttt{curl}, wie in
 \Needspace{12\baselineskip}
 \section{Versionsgeschichte}
 \newcommand{\version}[2]{\par\Needspace{6\baselineskip}\medskip\noindent{\sffamily\bfseries\color{akzent}Version #1}\hfill{\sffamily\small\color{gray}#2}\par\nobreak}
+
+\version{0.8.0}{14.\,12.\,2026}
+  \begin{itemize}[topsep=1pt,itemsep=1pt]
+    \item Neu: Einstellungsdialog (Datei \textrightarrow{} Einstellungen …).
+    \item Kennwort an Kennzeichen binden: Prüfwert und Hinweis je Kennzeichen;
+          falsches Kennwort für ein Kennzeichen wird abgewiesen, fehlender
+          Kennwortschutz nachgefragt. Global und je Kennzeichen abschaltbar;
+          CLI \texttt{--no-password-check}. Das Kennwort wird nie gespeichert.
+    \item Ablageordner für Belege, Listen, Seriendateien und Kalender, wahlweise
+          je Kennzeichen; Seriendateien dort automatisch nummeriert; Warnung,
+          wenn solche Unterlagen neben Container, Quellen oder in Git landen
+          sollen.
+  \end{itemize}
 
 \version{0.7.4}{14.\,12.\,2026}
   \begin{itemize}[topsep=1pt,itemsep=1pt]

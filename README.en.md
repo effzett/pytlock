@@ -209,7 +209,17 @@ Optional in `~/.pytlock.json`:
 ```
 
 The user interface writes `language` (`de` or `en`) itself when you switch; the
-other entries are kept. The environment variable `PYTLOCK_LANG` takes
+other entries are kept.
+
+From 0.8.0 there is also a dialog (File → Settings …, on macOS in the app menu):
+- **Storage folder** for receipts, lists, series files and calendars, optionally
+  per prefix; series files are numbered there (`fi-2026-serie-01…`). pytlock
+  warns if such documents are about to land next to containers, sources or in a
+  Git repository.
+- **Bind password to prefix:** pytlock keeps the hint and a check value (never
+  the password) per prefix and rejects a different password for the same
+  prefix. Can be switched off globally or per prefix; CLI
+  `--no-password-check`. The environment variable `PYTLOCK_LANG` takes
 precedence; without either, the system language applies.
 
 ## Citing
