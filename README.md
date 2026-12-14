@@ -65,6 +65,9 @@ wird über RFC-3161-Zeitstempel belegt.
 
 - **Neue Serie (ab 0.7.3):** leert Liste und Ausgabeordner, behält Kennzeichen
   und Kennwort – für jahrgangsweises Arbeiten.
+- **Bezeichnung aus Dateinamen (ab 0.7.4):** Kästchen „aus Dateinamen“ bzw.
+  Vorlage `{name}` (kombinierbar: `Aufgabe {n}: {name}`). Die Bezeichnung ist
+  öffentlich – der Originalname ist dann vor der Freigabe sichtbar.
 - **Serien (Reiter „Serie“ ab 0.5.2, Kommandozeile ab 0.5.0):** mehrere Dateien auf regelmäßige Termine
   (täglich, werktags, wöchentlich, monatlich, jeder n-te) oder alle zu einem
   gemeinsamen Termin („einmalig“), einzelne Termine

@@ -460,3 +460,42 @@ def test_new_series_keeps_prefix_and_password(qtbot, tmp_path, fake_tle, tsa, mo
     asked = []
     t.confirm_new_series = lambda n: asked.append(n) or False
     assert not t.new_series() and asked == [1] and len(t.items) == 1
+
+
+def test_label_from_file_names(qtbot, tmp_path, fake_tle, tsa, monkeypatch):
+    w, t = _window(qtbot, fake_tle, tsa, monkeypatch, tmp_path)
+    files = _files(tmp_path, 2)
+    d = tmp_path / "Projekt B"
+    d.mkdir()
+    (d / "x.txt").write_text("x")
+    t.add_paths(files + [d])
+    t.name_as_label.setChecked(True)
+    assert t.label_tpl.text() == "{name}"
+    assert [it.label for it in t.items] == [f.stem for f in files] + ["Projekt B"]
+    # neu hinzugefügte Dateien bekommen ihren Namen ebenfalls
+    extra = tmp_path / "Zusatz.pdf"
+    extra.write_text("x")
+    t.add_paths([extra])
+    assert t.items[-1].label == "Zusatz"
+    # Kombination per Hand
+    t.label_tpl.setText("Aufgabe {n}: {name}")
+    t._template_edited("Aufgabe {n}: {name}")
+    assert not t.name_as_label.isChecked()
+    assert t.items[0].label == f"Aufgabe 1: {files[0].stem}"
+    # Häkchen weg (Vorlage {name}): Bezeichnungen leer
+    t.name_as_label.setChecked(True)
+    t.name_as_label.setChecked(False)
+    assert t.label_tpl.text() == "" and all(it.label is None for it in t.items)
+
+
+def test_label_from_file_names_survives_reload(qtbot, tmp_path, fake_tle, tsa, monkeypatch):
+    w, t = _window(qtbot, fake_tle, tsa, monkeypatch, tmp_path)
+    files = _files(tmp_path, 2)
+    t.add_paths(files)
+    t.name_as_label.setChecked(True)
+    _future(t)
+    s = t.build_series()
+    s.save()
+    w2, t2 = _window(qtbot, fake_tle, tsa, monkeypatch, tmp_path)
+    assert t2.load(s.path)
+    assert t2.name_as_label.isChecked() and t2.label_tpl.text() == "{name}"

@@ -446,12 +446,27 @@ def _record(series: Series, e: PlanEntry, res: core.EncryptResult) -> None:
 # Hilfen
 # --------------------------------------------------------------------------
 
+def source_name(p: Path) -> str:
+    """Name für {name}: Datei ohne Endung, Ordner wie er heißt."""
+    p = Path(p)
+    return p.name if p.is_dir() or not p.suffix else p.stem
+
+
+def expand_label(tpl: str | None, n: int, source: Path) -> str | None:
+    """Bezeichnungs-Vorlage füllen: {n} = Nummer, {name} = Dateiname ohne Endung."""
+    if not tpl:
+        return None
+    out = tpl.replace("{n}", str(n)).replace("{name}", source_name(source)).strip()
+    return out[:200] or None
+
+
 def new(path: Path, *, start: datetime, sources: list[Path], repeat: str = "weekly",
         every: int = 1, out_dir: Path | None = None,
         fmt: str = "pytlock", label: str | None = None, prefix: str | None = None,
         start_number: int | None = None, password: bool = False,
         password_hint: str | None = None, label_in_name: bool = False) -> Series:
-    """Neue Serie. label darf {n} enthalten (wird durch die Nummer ersetzt).
+    """Neue Serie. label darf {n} (Nummer) und {name} (Dateiname ohne Endung)
+    enthalten.
     Mit Kennzeichen beginnt die Nummerierung ohne start_number bei der nächsten
     freien Nummer im Ausgabeordner."""
     path = Path(path)
@@ -461,8 +476,7 @@ def new(path: Path, *, start: datetime, sources: list[Path], repeat: str = "week
     rule.check()
     if fmt not in FORMATS:
         raise SeriesError(S.SER_BAD_FILE.format(detail=fmt))
-    items = [Item(Path(os.path.abspath(s)),
-                  label.replace("{n}", str(i)) if label else None)
+    items = [Item(Path(os.path.abspath(s)), expand_label(label, i, Path(s)))
              for i, s in enumerate(sources, start=1)]
     out = Path(os.path.abspath(out_dir)) if out_dir else None
     pre = slug(prefix) if prefix and prefix.strip() else None

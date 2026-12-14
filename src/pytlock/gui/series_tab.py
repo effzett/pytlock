@@ -28,6 +28,7 @@ from .app import PHASES, OpPanel, _form, _path_edit, _user_path
 # dunklen Modus lesbar bleibt.
 GROUP_COLORS = ["#4f8ef7", "#f7a14f", "#4fc98e", "#c94fd1", "#e3cf3b", "#ef5b5b"]
 COL_NR, COL_TIME, COL_FILE, COL_LABEL, COL_OUT, COL_STATUS = range(6)
+NAME_TPL = "{name}"
 
 
 def group_color(group: int) -> QColor:
@@ -36,10 +37,15 @@ def group_color(group: int) -> QColor:
     return c
 
 
-def infer_template(labels: list[str | None]) -> str:
-    """„Aufgabe 1“, „Aufgabe 2“ … -> „Aufgabe {n}“; sonst leer."""
+def infer_template(labels: list[str | None], sources: list[Path] | None = None) -> str:
+    """„Aufgabe 1“, „Aufgabe 2“ … -> „Aufgabe {n}“; alle = Dateiname -> „{name}“;
+    sonst leer."""
     if not labels or any(not x for x in labels):
         return ""
+    if sources and len(sources) == len(labels) and all(
+            lbl == seriesmod.expand_label(NAME_TPL, i, s)
+            for i, (lbl, s) in enumerate(zip(labels, sources), 1)):
+        return NAME_TPL
     first = labels[0]
     if "1" not in first:
         return ""
@@ -179,6 +185,10 @@ class SeriesTab(OpPanel):
         self.label_in_name.setToolTip(S.TIP_LABEL_IN_NAME)
         self.label_in_name.setChecked(bool(settings.label_in_name))
         self.label_in_name.toggled.connect(self._changed)
+        # Bezeichnung = Dateiname (Vorlage {name}); öffentlich!
+        self.name_as_label = QCheckBox(S.CB_NAME_AS_LABEL)
+        self.name_as_label.setToolTip(S.TIP_NAME_AS_LABEL)
+        self.name_as_label.toggled.connect(self._name_as_label_toggled)
         self.label_tpl.setMaxLength(200)
         self.label_tpl.textEdited.connect(self._template_edited)
 
@@ -262,7 +272,8 @@ class SeriesTab(OpPanel):
         r1b.addWidget(self.every)
         r1b.addWidget(self.every_unit, 1)
         form.addRow(S.SER_LBL_REPEAT, r1b)
-        rl = QHBoxLayout(); rl.addWidget(self.label_tpl, 1); rl.addWidget(self.label_in_name)
+        rl = QHBoxLayout(); rl.addWidget(self.label_tpl, 1); rl.addWidget(self.name_as_label)
+        rl.addWidget(self.label_in_name)
         form.addRow(S.SER_LBL_LABEL_TPL, rl)
         form.addRow("", self.pw)
         r2 = QHBoxLayout(); r2.addWidget(self.fmt_pytlock); r2.addWidget(self.fmt_html); r2.addStretch(1)
@@ -291,7 +302,7 @@ class SeriesTab(OpPanel):
         lay.addWidget(self.result, 1)
         self._auto_start()
         self._edit_widgets = [self.file, open_btn, file_btn, self.new_btn, self.prefix, self.pw,
-                              self.label_in_name,
+                              self.label_in_name, self.name_as_label,
                               self.start_no, self.first, self.repeat,
                               self.every, self.label_tpl, self.fmt_pytlock, self.fmt_html,
                               self.outdir, out_btn, add_btn, add_dir_btn, self.remove_btn,
@@ -395,10 +406,26 @@ class SeriesTab(OpPanel):
         return QMessageBox.question(self, S.APP_TITLE, S.SER_ASK_OVERWRITE_LABELS) == \
             QMessageBox.StandardButton.Yes
 
+    def _name_as_label_toggled(self, on: bool) -> None:
+        if self._building:
+            return
+        tpl = NAME_TPL if on else ""
+        if not on and self.label_tpl.text().strip() != NAME_TPL:
+            return                               # Vorlage wurde schon von Hand geändert
+        self.label_tpl.setText(tpl)
+        if not self._template_edited(tpl):
+            self._sync_name_box()                # abgelehnt: Kästchen zurücksetzen
+
+    def _sync_name_box(self) -> None:
+        self.name_as_label.blockSignals(True)
+        self.name_as_label.setChecked(self.label_tpl.text().strip() == NAME_TPL)
+        self.name_as_label.blockSignals(False)
+
     def _show_template(self, tpl: str) -> None:
         self.label_tpl.blockSignals(True)
         self.label_tpl.setText(tpl)
         self.label_tpl.blockSignals(False)
+        self._sync_name_box()
         self.label_tpl.setPlaceholderText(S.SER_LABEL_INDIVIDUAL if self._labels_custom
                                           else S.SER_LABEL_HINT)
 
@@ -408,13 +435,15 @@ class SeriesTab(OpPanel):
         if self._labels_custom and any(it.label for it in self.items):
             if not self.confirm_overwrite_labels():
                 self._show_template("")
-                return
+                return False
         self._labels_custom = False
         self.label_tpl.setPlaceholderText(S.SER_LABEL_HINT)
         tpl = text.strip()
         for i, it in enumerate(self.items, 1):
-            it.label = tpl.replace("{n}", str(i)) if tpl else None
+            it.label = seriesmod.expand_label(tpl, i, it.source)
+        self._sync_name_box()
         self.refresh()
+        return True
 
     def _cell_changed(self, cell: QTableWidgetItem):
         if self._building or cell.column() != COL_LABEL:
@@ -423,7 +452,7 @@ class SeriesTab(OpPanel):
         if 0 <= row < len(self.items):
             self.items[row].label = cell.text().strip()[:200] or None
             # passt die Liste nicht mehr zur Vorlage: Vorlage leeren, Hinweis zeigen
-            tpl = infer_template([it.label for it in self.items])
+            tpl = infer_template([it.label for it in self.items], [it.source for it in self.items])
             self._labels_custom = not tpl and any(it.label for it in self.items)
             self._show_template(tpl)
             self.refresh()
@@ -441,7 +470,7 @@ class SeriesTab(OpPanel):
                 continue
             known.add(str(p))
             n = len(self.items) + 1
-            self.items.append(seriesmod.Item(p, tpl.replace("{n}", str(n)) if tpl else None))
+            self.items.append(seriesmod.Item(p, seriesmod.expand_label(tpl, n, p)))
         if self.items and not self.outdir.text().strip():
             self.outdir.setText(str(self.items[0].source.parent))
         self.refresh()
@@ -633,7 +662,7 @@ class SeriesTab(OpPanel):
             self.first.setDateTime(QDateTime(QDate(r.year, r.month, r.day), QTime(r.hour, r.minute)))
             self.repeat.setCurrentIndex(seriesmod.REPEATS.index(ser.rule.repeat))
             self.every.setValue(int(ser.rule.every))
-            tpl = infer_template([it.label for it in ser.items])
+            tpl = infer_template([it.label for it in ser.items], [it.source for it in ser.items])
             self._labels_custom = not tpl and any(it.label for it in ser.items)
             self._show_template(tpl)
             self.label_in_name.setChecked(ser.label_in_name)

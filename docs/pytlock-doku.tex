@@ -497,7 +497,11 @@ verbreitet sich leicht -- es ist ein Gruppenschutz, kein Schutz gegen Weitergabe
 Wer ein ganzes Semester vorbereitet, legt eine \emph{Serie} an. Im Reiter
 \enquote{Serie} (ab Version 0.5.2) zieht man die Dateien in die Liste, wählt
 ersten Termin und Wiederholung, optional eine Bezeichnung wie
-\enquote{Aufgabe \{n\}}, und klickt \enquote{Serie verschlüsseln}. Die Vorschau
+\enquote{Aufgabe \{n\}}, und klickt \enquote{Serie verschlüsseln}. Mit
+\enquote{aus Dateinamen} (ab 0.7.4) wird der Dateiname ohne Endung zur
+Bezeichnung (\texttt{\{name\}}); so sieht man später sofort, was in welchem
+Container steckt. Weil die Bezeichnung öffentlich ist, ist der Originalname dann
+allerdings schon vor der Freigabe lesbar. Die Vorschau
 zeigt vorab Termine und Ausgabenamen; gleiche Termine sind farbig markiert,
 Probleme (fehlende Datei, Termin in der Vergangenheit) stehen darunter und
 verhindern den Start. Während des Laufs zeigt jede Zeile ihren Fortschritt.
@@ -595,6 +599,17 @@ schafft der Download im Terminal per \texttt{curl}, wie in
 \Needspace{12\baselineskip}
 \section{Versionsgeschichte}
 \newcommand{\version}[2]{\par\Needspace{6\baselineskip}\medskip\noindent{\sffamily\bfseries\color{akzent}Version #1}\hfill{\sffamily\small\color{gray}#2}\par\nobreak}
+
+\version{0.7.4}{14.\,12.\,2026}
+  \begin{itemize}[topsep=1pt,itemsep=1pt]
+    \item Serie: Kästchen \enquote{aus Dateinamen} übernimmt den Dateinamen
+          (ohne Endung, bei Ordnern den Ordnernamen) als Bezeichnung; in der
+          Vorlage steht dafür \texttt{\{name\}}, kombinierbar mit
+          \texttt{\{n\}}, z.\,B.\ \enquote{Aufgabe \{n\}: \{name\}}. Auch
+          auf der Kommandozeile (\texttt{--label "\{name\}"}). Achtung: Die
+          Bezeichnung ist öffentlich, der Originalname dann vor der Freigabe
+          sichtbar.
+  \end{itemize}
 
 \version{0.7.3}{14.\,12.\,2026}
   \begin{itemize}[topsep=1pt,itemsep=1pt]

@@ -33,7 +33,10 @@ proven with RFC 3161 timestamps.
   (`…-<date>-exercise-3.pytlock`, from 0.7.2, CLI `--label-in-name`).
 - **Series:** several files or folders released on regular dates (tab
   “Series”). “New series” (from 0.7.3) clears list and output folder but keeps
-  prefix and password – for working class by class.
+  prefix and password – for working class by class. “From file names” (from
+  0.7.4) uses each file name as its label (template `{name}`, e.g.
+  `Exercise {n}: {name}`); labels are public, so the original name is then
+  visible before release.
 - **Password as a second lock (from 0.7.0):** optional. After the release the
   password is needed as well – e.g. one password per class when all solutions
   live in one shared repository. Inside age (scrypt), outside tlock; opens

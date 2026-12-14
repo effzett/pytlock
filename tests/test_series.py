@@ -531,3 +531,10 @@ def test_mixed_files_and_folders(tmp_path, fake_tle, tsa):
             assert r.kind == "folder"
             assert (r.output / "src" / "main.c").is_file()
             assert (r.output / "README.md").read_text() == "Zwei"
+
+
+def test_label_template_with_name(tmp_path):
+    srcs = _sources(tmp_path, 2)
+    s = ser.new(tmp_path / "k", start=_future_start(), sources=srcs, label="{n}: {name}")
+    assert [it.label for it in s.items] == [f"1: {srcs[0].stem}", f"2: {srcs[1].stem}"]
+    assert ser.source_name(tmp_path) == tmp_path.name
