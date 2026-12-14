@@ -124,6 +124,9 @@ class SeriesTab(OpPanel):
         self.file.textEdited.connect(self._file_edited)
         open_btn = QPushButton(S.BTN_OPEN)
         open_btn.clicked.connect(self._open)
+        self.new_btn = QPushButton(S.BTN_NEW_SERIES)
+        self.new_btn.setToolTip(S.TIP_NEW_SERIES)
+        self.new_btn.clicked.connect(lambda: self.new_series())
         file_btn = QPushButton(S.BTN_SAVE_AS)
         file_btn.setToolTip(S.TIP_SAVE_AS)
         file_btn.clicked.connect(self._choose_file)
@@ -240,6 +243,7 @@ class SeriesTab(OpPanel):
 
         form = _form()
         r0 = QHBoxLayout(); r0.addWidget(self.file, 1); r0.addWidget(file_btn); r0.addWidget(open_btn)
+        r0.addWidget(self.new_btn)
         form.addRow(S.SER_LBL_FILE, r0)
         rp = QHBoxLayout(); rp.addWidget(self.prefix, 1); rp.addWidget(self.start_lbl)
         rp.addWidget(self.start_no)
@@ -286,7 +290,8 @@ class SeriesTab(OpPanel):
         lay.addLayout(self.progress_row())
         lay.addWidget(self.result, 1)
         self._auto_start()
-        self._edit_widgets = [self.file, open_btn, file_btn, self.prefix, self.pw, self.label_in_name,
+        self._edit_widgets = [self.file, open_btn, file_btn, self.new_btn, self.prefix, self.pw,
+                              self.label_in_name,
                               self.start_no, self.first, self.repeat,
                               self.every, self.label_tpl, self.fmt_pytlock, self.fmt_html,
                               self.outdir, out_btn, add_btn, add_dir_btn, self.remove_btn,
@@ -800,6 +805,36 @@ class SeriesTab(OpPanel):
                 cell.setToolTip(cell.text())
             finally:
                 self._building = False
+
+    def confirm_new_series(self, n_open: int) -> bool:
+        return QMessageBox.question(self, S.APP_TITLE, S.SER_ASK_NEW.format(n=n_open)) == \
+            QMessageBox.StandardButton.Yes
+
+    def new_series(self) -> bool:
+        """Neue Serie beginnen: Liste, Ergebnisse, Vorlage, Ausgabeordner und die
+        Verbindung zur Seriendatei leeren. Kennzeichen, Kennwort, Formate und
+        Regel bleiben (jahrgangsweises Arbeiten). Es werden keine Dateien gelöscht."""
+        if self.busy():
+            return False
+        n_open = sum(1 for e in self.plan if not e.done)
+        if n_open and not self.confirm_new_series(n_open):
+            return False
+        self._building = True
+        try:
+            self.items, self.results, self.row_state, self.plan = [], [], {}, []
+            self.loaded_path = None              # alte Seriendatei bleibt unangetastet
+            self.file_auto = True
+            self.file.setText("")
+            self.outdir.setText("")              # folgt wieder der ersten neuen Datei
+            self._labels_custom = False
+            self._show_template("")
+            self.start_auto = True               # nächste freie Nummer im neuen Ordner
+        finally:
+            self._building = False
+        self._auto_start()
+        self.refresh()
+        self.result.setPlainText(S.SER_NEW_DONE)
+        return True
 
     def _finish(self) -> None:
         super()._finish()

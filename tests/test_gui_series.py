@@ -420,3 +420,43 @@ def test_series_label_in_name(qtbot, tmp_path, fake_tle, tsa, monkeypatch):
     assert _cell(t, 1, 4).endswith("-aufgabe-2.pytlock")
     s = t.build_series()
     assert s.to_json(tmp_path / "x.pytlock-serie")["output"]["label_in_name"] is True
+
+
+def test_new_series_keeps_prefix_and_password(qtbot, tmp_path, fake_tle, tsa, monkeypatch):
+    w, t = _window(qtbot, fake_tle, tsa, monkeypatch, tmp_path)
+    files = _files(tmp_path, 2)
+    t.add_paths(files)
+    t.prefix.setText("fi-2026")
+    _future(t)
+    t.pw.enable.setChecked(True)
+    t.pw.pw1.setText("jahrgang")
+    t.pw.pw2.setText("jahrgang")
+    t.label_tpl.setText("Aufgabe {n}")
+    t._template_edited("Aufgabe {n}")
+    t.refresh()
+    t.go.click()
+    qtbot.waitUntil(lambda: t.worker is None and bool(t.result.toPlainText()), timeout=30000)
+    old_file = Path(t.file.text())
+    old_text = old_file.read_text(encoding="utf-8")
+    assert t.loaded_path == old_file and old_file.parent == files[0].parent
+    # alles verschlüsselt: keine Rückfrage
+    t.confirm_new_series = lambda n: pytest.fail("keine Rückfrage erwartet")
+    assert t.new_series()
+    assert t.items == [] and t.table.rowCount() == 0 and t.results == []
+    assert t.outdir.text() == "" and t.file.text() == "" and t.loaded_path is None
+    assert t.label_tpl.text() == ""
+    assert t.prefix.text() == "fi-2026" and t.pw.password() == "jahrgang"
+    assert old_file.read_text(encoding="utf-8") == old_text            # unverändert
+    # neue Dateien in anderem Ordner: Ausgabeordner, Seriendatei und Nummer folgen
+    other = tmp_path / "jahrgang2"
+    other.mkdir()
+    f = other / "neu.txt"
+    f.write_text("x")
+    t.add_paths([f])
+    assert t.outdir.text() == str(other)
+    assert Path(t.file.text()).parent == other and Path(t.file.text()) != old_file
+    assert t.start_no.value() == 1                                     # neuer Ordner: ab 1
+    # offene Einträge: Rückfrage, „Nein“ behält die Liste
+    asked = []
+    t.confirm_new_series = lambda n: asked.append(n) or False
+    assert not t.new_series() and asked == [1] and len(t.items) == 1

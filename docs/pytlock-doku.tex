@@ -258,6 +258,24 @@ belegen, dass genau dieser Klartext schon zur Stempelzeit feststand. Vorher
 verrät der Stempel nichts über den Inhalt. Die Stempel lassen sich auch ohne
 pytlock mit \texttt{openssl ts -verify} prüfen.
 
+\subsection{Datensparsamkeit: Was übers Netz geht}
+Ver- und Entschlüsselung laufen vollständig auf dem eigenen Rechner bzw.\ im
+eigenen Browser. Ins Netz gehen nur:
+\begin{itemize}
+  \item an drand beim Verschlüsseln die Abfrage der öffentlichen
+        Netzinformationen, beim Entschlüsseln die Anfrage nach der Signatur einer
+        Rundennummer;
+  \item an die TSA zwei SHA-256-Werte (über das Chiffrat und über das gesalzene
+        Commitment), aus denen sich nichts über Inhalt oder Namen ableiten lässt.
+\end{itemize}
+Inhalt, Originalname und Kennwort verlassen den Rechner nie. Es gibt keinen
+pytlock-Server, kein Konto und keinen Betreiber, dem man die Daten anvertrauen
+müsste -- anders als bei einem Webdienst, der Dateien entgegennimmt und
+verschlüsselt zurückgibt und dabei den Klartext sieht (bei personenbezogenen
+Inhalten wäre das eine Auftragsverarbeitung nach DSGVO). Sichtbar bleiben nur
+Verbindungsdaten: drand-Relays und TSA sehen IP-Adresse und Zeitpunkt der
+Anfrage, die Relays beim Entschlüsseln zusätzlich die Rundennummer.
+
 \subsection{Grenzen und Annahmen}
 Ehrlich betrachtet gilt der Schutz unter folgenden Bedingungen:
 \begin{itemize}
@@ -488,7 +506,11 @@ Kennzeichen vor (z.\,B.\ \texttt{fi-2026.pytlock-serie}), solange man ihn nicht
 selbst ändert. Für eine zweite Serie mit demselben Kennzeichen benennt man die
 Datei einfach anders, etwa \texttt{fi-2026-teil2.pytlock-serie}.
 Über \enquote{Öffnen …} lässt sich eine Serie später laden und um weitere
-Dateien ergänzen; schon verschlüsselte werden übersprungen. Ein Doppelklick auf
+Dateien ergänzen; schon verschlüsselte werden übersprungen. \enquote{Neue
+Serie} (ab 0.7.3) leert Liste, Ausgabeordner und Seriendatei-Feld, behält aber
+Kennzeichen, Kennwort, Formate und Wiederholung -- praktisch, wenn man
+jahrgangsweise arbeitet. Der Ausgabeordner folgt dann wieder der ersten neuen
+Datei; gelöscht wird nichts, die bisherige Seriendatei bleibt unverändert. Ein Doppelklick auf
 einen Termin legt ihn einzeln fest (etwa wegen eines Feiertags), \enquote{Regel
 verwenden} hebt das wieder auf. \enquote{Kalender (.ics) …} speichert die
 Freigabetermine für Outlook, Thunderbird oder den Apple-Kalender. Die Titel nennen
@@ -573,6 +595,15 @@ schafft der Download im Terminal per \texttt{curl}, wie in
 \Needspace{12\baselineskip}
 \section{Versionsgeschichte}
 \newcommand{\version}[2]{\par\Needspace{6\baselineskip}\medskip\noindent{\sffamily\bfseries\color{akzent}Version #1}\hfill{\sffamily\small\color{gray}#2}\par\nobreak}
+
+\version{0.7.3}{14.\,12.\,2026}
+  \begin{itemize}[topsep=1pt,itemsep=1pt]
+    \item Serie: Knopf \enquote{Neue Serie} leert Liste, Ausgabeordner und
+          Seriendatei-Feld; Kennzeichen, Kennwort, Formate und Wiederholung
+          bleiben. Verhindert, dass eine neue Serie im Ordner der vorigen landet.
+    \item Doku: Abschnitt zur Datensparsamkeit (was übers Netz geht).
+    \item CI: Ubuntu-Testlauf fest auf 24.04.
+  \end{itemize}
 
 \version{0.7.2}{13.\,12.\,2026}
   \begin{itemize}[topsep=1pt,itemsep=1pt]

@@ -12,6 +12,10 @@ proven with RFC 3161 timestamps.
 - **Open format:** the `.pytlock` file is a ZIP. Its content can also be
   decrypted without pytlock using `tle`, and the timestamps can be verified with
   `openssl ts -verify` ([docs/FORMAT.md](docs/FORMAT.md), in German).
+- **Data-minimal:** encryption and decryption run on your own machine or in
+  the browser. Only round numbers (drand) and two hash values (timestamp
+  service) go over the network – never content, file name or password. No
+  server, no account, no operator.
 - **Folders:** a folder is encrypted together with all subfolders as a single
   container. On decryption it is recreated; names that are not allowed on the
   system at hand (e.g. `:` or `CON` on Windows) are adjusted and listed.
@@ -27,6 +31,9 @@ proven with RFC 3161 timestamps.
   and folder (series 01–12, then single file 13 …). CLI: `--prefix`, for series
   also `--start-number`. Optionally the label goes into the name as well
   (`…-<date>-exercise-3.pytlock`, from 0.7.2, CLI `--label-in-name`).
+- **Series:** several files or folders released on regular dates (tab
+  “Series”). “New series” (from 0.7.3) clears list and output folder but keeps
+  prefix and password – for working class by class.
 - **Password as a second lock (from 0.7.0):** optional. After the release the
   password is needed as well – e.g. one password per class when all solutions
   live in one shared repository. Inside age (scrypt), outside tlock; opens

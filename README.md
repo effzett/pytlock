@@ -13,6 +13,10 @@ wird über RFC-3161-Zeitstempel belegt.
 - **Offenes Format:** Die `.pytlock`-Datei ist ein ZIP. Der Inhalt lässt sich
   auch ohne pytlock mit `tle` entschlüsseln, die Zeitstempel lassen sich mit
   `openssl ts -verify` prüfen ([docs/FORMAT.md](docs/FORMAT.md)).
+- **Datensparsam:** Ver- und Entschlüsselung laufen auf dem eigenen Rechner
+  bzw. im Browser. Ins Netz gehen nur Rundennummern (drand) und zwei Hashwerte
+  (Zeitstempeldienst) – nie Inhalt, Dateiname oder Kennwort. Kein Server, kein
+  Konto, kein Betreiber.
 - **Ordner:** Ein Ordner wird mit allen Unterordnern als ein Container
   verschlüsselt. Beim Entschlüsseln entsteht er neu; Namen, die auf dem
   jeweiligen System nicht erlaubt sind (z. B. `:` oder `CON` unter Windows),
@@ -59,6 +63,8 @@ wird über RFC-3161-Zeitstempel belegt.
   fragt sie gleichzeitig. Bis 20 MB, weil der Browser die Datei
   vollständig im Speicher hält; für `.pytlock`-Dateien gibt es keine Grenze.
 
+- **Neue Serie (ab 0.7.3):** leert Liste und Ausgabeordner, behält Kennzeichen
+  und Kennwort – für jahrgangsweises Arbeiten.
 - **Serien (Reiter „Serie“ ab 0.5.2, Kommandozeile ab 0.5.0):** mehrere Dateien auf regelmäßige Termine
   (täglich, werktags, wöchentlich, monatlich, jeder n-te) oder alle zu einem
   gemeinsamen Termin („einmalig“), einzelne Termine
