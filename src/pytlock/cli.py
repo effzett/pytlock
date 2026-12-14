@@ -7,7 +7,7 @@ import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from . import __version__, core, naming, series as seriesmod, strings as S
+from . import __version__, core, naming, prefixes, series as seriesmod, strings as S
 from .config import Settings
 from .drand import DrandError
 from .tle import TleError, TleNotFound
@@ -118,6 +118,18 @@ def _read_password(a, *, confirm: bool) -> str:
     return pw
 
 
+def _check_prefix_password(a, st: Settings, prefix: str | None, password: str | None) -> None:
+    """Prüfwert je Kennzeichen (wie in der Oberfläche); --no-password-check übergeht ihn."""
+    if getattr(a, "no_password_check", False):
+        return
+    problem = prefixes.problem(st, prefix, password)
+    if problem:
+        raise ValueError(problem)
+    e = prefixes.entry(st, prefix)
+    if not password and st.bind_password and e and e.get("check") and e.get("check_on") is not False:
+        raise ValueError(S.PFX_NO_PW_CLI.format(prefix=prefix))
+
+
 def cmd_encrypt(a, st: Settings) -> int:
     target = parse_when(a.at)
     src = Path(a.file)
@@ -139,14 +151,18 @@ def cmd_encrypt(a, st: Settings) -> int:
                                             label=a.label if a.label_in_name else None)
         out = core.unique_outputs(src.with_name(name), with_html=fmt == "both")
     password = _read_password(a, confirm=True) if (a.password or a.password_file) else None
-    hint = ((a.password_hint if a.password_hint is not None else naming.normalize(a.prefix))
-            if password else None)
+    pre = naming.normalize(a.prefix) or None
+    hint = ((a.password_hint if a.password_hint is not None
+             else (prefixes.hint_for(st, pre) or pre)) if password else None)
+    _check_prefix_password(a, st, pre, password)
     res = core.encrypt_file(src, out, target, drand=st.drand(), tle=st.tle(), tsas=st.tsas,
                             post=st.post, anchors=st.anchors, progress=_progress, notify=_notify,
                             self_decrypting=only_html, overwrite=a.overwrite,
                             html_copy=core.html_sibling(out) if fmt == "both" else None,
                             label=a.label, password=password, password_hint=hint)
     _end_progress()
+    if prefixes.remember(st, pre, password if res.password else None, res.password_hint):
+        print(S.PFX_REMEMBERED.format(prefix=pre))
     first = min(res.stamps, key=lambda s: s.info.gen_time)
     print(S.MSG_DONE_ENCRYPT.format(output=res.output, unlock=_local(res.unlock_time),
                                     round=res.round, submitted=_local(first.info.gen_time),
@@ -234,6 +250,7 @@ def cmd_series(a, st: Settings) -> int:
         if ser.password_hint:
             print(S.PW_HINT_SHOW.format(hint=ser.password_hint), file=sys.stderr)
         password = _read_password(a, confirm=True)
+    _check_prefix_password(a, st, ser.prefix, password)
 
     def on_item(o: seriesmod.Outcome) -> None:
         if o.skipped:
@@ -253,6 +270,8 @@ def cmd_series(a, st: Settings) -> int:
     failed = sum(1 for o in outcomes if not o.ok)
     skipped = sum(1 for o in outcomes if o.skipped)
     print(S.SER_SUMMARY.format(ok=ok, total=len(outcomes), failed=failed, skipped=skipped))
+    if ok and prefixes.remember(st, ser.prefix, password, ser.password_hint):
+        print(S.PFX_REMEMBERED.format(prefix=ser.prefix))
     print(S.SER_SAVED.format(path=ser.path))
     print("\n" + S.MSG_SOURCE_WARNING)
     return 1 if failed else 0
@@ -343,6 +362,7 @@ def main(argv: list[str] | None = None) -> int:
     e.add_argument("--password", action="store_true", help=S.CLI_PASSWORD)
     e.add_argument("--password-file", help=S.CLI_PASSWORD_FILE)
     e.add_argument("--password-hint", help=S.CLI_PASSWORD_HINT)
+    e.add_argument("--no-password-check", action="store_true", help=S.CLI_NO_PW_CHECK)
     d = sub.add_parser("decrypt", help=S.CLI_DECRYPT, parents=[common])
     d.add_argument("file")
     d.add_argument("-d", "--dir", help=S.CLI_DIR)
@@ -376,6 +396,7 @@ def main(argv: list[str] | None = None) -> int:
     sr.add_argument("--overwrite", action="store_true", help=S.CLI_OVERWRITE)
     sr.add_argument("--all", action="store_true", help=S.CLI_SERIES_ALL)
     sr.add_argument("--password-file", help=S.CLI_PASSWORD_FILE)
+    sr.add_argument("--no-password-check", action="store_true", help=S.CLI_NO_PW_CHECK)
     i.add_argument("file")
     a = p.parse_args(argv)
     st = Settings.load()

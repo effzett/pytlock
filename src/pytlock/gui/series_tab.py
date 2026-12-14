@@ -144,8 +144,8 @@ class SeriesTab(OpPanel):
         self.prefix.setMaxLength(40)
         from .password import PasswordBox
         self.pw = PasswordBox()
-        self.pw.set_prefix(naming.normalize(self.prefix.text()))
-        self.prefix.textChanged.connect(lambda t: self.pw.set_prefix(naming.normalize(t)))
+        self._sync_hint(self.prefix.text())
+        self.prefix.textChanged.connect(self._sync_hint)
         self.pw.changed.connect(self._changed)
         self.prefix.textChanged.connect(self._prefix_changed)
         self.start_no = QSpinBox()
@@ -335,13 +335,26 @@ class SeriesTab(OpPanel):
                                 password_hint=self.pw.hint_text(),
                                 label_in_name=self.label_in_name.isChecked())
 
+    def _sync_hint(self, text: str) -> None:
+        from .. import prefixes
+        pre = naming.normalize(text)
+        self.pw.set_prefix(pre, prefixes.hint_for(self.settings, pre))
+
     def _suggest_file(self) -> None:
         if not self.file_auto:
+            return
+        from .. import archive
+        prefix = naming.normalize(self.prefix.text())
+        where = archive.folder(self.settings, prefix)
+        if where is not None:
+            # Ablageordner: automatisch nummeriert, kein Serienname nötig
+            self.file.setText(str(where / (archive.next_series_stem(where, prefix)
+                                           + seriesmod.SUFFIX)))
             return
         out = _user_path(self.outdir.text())
         if out is None:
             return
-        name = naming.normalize(self.prefix.text()) or S.SER_DEFAULT_NAME
+        name = prefix or S.SER_DEFAULT_NAME
         self.file.setText(str(out / (name + seriesmod.SUFFIX)))
 
     # --- Änderungen -----------------------------------------------------------
@@ -576,13 +589,14 @@ class SeriesTab(OpPanel):
             return
         fn, _ = QFileDialog.getSaveFileName(self, S.BTN_ICS, str(seriesmod.ics_path(ser)),
                                             "iCalendar (*.ics)")
-        if fn:
+        if fn and self._private_ok(Path(fn), ser):
             self.write_ics(Path(fn), ser, plan)
 
     def write_ics(self, path: Path, ser=None, plan=None) -> None:
         ser = ser or self.build_series()
         plan = plan if plan is not None else ser.plan()
         try:
+            Path(path).parent.mkdir(parents=True, exist_ok=True)
             seriesmod.write_ics(ser, path, plan)
         except OSError as exc:
             QMessageBox.warning(self, S.APP_TITLE, S.MSG_ERROR.format(detail=exc))
@@ -599,8 +613,13 @@ class SeriesTab(OpPanel):
         ser = self.build_series()
         fn, _ = QFileDialog.getSaveFileName(self, S.BTN_SERIES_LIST, str(self.list_path(ser)),
                                             "PDF (*.pdf)")
-        if fn:
+        if fn and self._private_ok(Path(fn), ser):
             self.write_list(Path(fn))
+
+    def _private_ok(self, path: Path, ser) -> bool:
+        from .app import confirm_private_place
+        near = [ser.output_dir()] + [it.source.parent for it in ser.items]
+        return confirm_private_place(self, path, near)
 
     def write_list(self, path: Path) -> None:
         from .. import report
@@ -608,6 +627,7 @@ class SeriesTab(OpPanel):
         try:
             ser = self.build_series()
             secret = self.pw.password() if (ser.password and self.pw.in_receipt()) else None
+            Path(path).parent.mkdir(parents=True, exist_ok=True)
             write_pdf(report.series_html(ser, password=secret), path,
                       title=S.RPT_SERIES_TITLE, landscape=True,
                       header=S.RPT_CONFIDENTIAL if secret else None)
@@ -767,7 +787,15 @@ class SeriesTab(OpPanel):
                 or self.pw.problem():
             self.refresh()
             return
+        from .app import password_watchdog
+        problem = password_watchdog(self, self.settings, ser.prefix, self.pw.password())
+        if problem:
+            self.result.setPlainText(S.MSG_ERROR.format(detail=problem))
+            return
+        if ser.path != self.loaded_path and not self._private_ok(ser.path, ser):
+            return
         try:
+            ser.path.parent.mkdir(parents=True, exist_ok=True)
             ser.save()
         except OSError as exc:
             QMessageBox.warning(self, S.APP_TITLE, S.MSG_ERROR.format(detail=exc))
@@ -879,6 +907,10 @@ class SeriesTab(OpPanel):
                           and not t.startswith(S.SER_STATUS_RUNNING.split("{")[0])}
         self.refresh()
 
+    def confirm_without_password(self, prefix: str) -> bool:
+        return QMessageBox.question(self, S.APP_TITLE, S.PFX_ASK_NO_PW.format(prefix=prefix)) == \
+            QMessageBox.StandardButton.Yes
+
     def _done(self, outcomes: list[seriesmod.Outcome]) -> None:
         ok = sum(1 for o in outcomes if o.ok and not o.skipped)
         failed = [o for o in outcomes if not o.ok]
@@ -887,6 +919,10 @@ class SeriesTab(OpPanel):
                                       skipped=skipped)]
         lines += [S.SER_ITEM_FAIL.format(n=o.index, error=o.error) for o in failed]
         lines += [S.SER_SAVED.format(path=self.loaded_path), "", S.MSG_SOURCE_WARNING]
+        from .. import prefixes
+        pre = naming.normalize(self.prefix.text()) or None
+        if ok and prefixes.remember(self.settings, pre, self.pw.password(), self.pw.hint_text()):
+            lines.append(S.PFX_REMEMBERED.format(prefix=pre))
         self.result.setPlainText("\n".join(lines))
 
     # --- Sprachwechsel --------------------------------------------------------

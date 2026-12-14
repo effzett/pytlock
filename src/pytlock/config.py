@@ -32,6 +32,10 @@ class Settings:
     language: str | None = None       # "de"/"en"; None = Systemsprache
     prefix: str | None = None         # zuletzt benutztes Kennzeichen (Vorschlag)
     label_in_name: bool = False       # Bezeichnung im Dateinamen (zuletzt gewählt)
+    archive_dir: str | None = None    # Ablageordner für Belege, Listen, Seriendateien
+    archive_by_prefix: bool = True    # dort je Kennzeichen ein Unterordner
+    bind_password: bool = True        # Kennwort an Kennzeichen binden (Prüfwert)
+    prefixes: dict = field(default_factory=dict)   # kennzeichen -> {hint, check, check_on}
 
     @classmethod
     def load(cls) -> "Settings":
@@ -49,6 +53,13 @@ class Settings:
                 s.prefix = data["prefix"]
             if isinstance(data.get("label_in_name"), bool):
                 s.label_in_name = data["label_in_name"]
+            if isinstance(data.get("archive_dir"), str):
+                s.archive_dir = data["archive_dir"] or None
+            for key in ("archive_by_prefix", "bind_password"):
+                if isinstance(data.get(key), bool):
+                    setattr(s, key, data[key])
+            if isinstance(data.get("prefixes"), dict):
+                s.prefixes = {k: v for k, v in data["prefixes"].items() if isinstance(v, dict)}
         return s
 
     @staticmethod

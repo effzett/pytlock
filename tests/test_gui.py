@@ -810,3 +810,38 @@ def test_label_in_file_name(qtbot, tmp_path, fake_tle, tsa, monkeypatch):
     e.label.setText("Aufgabe 4")
     assert Path(e.out.text()).name.endswith("-aufgabe-4.pytlock")
     assert json.loads((tmp_path / "cfg.json").read_text())["label_in_name"] is True
+
+
+def test_encrypt_password_watchdog(qtbot, tmp_path, fake_tle, tsa, monkeypatch):
+    monkeypatch.setenv("PYTLOCK_CONFIG", str(tmp_path / "cfg.json"))
+    w = MainWindow(TestSettings(fake_tle, tsa, LATEST))
+    qtbot.addWidget(w)
+    e = w.enc
+    e.sfx.setChecked(False)
+    target = QUICKNET.round_time(LATEST + 50) - timedelta(seconds=1)
+    e.when.setDateTime(QDateTime.fromSecsSinceEpoch(int(target.timestamp())))
+
+    def run(name, pw):
+        src = tmp_path / name
+        src.write_text("x")
+        e.src.setText(str(src))
+        e._suggest_output(force=True)
+        e.pw.pw1.setText(pw)
+        e.pw.pw2.setText(pw)
+        e.go.click()
+        qtbot.waitUntil(lambda: e.worker is None and bool(e.result.toPlainText()), timeout=20000)
+        return e.result.toPlainText()
+
+    e.prefix.setText("fi-2026")
+    e.pw.enable.setChecked(True)
+    e.pw.hint.setText("Jahrgang 2026")
+    assert "Prüfwert für „fi-2026“ angelegt" in run("a.txt", "eins")
+    e.prefix.setText("fi-2027")
+    e.prefix.setText("fi-2026")
+    assert e.pw.hint_text() == "Jahrgang 2026"
+    assert "passt nicht zum Kennzeichen" in run("b.txt", "zwei")
+    assert "Fertig" in run("c.txt", "eins")
+    # Beleg landet im Ablageordner je Kennzeichen
+    w.settings.archive_dir = str(tmp_path / "ablage")
+    from pytlock import archive
+    assert archive.folder(w.settings, e._last_prefix) == tmp_path / "ablage" / "fi-2026"

@@ -88,10 +88,14 @@ class PasswordBox(QWidget):
             return S.PW_MISMATCH
         return None
 
-    def set_prefix(self, prefix: str) -> None:
-        """Hinweis mit dem Kennzeichen vorbelegen, solange nicht von Hand geändert."""
+    def set_prefix(self, prefix: str, known_hint: str | None = None) -> None:
+        """Hinweis zum Kennzeichen: aus der Kennzeichen-Tabelle, sonst das
+        Kennzeichen selbst (solange nicht von Hand geändert)."""
         self._prefix = prefix or ""
-        if not self._hint_manual:
+        if known_hint:
+            self._hint_manual = False
+            self.hint.setText(known_hint)
+        elif not self._hint_manual:
             self.hint.setText(self._prefix)
 
     def set_series(self, enabled: bool, hint: str | None) -> None:

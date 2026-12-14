@@ -194,3 +194,24 @@ def test_cli_label_in_name(tmp_path, monkeypatch):
                   "--label", "Aufgabe 7", "--label-in-name"])
     assert seen[-1].name == "fi-01-20300101-aufgabe-7.pytlock" or \
         seen[-1].name.endswith("-aufgabe-7.pytlock")
+
+
+def test_cli_prefix_password_check(tmp_path, monkeypatch, fake_tle, tsa, capsys):
+    from pytlock import cli
+    _cli_env(monkeypatch, tmp_path, fake_tle, tsa, 20_000_000)
+    pw1 = tmp_path / "pw1"
+    pw1.write_text("eins")
+    pw2 = tmp_path / "pw2"
+    pw2.write_text("zwei")
+
+    def enc(name, *extra):
+        src = tmp_path / name
+        src.write_text("x")
+        return cli.main(["encrypt", str(src), "--at", "2h", "--prefix", "fi-2026", *extra])
+    assert enc("a.txt", "--password-file", str(pw1)) == 0
+    assert "Prüfwert" in capsys.readouterr().out
+    assert enc("b.txt", "--password-file", str(pw2)) == 1
+    assert "passt nicht" in capsys.readouterr().err
+    assert enc("c.txt") == 1                                    # ohne Kennwort
+    assert "--no-password-check" in capsys.readouterr().err
+    assert enc("d.txt", "--no-password-check") == 0

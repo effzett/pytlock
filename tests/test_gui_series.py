@@ -499,3 +499,70 @@ def test_label_from_file_names_survives_reload(qtbot, tmp_path, fake_tle, tsa, m
     w2, t2 = _window(qtbot, fake_tle, tsa, monkeypatch, tmp_path)
     assert t2.load(s.path)
     assert t2.name_as_label.isChecked() and t2.label_tpl.text() == "{name}"
+
+
+def test_series_password_watchdog_and_archive(qtbot, tmp_path, fake_tle, tsa, monkeypatch):
+    w, t = _window(qtbot, fake_tle, tsa, monkeypatch, tmp_path)
+    st = t.settings
+    st.archive_dir = str(tmp_path / "ablage")
+    files = _files(tmp_path, 2)
+    t.prefix.setText("fi-2026")
+    t.add_paths(files)
+    _future(t)
+    # Seriendatei im Ablageordner, automatisch nummeriert
+    assert Path(t.file.text()) == tmp_path / "ablage" / "fi-2026" / "fi-2026-serie-01.pytlock-serie"
+    t.pw.enable.setChecked(True)
+    t.pw.pw1.setText("geheim-26")
+    t.pw.pw2.setText("geheim-26")
+    t.pw.hint.setText("Jahrgang 2026")
+    t.refresh()
+    t.go.click()
+    qtbot.waitUntil(lambda: t.worker is None and bool(t.result.toPlainText()), timeout=30000)
+    assert "Prüfwert für „fi-2026“ angelegt" in t.result.toPlainText()
+    assert Path(t.file.text()).is_file()
+    # neue Serie, falsches Kennwort -> gesperrt
+    assert t.new_series()
+    other = tmp_path / "q2"
+    other.mkdir()
+    f = other / "neu.txt"
+    f.write_text("x")
+    t.add_paths([f])
+    assert Path(t.file.text()).name == "fi-2026-serie-02.pytlock-serie"
+    assert t.pw.hint_text() == "Jahrgang 2026"                  # Hinweis aus der Tabelle
+    _future(t, days=5)
+    t.pw.pw1.setText("geheim-27")
+    t.pw.pw2.setText("geheim-27")
+    t.refresh()
+    t.go.click()
+    assert "passt nicht zum Kennzeichen" in t.result.toPlainText() and t.worker is None
+    # Schutz aus, obwohl Prüfwert da: Rückfrage, „Nein“ bricht ab
+    t.pw.enable.setChecked(False)
+    t.confirm_without_password = lambda prefix: False
+    t.refresh()
+    t.go.click()
+    assert "Abgebrochen" in t.result.toPlainText() and t.worker is None
+
+
+def test_settings_dialog(qtbot, tmp_path, fake_tle, tsa, monkeypatch):
+    from pytlock import prefixes
+    from pytlock.gui.settings_dialog import COL_HINT, COL_ON, SettingsDialog
+    from PySide6.QtCore import Qt
+    w, t = _window(qtbot, fake_tle, tsa, monkeypatch, tmp_path)
+    st = t.settings
+    prefixes.remember(st, "fi-2025", "alt", "Jahrgang 2025")
+    prefixes.remember(st, "fi-2026", "neu", "Jahrgang 2026")
+    dlg = SettingsDialog(st, w)
+    qtbot.addWidget(dlg)
+    assert dlg.table.rowCount() == 2
+    dlg.archive.setText(str(tmp_path / "ablage"))
+    dlg.table.item(1, COL_HINT).setText("Kurs 2026")
+    dlg.table.item(1, COL_ON).setCheckState(Qt.CheckState.Unchecked)
+    dlg.table.selectRow(0)
+    dlg._remove()
+    dlg.apply()
+    data = json.loads((tmp_path / "cfg.json").read_text())
+    assert list(data["prefixes"]) == ["fi-2026"]
+    assert data["prefixes"]["fi-2026"]["hint"] == "Kurs 2026"
+    assert data["prefixes"]["fi-2026"]["check_on"] is False
+    assert data["archive_dir"] == str(tmp_path / "ablage")
+    assert prefixes.problem(st, "fi-2026", "falsch") is None      # Prüfung aus

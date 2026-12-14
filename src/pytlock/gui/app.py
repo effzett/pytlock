@@ -20,7 +20,7 @@ from PySide6.QtWidgets import (
     QMessageBox, QSizePolicy, QTabWidget, QVBoxLayout, QWidget,
 )
 
-from .. import __version__, core, folder, naming, sfx, strings as S
+from .. import __version__, archive, core, folder, naming, prefixes, sfx, strings as S
 from ..cli import _local, decrypt_text, encrypt_details, format_info
 from ..config import Settings
 from ..drand import DrandError
@@ -229,6 +229,37 @@ class OpPanel(QWidget):
             self.worker.cancel.set()
 
 
+def password_watchdog(parent, settings, prefix: str | None, password: str | None) -> str | None:
+    """Prüfwert je Kennzeichen: falsches Kennwort -> Fehlertext; Kennzeichen mit
+    Kennwort, aber Schutz aus -> Rückfrage. None = weiter."""
+    from PySide6.QtWidgets import QApplication
+    QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
+    try:
+        problem = prefixes.problem(settings, prefix, password)
+    finally:
+        QApplication.restoreOverrideCursor()
+    if problem:
+        return problem
+    e = prefixes.entry(settings, prefix)
+    if (not password and settings.bind_password and e and e.get("check")
+            and e.get("check_on") is not False):
+        if parent.confirm_without_password(prefix) is False:
+            return S.PFX_CANCELLED
+    return None
+
+
+def confirm_private_place(parent, path: Path, near: list[Path]) -> bool:
+    """Belege, Listen, Seriendateien: Warnung bei Container-/Quellordner oder Git.
+    Nur mit eingestelltem Ablageordner – ohne ihn bleibt alles wie bisher."""
+    if not parent.settings.archive_dir:
+        return True
+    reason = archive.risk(path, near)
+    if reason is None:
+        return True
+    return QMessageBox.question(parent, S.APP_TITLE, reason + "\n\n" + S.ARC_ASK) == \
+        QMessageBox.StandardButton.Yes
+
+
 def _big_label() -> QLabel:
     lbl = QLabel()
     f = lbl.font()
@@ -305,9 +336,10 @@ class EncryptTab(OpPanel):
         # Kennwort als zweites Schloss (Hinweis vorbelegt mit dem Kennzeichen)
         from .password import PasswordBox
         self.pw = PasswordBox()
-        self.pw.set_prefix(naming.normalize(self.prefix.text()))
-        self.prefix.textChanged.connect(lambda t: self.pw.set_prefix(naming.normalize(t)))
+        self._sync_hint(self.prefix.text())
+        self.prefix.textChanged.connect(self._sync_hint)
         self._last_password: str | None = None
+        self._last_prefix: str | None = None
         # Was nach außen geht: kurze Zusammenfassung unter den Feldern
         self.public_lbl = QLabel()
         self.public_lbl.setWordWrap(True)
@@ -388,6 +420,10 @@ class EncryptTab(OpPanel):
         self._update_sfx_state()
         self._update_utc()
         self._update_public()
+
+    def _sync_hint(self, text: str) -> None:
+        pre = naming.normalize(text)
+        self.pw.set_prefix(pre, prefixes.hint_for(self.settings, pre))
 
     def _label_changed(self) -> None:
         if self.label_in_name.isChecked():
@@ -578,6 +614,9 @@ class EncryptTab(OpPanel):
             problem = S.E_OUTPUT_IS_DIR.format(path=out)
         if problem is None:
             problem = self.pw.problem()
+        if problem is None:
+            problem = password_watchdog(self, self.settings, naming.normalize(self.prefix.text()),
+                                        self.pw.password())
         if problem:
             self.result.setPlainText(S.MSG_ERROR.format(detail=problem))
             return
@@ -596,6 +635,7 @@ class EncryptTab(OpPanel):
         password = self.pw.password()
         hint = self.pw.hint_text()
         self._last_password = password
+        self._last_prefix = naming.normalize(self.prefix.text()) or None
 
         def job(cancel, progress):
             return core.encrypt_file(src, out, target, drand=st.drand(), tle=st.tle(),
@@ -611,6 +651,9 @@ class EncryptTab(OpPanel):
     def _done(self, res: core.EncryptResult):
         self.last_result = res
         self.receipt_btn.setEnabled(True)
+        remembered = prefixes.remember(self.settings, self._last_prefix,
+                                       self._last_password if res.password else None,
+                                       res.password_hint)
         first = min(res.stamps, key=lambda s: s.info.gen_time)
         text = S.MSG_DONE_ENCRYPT.format(
             output=res.output, unlock=_local(res.unlock_time), round=res.round,
@@ -619,6 +662,8 @@ class EncryptTab(OpPanel):
             text += S.MSG_ALSO.format(path=res.html_output)
         if any(str(o).endswith(sfx.SUFFIX) for o in res.outputs):
             text += S.MSG_DONE_SFX
+        if remembered:
+            text += "\n" + S.PFX_REMEMBERED.format(prefix=self._last_prefix)
         self.result.setPlainText(text)
         # Ausgabefeld auf den nächsten freien Namen setzen (gewählter Name
         # bleibt, bekommt nur "(1)"), damit ein weiterer Lauf mit gleichem
@@ -643,9 +688,11 @@ class EncryptTab(OpPanel):
         if res is None:
             return
         from .. import report
-        suggestion = Path(res.output).parent / report.receipt_name(res.output)
+        where = archive.folder(self.settings, self._last_prefix) or Path(res.output).parent
+        suggestion = where / report.receipt_name(res.output)
         fn, _ = QFileDialog.getSaveFileName(self, S.BTN_RECEIPT, str(suggestion), "PDF (*.pdf)")
-        if fn:
+        if fn and confirm_private_place(self, Path(fn), [Path(res.output).parent,
+                                                         Path(res.source or res.output).parent]):
             self.write_receipt(Path(fn))
 
     def write_receipt(self, path: Path) -> None:
@@ -654,6 +701,7 @@ class EncryptTab(OpPanel):
         res = self.last_result
         secret = self._last_password if (res.password and self.pw.in_receipt()) else None
         try:
+            Path(path).parent.mkdir(parents=True, exist_ok=True)
             write_pdf(report.receipt_html(res, password=secret), path, title=S.RPT_RECEIPT_TITLE,
                       header=S.RPT_CONFIDENTIAL if secret else None)
         except OSError as exc:
@@ -663,6 +711,10 @@ class EncryptTab(OpPanel):
 
     def confirm_overwrite(self, path: Path) -> bool:
         return QMessageBox.question(self, S.APP_TITLE, S.ASK_OVERWRITE.format(path=path)) == \
+            QMessageBox.StandardButton.Yes
+
+    def confirm_without_password(self, prefix: str) -> bool:
+        return QMessageBox.question(self, S.APP_TITLE, S.PFX_ASK_NO_PW.format(prefix=prefix)) == \
             QMessageBox.StandardButton.Yes
 
 
@@ -818,6 +870,7 @@ class MainWindow(QMainWindow):
         super().__init__()
         self.settings = settings or Settings.load()
         self._build_ui()
+        self._build_settings_menu()
         self._build_language_menu()
         self.resize(960, 600)
         self._closing = False
@@ -860,6 +913,26 @@ class MainWindow(QMainWindow):
         self.tabs.addTab(self.ser, S.TAB_SERIES)
         self.setCentralWidget(self.tabs)   # löscht eine vorherige Oberfläche
 
+    def _build_settings_menu(self) -> None:
+        menu = self.menuBar().addMenu(S.MENU_FILE)
+        self.settings_menu = menu
+        act = QAction(S.ACT_SETTINGS, self)
+        act.setMenuRole(QAction.MenuRole.PreferencesRole)   # macOS: im Programm-Menü
+        act.triggered.connect(self.open_settings)
+        menu.addAction(act)
+        self.settings_action = act
+
+    def open_settings(self) -> bool:
+        from .settings_dialog import SettingsDialog
+        dlg = SettingsDialog(self.settings, self)
+        if dlg.exec() != SettingsDialog.DialogCode.Accepted:
+            return False
+        dlg.apply()
+        self.enc._sync_hint(self.enc.prefix.text())
+        self.ser._sync_hint(self.ser.prefix.text())
+        self.ser._suggest_file()
+        return True
+
     def _build_language_menu(self) -> None:
         # Menütitel zweisprachig, damit man ihn in jeder Sprache findet
         menu = self.menuBar().addMenu(S.MENU_LANGUAGE)
@@ -895,6 +968,8 @@ class MainWindow(QMainWindow):
         self.settings.language = code
         self._build_ui()
         self._restore_state(state)
+        self.settings_menu.setTitle(S.MENU_FILE)
+        self.settings_action.setText(S.ACT_SETTINGS)
         self.lang_actions[code].setChecked(True)
         self.update_status()
         return True
