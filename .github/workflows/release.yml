@@ -51,8 +51,13 @@ jobs:
       - name: tle bauen
         run: |
           mkdir -p vendor/tle
-          GOBIN="$PWD/vendor/tle" CGO_ENABLED=0 go install -trimpath -ldflags "-s -w" \
-            github.com/drand/tlock/cmd/tle@${TLE_VERSION}
+          # bis zu 3 Versuche: sum.golang.org/proxy brechen gelegentlich ab
+          for i in 1 2 3; do
+            GOBIN="$PWD/vendor/tle" CGO_ENABLED=0 go install -trimpath -ldflags "-s -w" \
+              github.com/drand/tlock/cmd/tle@${TLE_VERSION} && break
+            [ "$i" = 3 ] && exit 1
+            echo "Versuch $i fehlgeschlagen, neuer Versuch in 20 s"; sleep 20
+          done
           ls -l vendor/tle
           echo "PYTLOCK_TLE=$PWD/vendor/tle/$( [ "$RUNNER_OS" = Windows ] && echo tle.exe || echo tle )" >> "$GITHUB_ENV"
 
@@ -61,7 +66,7 @@ jobs:
         run: |
           cd tests/interop/agepw
           go mod init pytlock/agepw-interop
-          go get filippo.io/age@${AGE_VERSION}
+          for i in 1 2 3; do go get filippo.io/age@${AGE_VERSION} && break; [ "$i" = 3 ] && exit 1; sleep 20; done
           CGO_ENABLED=0 go build -trimpath -o "$GITHUB_WORKSPACE/vendor/agepw/agepw-interop$( [ "$RUNNER_OS" = Windows ] && echo .exe )" .
           echo "PYTLOCK_AGEPW=$GITHUB_WORKSPACE/vendor/agepw/agepw-interop$( [ "$RUNNER_OS" = Windows ] && echo .exe )" >> "$GITHUB_ENV"
 
