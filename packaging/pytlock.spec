@@ -18,7 +18,13 @@ datas = [(str(ROOT / "src" / "pytlock" / "data" / "tsa"), "pytlock/data/tsa"),
          (str(ROOT / "src" / "pytlock" / "data" / "icon"), "pytlock/data/icon"),
          (str(ROOT / "src" / "pytlock" / "data" / "sfx"), "pytlock/data/sfx"),
          (str(ROOT / "LICENSE"), "."),
-         (str(ROOT / "packaging" / "THIRD_PARTY.txt"), ".")]
+         (str(ROOT / "packaging" / "licenses" / "LGPL-3.0.txt"), "."),
+         (str(ROOT / "packaging" / "licenses" / "GPL-3.0.txt"), ".")]
+# Vollständige Lizenzliste: in der CI von packaging/collect_licenses.py erzeugt
+# (THIRD_PARTY_LICENSES.txt im Projektwurzelverzeichnis); lokal ersatzweise die
+# handgepflegte Übersicht.
+_tpl = ROOT / "THIRD_PARTY_LICENSES.txt"
+datas.append((str(_tpl if _tpl.is_file() else ROOT / "packaging" / "THIRD_PARTY.txt"), "."))
 binaries = [(str(tle_path), "bin")]
 
 excludes = ["PySide6.QtWebEngineCore", "PySide6.QtWebEngineWidgets", "PySide6.Qt3DCore",
@@ -28,6 +34,22 @@ excludes = ["PySide6.QtWebEngineCore", "PySide6.QtWebEngineWidgets", "PySide6.Qt
 a = Analysis([str(ROOT / "packaging" / "launch_gui.py")], pathex=[str(ROOT / "src")],
              binaries=binaries, datas=datas, hiddenimports=[], excludes=excludes,
              noarchive=False)
+# Qt-Teile entfernen, die pytlock nicht braucht. Wichtig: Qt Virtual Keyboard
+# gibt es für Open-Source-Nutzer nur unter GPL-3.0; es darf nicht in das
+# MIT-Programm mit LGPL-Qt. Qml/Quick/Pdf ziehen nur dieses Plugin bzw. das
+# PDF-Bildformat-Plugin nach. packaging/check_qt_bundle.py prüft das Ergebnis.
+_QT_DROP = ("virtualkeyboard", "qt6quick", "qt6qml", "qt6pdf", "qtquick", "qtqml",
+            "qtpdf", "imageformats/libqpdf", "imageformats/qpdf")
+
+
+def _keep(entry) -> bool:
+    name = entry[0].replace("\\", "/").lower()
+    return not any(k in name for k in _QT_DROP)
+
+
+a.binaries = [b for b in a.binaries if _keep(b)]
+a.datas = [d for d in a.datas if _keep(d)]
+
 pyz = PYZ(a.pure)
 exe = EXE(pyz, a.scripts, [], exclude_binaries=True, name="pytlock", console=False,
           target_arch="arm64" if sys.platform == "darwin" else None, upx=False,

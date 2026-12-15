@@ -312,7 +312,13 @@ x86\_64). Die eigentliche
 Zeitschloss-Verschlüsselung übernimmt die Referenzimplementierung \texttt{tle} aus
 dem Projekt drand/tlock, die im Programm mitgeliefert wird. Dadurch bleiben
 pytlock-Dateien auch ohne pytlock entschlüsselbar. Der Quelltext steht unter der
-MIT-Lizenz auf GitHub (\texttt{effzett/pytlock}).
+MIT-Lizenz auf GitHub (\texttt{effzett/pytlock}). Die mitgelieferten
+Qt-Bibliotheken stehen unter der LGPL-3.0: Sie sind unverändert, dynamisch
+eingebunden und austauschbar; ihren vollständigen Quellcode gibt es als eigenes
+Release \texttt{qt-src-<Qt-Version>} im selben Repository. Hinweise und
+Lizenztexte stehen unter \emph{Hilfe \textrightarrow{} Über pytlock} sowie in
+\texttt{THIRD\_PARTY\_LICENSES.txt} in jedem Paket. Die macOS-Version braucht
+wegen Qt~6.12 mindestens macOS~14.
 
 \subsection{Verschlüsseln}
 \begin{enumerate}
@@ -626,6 +632,22 @@ schafft der Download im Terminal per \texttt{curl}, wie in
 \Needspace{12\baselineskip}
 \section{Versionsgeschichte}
 \newcommand{\version}[2]{\par\Needspace{6\baselineskip}\medskip\noindent{\sffamily\bfseries\color{akzent}Version #1}\hfill{\sffamily\small\color{gray}#2}\par\nobreak}
+
+\version{0.9.0}{15.\,12.\,2026}
+  \begin{itemize}[topsep=1pt,itemsep=1pt]
+    \item Lizenzpflichten für Qt/PySide6 (LGPL-3.0) umgesetzt: Menü
+          \emph{Hilfe} mit \enquote{Über pytlock} (Qt-Version, LGPL-Hinweis,
+          Link zum Qt-Quellcode), \enquote{Lizenzen von Drittsoftware} und
+          \enquote{Über Qt}.
+    \item Jedes Paket enthält die Texte von LGPL-3.0 und GPL-3.0 sowie eine
+          beim Bau erzeugte Lizenzliste mit den Lizenztexten aller
+          mitgelieferten Python-Pakete, der in \texttt{tle} einkompilierten
+          Go-Module und von ICU (Linux): \texttt{THIRD\_PARTY\_LICENSES.txt}.
+    \item Nur noch PySide6-Essentials, Version fest (6.12.1). Qt Virtual
+          Keyboard (nur GPL) sowie ungenutzte Qml/Quick/Pdf-Teile sind nicht
+          mehr im Paket; der Release-Lauf prüft das. Der Qt-Quellcode liegt als
+          Release \texttt{qt-src-6.12.1} bereit; ohne ihn bricht der Release-Lauf ab.
+  \end{itemize}
 
 \version{0.8.0}{14.\,12.\,2026}
   \begin{itemize}[topsep=1pt,itemsep=1pt]

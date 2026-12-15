@@ -1,0 +1,8 @@
+# Feste Versionen für CI und Release-Builds:
+#   pip install -c packaging/constraints.txt -e ".[dev]"
+# Qt/PySide6: Den Quellcode genau dieser Version stellt der Workflow
+# qt-sources.yml als GitHub-Release qt-src-<Version> bereit (LGPL-3.0).
+# Bei einer neuen Version: hier ändern, dann qt-sources.yml mit derselben
+# Version starten; der Release-Workflow bricht ab, solange qt-src-<Version> fehlt.
+PySide6-Essentials==6.12.1
+shiboken6==6.12.1

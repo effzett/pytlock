@@ -29,6 +29,10 @@ done
 install -D -m 644 packaging/icons/pytlock-tight.svg \
   "$ROOT/usr/share/icons/hicolor/scalable/apps/pytlock.svg"
 install -m 644 packaging/LIESMICH-Linux.txt "$ROOT/usr/share/doc/pytlock/LIESMICH"
+install -m 644 packaging/licenses/LGPL-3.0.txt packaging/licenses/GPL-3.0.txt \
+  "$ROOT/usr/share/doc/pytlock/"
+TPL=THIRD_PARTY_LICENSES.txt; [ -f "$TPL" ] || TPL=packaging/THIRD_PARTY.txt
+install -m 644 "$TPL" "$ROOT/usr/share/doc/pytlock/THIRD_PARTY_LICENSES.txt"
 {
   echo "Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/"
   echo "Upstream-Name: pytlock"
@@ -38,7 +42,10 @@ install -m 644 packaging/LIESMICH-Linux.txt "$ROOT/usr/share/doc/pytlock/LIESMIC
   echo "License: MIT"
   sed 's/^$/./; s/^/ /' LICENSE
   echo
-  echo "Comment: Mitgelieferte Drittkomponenten (PySide6/Qt, Python, tle u. a.):"
+  echo "Comment: Mitgelieferte Drittkomponenten (PySide6/Qt, Python, tle u. a.);"
+  echo " vollständige Lizenztexte in /usr/share/doc/pytlock/THIRD_PARTY_LICENSES.txt,"
+  echo " LGPL-3.0.txt und GPL-3.0.txt."
+  echo " ."
   sed 's/^$/./; s/^/ /' packaging/THIRD_PARTY.txt
 } > "$ROOT/usr/share/doc/pytlock/copyright"
 

@@ -164,6 +164,42 @@ PyInstaller-Bootloader seine Dateien sicher relativ zur App findet). Der
 Release-Lauf prüft `--version`, `series --help` und eine Fehlermeldung aus
 dem fertigen Paket.
 
+**Lizenzpflichten Qt/PySide6 (ab 0.9.0):** pytlock (MIT) liefert Qt und
+PySide6 unter der LGPL-3.0 mit. Umgesetzt:
+
+- Nur `PySide6-Essentials` (das Vollpaket zieht Addons mit Nur-GPL-Modulen wie
+  Qt Virtual Keyboard und sogar WebEngine nach). Die Version steht fest in
+  `packaging/constraints.txt` (CI und Release installieren mit `-c`); in
+  `pyproject.toml` nur eine Untergrenze, damit lokale Umgebungen (VM, glibc
+  2.35) weiter installierbar bleiben.
+- Quellcode: Workflow `qt-sources.yml` (manuell, Eingabe Qt-Version) lädt die
+  unveränderten Archive von download.qt.io (qtbase, qtsvg, qtimageformats,
+  qtwayland, qttranslations, pyside-setup) und legt sie mit SHA256SUMS als
+  Release `qt-src-<Version>` ab. Ein Link auf qt.io allein genügt nach Qt-FAQ
+  nicht; GPL-3.0 §6(d) erlaubt zwar fremde Server, man bleibt aber für die
+  Verfügbarkeit verantwortlich. Der Release-Workflow bricht ab, solange der
+  passende `qt-src`-Tag fehlt.
+- `packaging/check_qt_bundle.py` prüft nach PyInstaller, dass nur Qt-Module
+  aus dieser Quellenliste im Paket stecken und nichts von Qt Virtual Keyboard.
+  Die Spec filtert Virtual Keyboard, Qml/Quick und Pdf zusätzlich heraus.
+  v0.8.0 enthielt diese Teile noch (über das Vollpaket PySide6).
+- `packaging/collect_licenses.py` erzeugt beim Bau `THIRD_PARTY_LICENSES.txt`:
+  LGPL-Hinweis mit Qt-Version, Austauschpfaden und Quellcode-Link, die
+  Übersicht `THIRD_PARTY.txt`, Lizenztexte der Python-Laufzeit und -Pakete,
+  der in `tle` einkompilierten Go-Module (`go version -m`, Texte aus dem
+  Modul-Cache) und ICU (nur Linux-Wheels).
+- In jedem Paket: LICENSE, LGPL-3.0.txt, GPL-3.0.txt, THIRD_PARTY_LICENSES.txt
+  (Windows/Linux neben dem Programm, macOS im DMG-Ordner „Lizenzen“ und im
+  Bundle, .deb zusätzlich unter /usr/share/doc/pytlock).
+- Programm: Menü Hilfe mit „Über pytlock“ (Qt-Version, LGPL, Quellcode-Link),
+  „Lizenzen von Drittsoftware“ und „Über Qt“.
+- onedir statt onefile, damit die Qt-Bibliotheken austauschbar bleiben.
+
+Neue Qt-Version: `packaging/constraints.txt` ändern, `qt-sources.yml` mit
+derselben Version starten, dann taggen. Taucht ein neues Qt-Modul im Paket
+auf, schlägt der Paket-Check fehl; dann Lizenz prüfen und Modul in
+`check_qt_bundle.py` und `qt-sources.yml` ergänzen (beide lesen dieselbe Liste).
+
 Vorerst ohne Signatur. Signierung und Notarisierung lassen sich später über
 GitHub Secrets nachrüsten. Ein DMG ändert nichts am Startproblem nicht
 notarisierter Apps nach Browser-Download unter macOS 27.

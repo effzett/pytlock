@@ -872,6 +872,7 @@ class MainWindow(QMainWindow):
         self._build_ui()
         self._build_settings_menu()
         self._build_language_menu()
+        self._build_help_menu()
         self.resize(960, 600)
         self._closing = False
         self.light = QLabel()
@@ -946,6 +947,34 @@ class MainWindow(QMainWindow):
             menu.addAction(act)
             self.lang_actions[code] = act
 
+    def _build_help_menu(self) -> None:
+        """Über pytlock (mit LGPL-Hinweis zu Qt), Lizenzliste, Über Qt. Auf macOS
+        wandern „Über …“ ins Programm-Menü; die Lizenzliste bleibt unter Hilfe."""
+        menu = self.menuBar().addMenu(S.MENU_HELP)
+        self.help_menu = menu
+        self.about_action = QAction(S.ACT_ABOUT, self)
+        self.about_action.setMenuRole(QAction.MenuRole.AboutRole)
+        self.about_action.triggered.connect(self.show_about)
+        self.licenses_action = QAction(S.ACT_LICENSES, self)
+        self.licenses_action.setMenuRole(QAction.MenuRole.NoRole)
+        self.licenses_action.triggered.connect(self.show_licenses)
+        self.about_qt_action = QAction(S.ACT_ABOUT_QT, self)
+        self.about_qt_action.setMenuRole(QAction.MenuRole.AboutQtRole)
+        self.about_qt_action.triggered.connect(lambda: QApplication.aboutQt())
+        for act in (self.about_action, self.licenses_action, self.about_qt_action):
+            menu.addAction(act)
+
+    def show_about(self) -> None:
+        from .about import show_about
+        show_about(self)
+
+    def show_licenses(self) -> bool:
+        from .about import license_location, open_licenses
+        if open_licenses():
+            return True
+        self.inform(S.MSG_LICENSES_NOT_OPENED.format(path=license_location()[0]))
+        return False
+
     def inform(self, text: str) -> None:
         QMessageBox.information(self, S.APP_TITLE, text)
 
@@ -970,6 +999,10 @@ class MainWindow(QMainWindow):
         self._restore_state(state)
         self.settings_menu.setTitle(S.MENU_FILE)
         self.settings_action.setText(S.ACT_SETTINGS)
+        self.help_menu.setTitle(S.MENU_HELP)
+        self.about_action.setText(S.ACT_ABOUT)
+        self.licenses_action.setText(S.ACT_LICENSES)
+        self.about_qt_action.setText(S.ACT_ABOUT_QT)
         self.lang_actions[code].setChecked(True)
         self.update_status()
         return True

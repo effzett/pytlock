@@ -193,6 +193,11 @@ portable ZIP) and Linux x86_64 (.deb, built on Ubuntu 22.04) and publishes a
 release with `SHA256SUMS.txt`. The tag must match `__version__` in
 `src/pytlock/__init__.py`, otherwise the build stops.
 
+The Qt version is pinned in `packaging/constraints.txt`. Before the first
+release with a new Qt version, run Actions → "Qt-Quellcode bereitstellen" once
+with that version (creates the release `qt-src-<version>`); otherwise the
+release run stops.
+
 ## Settings
 
 Optional in `~/.pytlock.json`:
@@ -232,3 +237,10 @@ which reads [.zenodo.json](.zenodo.json). Both files must agree (checked by
 ## License
 
 MIT. Bundled third-party software: [packaging/THIRD_PARTY.txt](packaging/THIRD_PARTY.txt).
+
+The packages contain Qt 6 and PySide6 under the LGPL-3.0 (unmodified,
+dynamically linked, replaceable). The complete source code of the bundled Qt
+version is published as release
+[`qt-src-<version>`](https://github.com/effzett/pytlock/releases?q=qt-src).
+License texts: `THIRD_PARTY_LICENSES.txt`, `LGPL-3.0.txt`, `GPL-3.0.txt` in
+every package; in the program under Help → About pytlock.

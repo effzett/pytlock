@@ -14,6 +14,11 @@ mkdir -p "$STAGE"
 ditto "$APP" "$STAGE/pytlock.app"            # erhält Symlinks und Signatur
 ln -s /Applications "$STAGE/Programme"
 cp packaging/LIESMICH-macOS.txt "$STAGE/"
+# Lizenzen sichtbar im Disk-Image (zusätzlich im App-Bundle unter Resources)
+mkdir "$STAGE/Lizenzen"
+cp LICENSE packaging/licenses/LGPL-3.0.txt packaging/licenses/GPL-3.0.txt "$STAGE/Lizenzen/"
+cp "$(test -f THIRD_PARTY_LICENSES.txt && echo THIRD_PARTY_LICENSES.txt || echo packaging/THIRD_PARTY.txt)" \
+  "$STAGE/Lizenzen/THIRD_PARTY_LICENSES.txt"
 
 rm -f "$OUT"
 # hdiutil scheitert auf CI-Runnern gelegentlich mit „Resource busy“.

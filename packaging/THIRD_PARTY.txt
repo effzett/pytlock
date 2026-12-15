@@ -3,13 +3,25 @@ pytlock bündelt folgende Software Dritter:
 tle (drand/tlock) – https://github.com/drand/tlock
   Lizenz: MIT OR Apache-2.0 (Texte im Repository: LICENSE-MIT, LICENSE-APACHE)
 
-Qt for Python (PySide6) – https://www.qt.io/qt-for-python
-  Lizenz: LGPL-3.0 (dynamisch gelinkt; die Qt-Bibliotheken liegen als eigene Dateien im Paket
-  und können ersetzt werden)
+Qt 6 und Qt for Python (PySide6, Shiboken6) – https://www.qt.io/qt-for-python
+  Lizenz: LGPL-3.0 (unverändert und dynamisch eingebunden; die Qt-Bibliotheken liegen als
+  eigene Dateien im Paket und können ersetzt werden). Vollständiger Quellcode der
+  mitgelieferten Version: https://github.com/effzett/pytlock/releases?q=qt-src
+  (Release qt-src-<Qt-Version>; die Version steht in THIRD_PARTY_LICENSES.txt und im
+  Programm unter Hilfe → Über pytlock).
 
+Python (CPython-Laufzeit) – PSF-2.0
+  darin: OpenSSL 3 – Apache-2.0
 cryptography – Apache-2.0 OR BSD-3-Clause
 asn1crypto – MIT
 certifi – MPL-2.0
+
+Nur im Linux-Paket (mit Qt): ICU – Unicode-Lizenz (Text: packaging/licenses/ICU-73.txt)
+Nur im Windows-Paket (mit Qt): opengl32sw.dll (Mesa llvmpipe) – MIT;
+  Microsoft Visual C++ Runtime – Lizenzbedingungen von Microsoft für verteilbaren Code
+
+Die vollständigen Lizenztexte aller mitgelieferten Komponenten stehen in
+THIRD_PARTY_LICENSES.txt (in jedem Paket; erzeugt beim Bau).
 
 In jede selbstentschlüsselnde HTML-Datei (.tlock.html) wird eingebettet:
 

@@ -80,3 +80,7 @@ Checksums: `SHA256SUMS.txt`.
 
 Verschlüsseln und Entschlüsseln brauchen eine Internetverbindung. ·
 Encrypting and decrypting need an internet connection.
+
+Lizenz: MIT. Enthält Qt/PySide6 @@QT_VERSION@@ unter der LGPL-3.0; Quellcode:
+[qt-src-@@QT_VERSION@@](https://github.com/effzett/pytlock/releases/tag/qt-src-@@QT_VERSION@@). ·
+License: MIT. Contains Qt/PySide6 @@QT_VERSION@@ under the LGPL-3.0; source code at the link above.
